@@ -127,6 +127,15 @@ public partial class TvAppCard : UserControl
         if (controller?.TvApp.Url is { } url) controller.OpenInBrowser(url);
     }
 
+    /// <summary>Samsung giriş sayfasının bağlantısı panoya: açılır pencere engellendiyse başka tarayıcıda açılabilsin.</summary>
+    private void OnCopyLink(object sender, RoutedEventArgs e)
+    {
+        if (controller?.TvApp.Url is not { } url) return;
+        try { Clipboard.SetText(url.AbsoluteUri); }
+        catch (System.Runtime.InteropServices.COMException) { return; } // pano başka bir uygulamada kilitli
+        CopyLink.Content = "Kopyalandı";
+    }
+
     private void OnGuide(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo("https://github.com/Sefflex/GameTranslate/blob/main/docs/tv-kurulum.md#android-tv--google-tv") { UseShellExecute = true });
 }

@@ -119,6 +119,9 @@ public sealed class CommunityPatchManager
         }
     }
 
+    /// <summary>Oynanan oyunun adı (elle seçilen ya da paketten anlaşılan); bilinmiyorsa null. Yapay zekâya bağlam olarak gider.</summary>
+    public string? PlayedGameTitle => PacksReady ? _packLibrary.ScopeTitle : null;
+
     /// <summary>Seçili oyun bir paket mi (yama değil).</summary>
     private bool SelectedIsPack => _selectedGameId is { } id && _packLibrary.Packs.Any(p => p.Id == id);
 

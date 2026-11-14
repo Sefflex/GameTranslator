@@ -794,19 +794,33 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
         catch (TranslatorException error)
         {
-            server.Clear();
             post(() => TranslatorStatus = error.Status);
+            ShowScreenFailure(error);
             return ScreenOutcome.TranslatorUnavailable;
         }
-        catch
+        catch (Exception error)
         {
-            server.Clear();
+            SubtitleLog.Write($"ekran çevrilemedi: {error.GetType().Name}: {error.Message}");
+            ShowScreenFailure(error);
             return ScreenOutcome.Failed;
         }
         finally
         {
             if (screenWork == work) screenWork = null;
         }
+    }
+
+    /// <summary>Ekran çevrilemedi: nedeni TV'de birkaç saniye görünür, sessizce kaybolmaz (CouchSubs 26edd77).</summary>
+    private void ShowScreenFailure(Exception error)
+    {
+        server.Clear();
+        var reason = (error as TranslatorException)?.Status switch
+        {
+            TranslatorStatus.NeedsDownload => "ücretsiz çeviri modeli henüz inmedi.",
+            TranslatorStatus.EngineFailed => "ücretsiz çeviri başlatılamadı.",
+            _ => "bir sorun oldu, yeniden dene.",
+        };
+        server.SendSubtitle($"Ekran çevrilemedi: {reason}", 6000);
     }
 
     private void HideScreen()

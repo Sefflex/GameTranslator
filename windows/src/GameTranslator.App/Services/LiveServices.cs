@@ -23,7 +23,7 @@ public sealed class LiveServices : IAppServices
     public Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) => DeepLTranslator.CheckAsync(key);
 
     public ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback) =>
-        new AiTranslator(AiProvider.Gemini, key, model: null, fallback);
+        new AiTranslator(AiProvider.Gemini, key, model: null, fallback, game: () => CommunityPatchManager.Shared.PlayedGameTitle);
 
     public async Task<OnlineKeyCheck> CheckGeminiKeyAsync(string key)
     {

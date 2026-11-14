@@ -1,15 +1,15 @@
 {
   "_comment": "Yapay zekâ çevirisinde seçilebilen modeller; Mac (CouchSubsCore) ve Windows (CouchSubs.Core, gömülü kaynak) bu tek dosyayı okur. İlk model varsayılandır. label: Localizable.xcstrings anahtarı. effort: OpenAI reasoning_effort / Claude output_config.effort. thinking: Gemini thinkingConfig.thinkingLevel / Claude thinking.type. freeTier: ücretsiz anahtarla kullanılabilir (aistudio.google.com/docs/pricing: 'Free Tier: Free of charge'; ücretsiz katmanda 'Used to improve our products: Yes'). requestsPerMinute: uygulamanın dakikada gönderdiği en çok istek; Google ücretsiz katmanın model başına sayısını belgelerde yayımlamıyor (aistudio.google.com/docs/rate-limits; sınır proje başına, günlük sınır gece yarısı Pasifik saatinde sıfırlanır), değer temkinli seçildi. Kasım 2026'da belgelerden denetlendi: aistudio.google.com/docs/models, /docs/thinking, /docs/pricing, /docs/rate-limits, developers.openai.com/api/docs/models, platform.claude.com/docs/en/about-claude/models/overview ve /docs/en/build-with-claude/effort.",
   "gemini": [
-    { "id": "gemini-3.5-flash-lite", "label": "Fastest and highest quality (recommended)", "thinking": "MINIMAL", "freeTier": true, "requestsPerMinute": 15 },
-    { "id": "gemini-3.1-flash-lite", "label": "Better quality, latest", "thinking": "MINIMAL", "freeTier": true, "requestsPerMinute": 15 }
+    { "id": "gemini-3.5-flash-lite", "label": "Fast and cheap (recommended)", "freeTier": true, "requestsPerMinute": 15 },
+    { "id": "gemini-3.6-flash", "label": "Better quality, a little slower", "thinking": "LOW", "freeTier": true, "requestsPerMinute": 10 }
   ],
   "openai": [
-    { "id": "gpt-4o-mini", "label": "Fast and cheap (recommended)", "effort": "none" },
-    { "id": "gpt-4o", "label": "Better quality, a little slower", "effort": "none" }
+    { "id": "gpt-6-luna", "label": "Fast and cheap (recommended)", "effort": "none" },
+    { "id": "gpt-6.1-terra", "label": "Better quality, a little slower", "effort": "none" }
   ],
   "claude": [
-    { "id": "claude-3-5-haiku-20241022", "label": "Fast and cheap (recommended)", "effort": "low", "thinking": "disabled" },
-    { "id": "claude-3-5-sonnet-20241022", "label": "Better quality, a little slower", "effort": "low", "thinking": "between_tools" }
+    { "id": "claude-haiku-5-5", "label": "Fast and cheap (recommended)", "effort": "low", "thinking": "disabled" },
+    { "id": "claude-sonnet-5-5", "label": "Better quality, a little slower", "effort": "low", "thinking": "between_tools" }
   ]
 }
