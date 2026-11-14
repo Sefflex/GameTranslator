@@ -230,8 +230,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         // Ayrı satırdaki konuşmacı adı söze eklenir; yalnız başlık ve ekran yazısından oluşan okuma çevrilmez.
         if (TidySpeakersAndHeadings) reading = reading.WithSpeakerLine().WithoutHeadings();
         // Büyük harfli addaki küçük okunan harfler ("ENzo:") paketten gelen çeviride de düzgün görünsün.
-        if (reading.Lines.Any(line => SpeakerNames.FixLabelCaps(line.Text) != line.Text))
-            reading = new Reading(reading.Lines.Select(line => line with { Text = SpeakerNames.FixLabelCaps(line.Text) }));
+        // Art arda iki addan öndeki ("HSS: GAETANO: …") sahneden okunan çöptür.
+        static string Labels(string text) => SpeakerNames.FixLabelCaps(SpeakerNames.WithoutLeadingJunkLabel(text));
+        if (reading.Lines.Any(line => Labels(line.Text) != line.Text))
+            reading = new Reading(reading.Lines.Select(line => line with { Text = Labels(line.Text) }));
 
         Action? after = null;
         Action? flushed = null;
@@ -362,6 +364,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         after?.Invoke();
     }
 
+    /// <summary>Satırın süreleri günlüğe: kare alınınca başlayan toplam gecikme ve içindeki okuma ve çeviri payı.</summary>
+    private static string Timing(LineMetrics metrics) =>
+        $"süre: okuma {metrics.OcrMs?.ToString() ?? "-"} ms, çeviri {metrics.TranslationMs?.ToString() ?? "-"} ms, toplam {metrics.TotalMs} ms";
+
     private void NoteHeldReading(string reading)
     {
         if (heldReadings.Count < 8 && !heldReadings.Contains(reading)) heldReadings.Add(reading);
@@ -387,8 +393,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     {
         // Yeniden okuma denetimi gecikme eklemez; bekleme süreleri 0 olsa da çalışır.
         var enabled = PackLookup is not null || HoldWithoutPacks;
-        if (!enabled || PackLookup?.Invoke(source) is not null) return Enqueue(source, box);
+        if (!enabled) return Enqueue(source, box);
         // Az önce çevrilen satırın daha iyi olmayan yeniden okuması yeni satır değildir (TV'de üst üste binmesin).
+        // Paketten önce bakılır: satırın yarım okunan sonu ("look good.", "that.") pakette tek başına da bulunuyor ve
+        // ekranda bir an "Güzel görün." diye beliriyordu.
         // Tam cümle gibi görünen gürültülü okuma da ("Yeah? Dihnnr.") buna dahildir; bu yüzden beklemeden önce bakılır.
         if (lastSent is { } last && now() - last.At < RereadWithinMs && AllLinesCovered(source, last.Source) && ReadingScore(source) <= last.Score)
         {
@@ -405,6 +413,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce konuşmacı adıyla çevrildi, yok sayıldı");
             return null;
         }
+        if (PackLookup?.Invoke(source) is not null) return Enqueue(source, box);
         var wait = WaitFor(source);
         if (wait <= 0) return Enqueue(source, box);
         held = (source, box, now(), wait, ReadingScore(source), currentRead);
@@ -660,6 +669,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var read = request.Read;
         var metrics = LineMetrics.Measure(read.CapturedAt, read.OcrMs, null, now(), read.Confidence, LineOrigin.Pack);
         LastMetrics = metrics;
+        Write(request, Timing(metrics));
         var measured = MetricsReady;
         var shown = PairShown;
         var speech = SpeechReady;
@@ -848,6 +858,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             var read = request.Read;
             metrics = LineMetrics.Measure(read.CapturedAt, read.OcrMs, (started, finished), now(), read.Confidence, LineOrigin.Engine);
             LastMetrics = metrics;
+            Write(request, Timing(metrics));
         }
         MetricsReady?.Invoke(metrics);
         PairShown?.Invoke(source, translated);

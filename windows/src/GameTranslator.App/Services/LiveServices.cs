@@ -398,6 +398,8 @@ public sealed class LiveServices : IAppServices
         lock (PpOcrGate)
         {
             // Oyun dili İngilizceye (ya da İngilizceden) değiştiyse okuyucu ek modelle (ya da onsuz) yeniden kurulur.
+            // Ölçüm için (replay): güçlü okuyucu olmadan çalıştırma.
+            if (Environment.GetEnvironmentVariable("GAMETRANSLATOR_NO_PPOCR") == "1") return null;
             var english = PpOcrReader.HasEnglish(PpOcrDirectory, language);
             if (ppOcr is not null && ppOcrEnglish == english) return ppOcr;
             if (ppOcrFailed || !PpOcrReader.IsInstalled(PpOcrDirectory)) return ppOcr;
