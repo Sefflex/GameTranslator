@@ -144,6 +144,47 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
 
     /// <summary>Yeni çeviri gösterilince çağrılır (kaynak, çeviri).</summary>
     public event Action<string, string>? PairShown;
+
+    /// <summary>
+    /// Daha iyi ama yavaş çevirmen (çevrimiçi yapay zekâ). Verilirse satır önce hızlı çevirmenle hemen gösterilir; satır
+    /// <see cref="UpgradeDelayMs"/> sonra hâlâ ekrandaysa bununla da çevrilir ve sonuç ekrandakinin yerine geçer. Satır
+    /// o arada kalkarsa sorulmaz (menüde gezinirken kayan yazılar hak harcamaz), sonuç geç gelirse gösterilmez.
+    /// </summary>
+    public ITextTranslator? Upgrader { get; set; }
+    /// <summary>Hızlı çevirinin gösterilmesinden sonra iyileştirme için beklenen süre.</summary>
+    public int UpgradeDelayMs { get; set; } = 250;
+    /// <summary>Ekrandaki çeviri iyileştirilince çağrılır (kaynak, yeni çeviri).</summary>
+    public event Action<string, string>? PairImproved;
+
+    private async Task UpgradeAsync(ITextTranslator upgrader, Request request, string source, string first)
+    {
+        await Task.Delay(UpgradeDelayMs).ConfigureAwait(false);
+        lock (gate)
+            if (request.Session != session || request.Number != lineOnScreen || lastShown != request.Number) return;
+        string better;
+        var started = now();
+        try { better = (await upgrader.TranslateAsync(source).ConfigureAwait(false)).Trim(); }
+        catch (Exception error)
+        {
+            lock (gate) Write(request, $"iyileştirme yapılamadı ({error.GetType().Name}), hızlı çeviri kaldı");
+            return;
+        }
+        lock (gate)
+        {
+            if (request.Session != session || request.Number != lineOnScreen || lastShown != request.Number)
+            {
+                Write(request, $"iyileştirme {now() - started} ms, geç: satır kalktı");
+                return;
+            }
+            if (better.Length == 0 || better == first || !stabilizer.ShouldSend(source, better)) return;
+            Write(request, $"iyileştirildi ({now() - started} ms): {SubtitleLog.Excerpt(better)}");
+            sender.SendSubtitle(better, 15000, request.Box, replaces: true);
+            LastPair = (source, better);
+            // Satır yeniden okunup geri gelirse (Restore) iyileşmiş çeviri gösterilsin.
+            Remember(request.Number, source, better);
+        }
+        PairImproved?.Invoke(source, better);
+    }
     /// <summary>TV'ye giden her yeni satırın ölçümleri; <see cref="PairShown"/>'dan hemen önce çağrılır.</summary>
     public event Action<LineMetrics>? MetricsReady;
     /// <summary>TV'ye giden son satırın ölçümleri (henüz satır gitmediyse null).</summary>
@@ -880,6 +921,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         MetricsReady?.Invoke(metrics);
         PairShown?.Invoke(source, translated);
         if (SpeechReady is { } speech) speech(translator.SpokenLines(source));
+        if (Upgrader is { } upgrader) _ = UpgradeAsync(upgrader, request, source, translated);
     }
 
     private void Remember(int number, string source, string? translation)

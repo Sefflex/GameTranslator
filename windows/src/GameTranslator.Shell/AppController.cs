@@ -993,11 +993,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             hybrid.NeedsStrong = names.NeedsCheck;
             hybrid.StrongRead = names.Confirm;
         }
-        var built = new SubtitlePipeline(reader, new ContinuationTranslator(MakeTranslator(), looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false)
-        {
-            Phrasebook = phrasebook,
-            Names = names,
-        }, server, new ReadScheduler());
+        // Gemini seçiliyse satır önce cihaz üstü modelle hemen çevrilir, Gemini'nin çevirisi gelince (satır hâlâ ekrandaysa)
+        // onun yerine geçer. Gemini her satırda ~0,6 sn sürüyor; FF7'de kısa bağırışların çoğu çeviri gelmeden kalkıyordu.
+        var (fast, better) = MakeLiveTranslators();
+        ContinuationTranslator Wrap(ITextTranslator inner) =>
+            new(inner, looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false) { Phrasebook = phrasebook, Names = names };
+        var built = new SubtitlePipeline(reader, Wrap(fast), server, new ReadScheduler());
+        if (better is not null) built.Upgrader = Wrap(better);
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
         // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
@@ -1057,6 +1059,19 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 var targetBox = box ?? lastSubtitleBox ?? (ActiveRegion is { } r
                     ? new TextBox(r.Left, r.Top, r.Right, r.Bottom)
                     : null);
+                LiveSubtitleShown?.Invoke(translation, ms, targetBox);
+            });
+        };
+        // Gemini'nin iyileştirdiği çeviri: günlüğe ve bilgisayardaki gösterime de geçer (TV'ye hat kendisi gönderir).
+        built.PairImproved += (source, translation) =>
+        {
+            SubtitleLog.Write($"çeviri (iyileşti): {SubtitleLog.Excerpt(source)} ⇒ {SubtitleLog.Excerpt(translation)}");
+            var box = built.LastBox;
+            var ms = RegionTranslation.DisplayMilliseconds(translation);
+            post(() =>
+            {
+                LastTranslation = translation;
+                var targetBox = box ?? lastSubtitleBox;
                 LiveSubtitleShown?.Invoke(translation, ms, targetBox);
             });
         };
@@ -1149,6 +1164,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
 
         return local;
+    }
+
+    /// <summary>
+    /// Canlı altyazı için (hızlı, iyileştiren). Gemini seçili, anahtar kayıtlı ve cihaz üstü model kuruluysa hızlı olan
+    /// cihaz üstü model, iyileştiren Gemini (yedeksiz: hata verirse hızlı çeviri ekranda kalır). Değilse yalnız seçili motor.
+    /// </summary>
+    private (ITextTranslator Fast, ITextTranslator? Better) MakeLiveTranslators()
+    {
+        if (settings.Engine == TranslationEngine.Gemini && HasGeminiKey && MakeLocalTranslator() is var local and not UnavailableTranslator &&
+            store.Load<string>(StoreKeys.GeminiKey) is { Length: > 0 } key && services.MakeGeminiTranslator(key, null) is { } gemini)
+            return (local, gemini);
+        return (MakeTranslator(), null);
     }
 
     private ITextTranslator MakeLocalTranslator()
