@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 namespace GameTranslator.Core;
 
@@ -20,13 +20,19 @@ public sealed class StableCover(Func<long>? clock = null)
     /// </summary>
     private const double MaxGrowth = 2.6;
     private const double MaxHeight = 0.2;
+    /// <summary>Yeni kutu önceki zeminin genişliğinin bu katından darsa birleştirilmez.</summary>
+    public const double NarrowerThan = 0.7;
 
     private readonly Func<long> now = clock ?? (() => Environment.TickCount64);
     private readonly object gate = new();
     private TextBox? last;
     private long lastAt;
 
-    public TextBox Next(TextBox box)
+    /// <param name="newLine">
+    /// Kutu yeni bir satırın (öncekinin düzelmiş okuması değil). Yeni satır belirgin şekilde darsa kendi boyunda örtülür;
+    /// aynı satırın eksik okunan hâli ise zemini daraltmaz (İngilizce kenardan görünmesin).
+    /// </param>
+    public TextBox Next(TextBox box, bool newLine = false)
     {
         lock (gate)
         {
@@ -35,7 +41,10 @@ public sealed class StableCover(Func<long>? clock = null)
             // bloğun altındadır, zemin en çok MaxHeight kadar alttan alınır.
             if (box.Bottom - box.Top > MaxHeight) box = box with { Top = box.Bottom - MaxHeight };
             var result = box;
-            if (last is { } previous && at - lastAt <= HoldMs && Near(previous, box))
+            // Belirgin şekilde daha dar kutu aynı satırın yeniden okuması değil, daha kısa yeni bir satırdır: kendi boyunda
+            // örtülür. FF7'de uzun cümleden sonra gelen "Hahaha..." ekran genişliğinde kara şerit alıyordu.
+            var narrower = newLine && last is { } wide && box.Right - box.Left < (wide.Right - wide.Left) * NarrowerThan;
+            if (last is { } previous && !narrower && at - lastAt <= HoldMs && Near(previous, box))
             {
                 var union = previous.Union(box);
                 var height = union.Bottom - union.Top;

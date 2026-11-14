@@ -203,7 +203,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         {
             var cover = style is { Placement: SubtitlePlacement.Cover } && !paragraphs;
             // Zemin satırdan satıra zıplamasın, aynı altyazıda daralmasın (StableCover).
-            json["box"] = BoxJson(cover ? stableCover.Next(CoverFit.Box(b, text, style!.FontSize)) : b);
+            json["box"] = BoxJson(cover ? stableCover.Next(CoverFit.Box(b, text, style!.FontSize), newLine: !replaces) : b);
         }
         Broadcast(Frame("subtitle", json), subtitle: true);
         EventSent?.Invoke(new SubtitleEvent(SubtitleEventKind.Subtitle, text, durationMs, paragraphs, replaces));

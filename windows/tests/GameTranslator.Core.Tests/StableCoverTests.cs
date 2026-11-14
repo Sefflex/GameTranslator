@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 namespace GameTranslator.Core.Tests;
 
@@ -16,6 +16,18 @@ public class StableCoverTests
         Assert.Equal(wide, cover.Next(wide));
         time += 600;
         Assert.Equal(wide, cover.Next(Box(0.35, 0.72, 0.65, 0.77)));
+    }
+
+    /// FF7: uzun cümleden hemen sonra gelen kısa yeni satır ("Hahaha...") kendi boyunda örtülür, ekran genişliğinde şerit olmaz.
+    [Fact]
+    public void ShortNewLineGetsItsOwnCover()
+    {
+        long time = 0;
+        var cover = new StableCover(() => time);
+        cover.Next(Box(0.15, 0.80, 0.85, 0.86), newLine: true);
+        time += 1500;
+        var shortLine = Box(0.44, 0.80, 0.56, 0.86);
+        Assert.Equal(shortLine, cover.Next(shortLine, newLine: true));
     }
 
     /// İki satırlı sahnede zemin üst ve alt satırı birlikte örter (zıplamaz).
