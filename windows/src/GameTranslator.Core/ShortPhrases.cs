@@ -43,7 +43,25 @@ public static partial class ShortPhrases
         ["brother"] = ("Kardeşim", "Kardeşim"), ["father"] = ("Baba", "Baba"), ["mother"] = ("Anne", "Anne"),
         ["dad"] = ("Baba", "Baba"), ["mom"] = ("Anne", "Anne"), ["boy"] = ("Evlat", "Evlat"), ["kid"] = ("Evlat", "Evlat"),
         ["sir"] = ("Efendim", "Efendim"), ["boss"] = ("Patron", "Patron"),
+        // Telsiz dili: "Over!" → "Üzerinde!", "Roger that" → "Roger bu" çıkıyordu.
+        ["over"] = ("Tamam", "Tamam"), ["over and out"] = ("Tamam, kapatıyorum", "Tamam, kapatıyorum"),
+        ["roger"] = ("Anlaşıldı", "Anlaşıldı"), ["roger that"] = ("Anlaşıldı", "Anlaşıldı"),
+        ["copy"] = ("Duydun mu", "Anlaşıldı"), ["copy that"] = ("Anlaşıldı", "Anlaşıldı"),
     };
+
+    [GeneratedRegex(@"^(?<main>.*\S[.!?…])\s+(?<tail>(?:Over|Over and out)[.!]*)$")]
+    private static partial Regex RadioTail();
+
+    /// <summary>
+    /// Telsiz konuşmasının sonundaki "Over!" ayrılır: ("Base, we got him!", "Tamam!"). Çevirmen onu cümleyle birlikte
+    /// "Üzerinde!" diye çeviriyordu. Sonunda yoksa null.
+    /// </summary>
+    public static (string Main, string Tail)? SplitRadioTail(string text)
+    {
+        var match = RadioTail().Match(text.Trim());
+        if (!match.Success || match.Groups["main"].Value.Count(char.IsLetter) < 3) return null;
+        return (match.Groups["main"].Value, Translate(match.Groups["tail"].Value) ?? "Tamam.");
+    }
 
     [GeneratedRegex(@"(?<=[.!?…])\s+")]
     private static partial Regex SentenceBreak();

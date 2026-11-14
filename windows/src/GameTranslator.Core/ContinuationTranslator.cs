@@ -101,11 +101,26 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
             body = body[innerLabel.Length..].Trim();
         }
         // Bozuk okunmuş ad ("Minnir") oyunda sık geçen doğrusuna ("Mimir") çevrilir.
-        if (speaker is not null) lock (gate) speaker = names.Canonical(speaker);
+        if (speaker is not null) lock (gate) speaker = CapsName(names.Canonical(speaker));
         if (body.Length == 0) return speaker is null ? "" : speaker + ":";
-        var translated = Phrasebook?.Invoke(body) ??
-                         ShortPhrases.FixShouting(body, (await inner.TranslateAsync(body, cancellationToken).ConfigureAwait(false)).Trim());
+        string translated;
+        if (Phrasebook?.Invoke(body) is { } ready) translated = ready;
+        else if (Phrasebook is not null && ShortPhrases.SplitRadioTail(body) is { } radio)
+            translated = ShortPhrases.FixShouting(radio.Main, (await inner.TranslateAsync(radio.Main, cancellationToken).ConfigureAwait(false)).Trim()) + " " + radio.Tail;
+        else translated = ShortPhrases.FixShouting(body, (await inner.TranslateAsync(body, cancellationToken).ConfigureAwait(false)).Trim());
         return speaker is null ? translated : $"{speaker}: {translated}";
+    }
+
+    /// <summary>
+    /// Büyük harfle yazılan adda yazı tanımanın küçük okuduğu "i" ("DAMiR", "SOLDiER") büyütülür. Harflerin hepsi
+    /// "i" dışında büyükse ad büyük harfli sayılır.
+    /// </summary>
+    internal static string CapsName(string name)
+    {
+        var letters = name.Where(char.IsLetter).ToList();
+        if (letters.Count < 3 || !letters.Any(c => c == 'i') || !letters.All(c => char.IsUpper(c) || c == 'i')) return name;
+        if (letters.Count(char.IsUpper) < 2) return name;
+        return name.Replace('i', 'I');
     }
 
     /// <summary>
@@ -180,6 +195,9 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
         if (looksMisread is not null && (looksMisread(before) || looksMisread(after))) return false;
         // Sondaki tırnak ve yazı tanıma artıkları ("wait--'") sayılmaz.
         var trimmed = before.TrimEnd().TrimEnd('\'', '"', '’', '”', '`', ' ');
+        // Baştaki tek harf ("r and Hit Indicators…": "Air"in kesik okuması) yarım okunmuş başka bir yazıdır, devam değil.
+        var head = after.TrimStart().Split(' ', 2)[0].Trim('.', ',', '\'', '"');
+        if (char.IsLower(first) && head.Length == 1 && head is not ("a" or "i")) return false;
         // Küçük harfle başlayan satır her zaman bir öncekinin devamıdır ("...need help..." → "when they come for you.").
         if (char.IsLower(first)) return trimmed.Length > 0 && !".!?".Contains(trimmed[^1]) || trimmed.EndsWith("...", StringComparison.Ordinal) || trimmed.EndsWith('…');
         // Büyük harfle başlayan satır yalnız önceki söz açıkça yarıda kaldıysa devamdır: virgülle ya da bağlayıcı bir
@@ -263,7 +281,8 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
 
     /// <summary>Sözü olmayan ad satırı ("… / Mimir:": bir sonraki konuşmanın önce beliren adı) başka satır varsa atılır.</summary>
     // Ayraç simge, yıldız, tire ya da bunların noktayla karışığıdır ("·-", ".-", "*-", "-"); tek başına nokta ayraç değildir.
-    [GeneratedRegex(@"^(?<name>\p{Lu}[\p{Lu}'’-]{2,14}(?: \p{Lu}[\p{Lu}'’-]{1,14})?)\s*(?=[•·▸►>▶‣◆■*\-–—.]*[•·▸►>▶‣◆■*\-–—])[•·▸►>▶‣◆■*\-–—.]+\s*(?<body>\S.*)$")]
+    // Addan önce tek bir artık harf olabilir ("Z YERMAK•. come here": simgenin kenarı harf okunmuş).
+    [GeneratedRegex(@"^(?:[\p{Lu}\d] )?(?<name>\p{Lu}[\p{Lu}'’-]{2,14}(?: \p{Lu}[\p{Lu}'’-]{1,14})?)\s*(?=[•·▸►>▶‣◆■*\-–—.]*[•·▸►>▶‣◆■*\-–—])[•·▸►>▶‣◆■*\-–—.]+\s*(?<body>\S.*)$")]
     private static partial Regex IconLabel();
 
     /// <summary>
