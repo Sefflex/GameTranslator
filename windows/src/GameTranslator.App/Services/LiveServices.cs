@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.IO;
 using System.Net.Http;
@@ -136,7 +136,8 @@ public sealed class LiveServices : IAppServices
         return new WindowCaptureStreamSession(cons, accountId);
     }
 
-    public IKeeper MakeKeeper(LgTv tv, string? key, IReadOnlyDictionary<string, string> parameters, Func<bool> appConnected, Action<LgTv> onMoved)
+    public IKeeper MakeKeeper(LgTv tv, string? key, IReadOnlyDictionary<string, string> parameters, Func<bool> appConnected, Action<LgTv> onMoved,
+                       Action<string> onKey)
     {
         if (tv.Brand == TvBrand.AndroidTv)
         {
@@ -145,12 +146,14 @@ public sealed class LiveServices : IAppServices
         }
         if (tv.Brand == TvBrand.Samsung)
         {
+            // TV bağlantıda yeni jeton verirse sonraki bağlantılar onu kullanır ve saklanır (TV her seferinde izin sormasın).
+            var token = new SamsungTokenHolder(key, onKey);
             var samsungLocator = new TvLocator(tv, async target =>
             {
-                var client = new SamsungClient(target, key);
+                var client = new SamsungClient(target, token.Current);
                 try
                 {
-                    await client.ConnectAsync();
+                    token.Received(await client.ConnectAsync());
                     return client;
                 }
                 catch

@@ -879,7 +879,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             {
                 var running = server;
                 var tvKeeper = services.MakeKeeper(tv, store.Load<string>(StoreKeys.TvKey), new Dictionary<string, string> { ["server"] = ServerAddress(tv) },
-                    () => running.ConnectedClients > 0, moved => post(() => TvMoved(moved)));
+                    () => running.ConnectedClients > 0, moved => post(() => TvMoved(moved)), key => post(() => store.Save(StoreKeys.TvKey, key)));
                 tvKeeper.Start(TimeSpan.FromSeconds(5));
                 keeper = tvKeeper;
                 _ = RefreshTvAppAsync();
