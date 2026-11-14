@@ -229,6 +229,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var reading = cleaned.SubtitleBlock(area);
         // Ayrı satırdaki konuşmacı adı söze eklenir; yalnız başlık ve ekran yazısından oluşan okuma çevrilmez.
         if (TidySpeakersAndHeadings) reading = reading.WithSpeakerLine().WithoutHeadings();
+        // Büyük harfli addaki küçük okunan harfler ("ENzo:") paketten gelen çeviride de düzgün görünsün.
+        if (reading.Lines.Any(line => SpeakerNames.FixLabelCaps(line.Text) != line.Text))
+            reading = new Reading(reading.Lines.Select(line => line with { Text = SpeakerNames.FixLabelCaps(line.Text) }));
 
         Action? after = null;
         Action? flushed = null;

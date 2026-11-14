@@ -280,6 +280,10 @@ public class ContinuationTranslatorTests
     [Theory]
     [InlineData("DAMiR", "DAMIR")]
     [InlineData("SOLDiER", "SOLDIER")]
+    [InlineData("GAETANo", "GAETANO")]
+    [InlineData("ENzo", "ENZO")]
+    [InlineData("McKay", "McKay")]
+    [InlineData("Young ALEXiOS", "Young ALEXIOS")]
     [InlineData("Mimir", "Mimir")]
     [InlineData("Ri", "Ri")]
     public void CapsNameFixesLowercaseI(string read, string expected) =>

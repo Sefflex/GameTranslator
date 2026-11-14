@@ -39,7 +39,8 @@ public sealed class SpeakerNames
         {
             foreach (var line in reading.Lines)
             {
-                if (Label(line.Text) is not { } name) continue;
+                if (Label(line.Text) is not { } read) continue;
+                var name = FixCaps(read);
                 confirmed[name] = confirmed.GetValueOrDefault(name) + 1;
             }
             if (confirmed.Count > 300) confirmed.Clear();
@@ -85,9 +86,37 @@ public sealed class SpeakerNames
         return name.Split(' ').Length <= 3 && name.All(c => char.IsLetter(c) || c is ' ' or '-' or '.' or '\'' or '’') ? name : null;
     }
 
+    /// <summary>
+    /// Büyük harfle yazılan adda küçük okunan harfler büyütülür: "GAETANo" → "GAETANO", "ENzo" → "ENZO", "DAMiR" →
+    /// "DAMIR". İlk iki harfi büyük olan (en az üç harfli) sözcük büyük harfli sayılır; "Mimir", "McKay" dokunulmaz.
+    /// </summary>
+    public static string FixCaps(string name)
+    {
+        if (!name.Any(char.IsLower)) return name;
+        var words = name.Split(' ');
+        var changed = false;
+        for (var i = 0; i < words.Length; i++)
+        {
+            var letters = words[i].Where(char.IsLetter).ToList();
+            if (letters.Count < 3 || !char.IsUpper(letters[0]) || !char.IsUpper(letters[1]) || !letters.Any(char.IsLower)) continue;
+            words[i] = words[i].ToUpperInvariant();
+            changed = true;
+        }
+        return changed ? string.Join(' ', words) : name;
+    }
+
+    /// <summary>Satırın başındaki konuşmacı adı <see cref="FixCaps"/> ile düzeltilmiş hâli ("ENzo: Here." → "ENZO: Here.").</summary>
+    public static string FixLabelCaps(string line)
+    {
+        if (Label(line) is not { } name || FixCaps(name) is var fixedName && fixedName == name) return line;
+        var start = line.IndexOf(name, StringComparison.Ordinal);
+        return line[..start] + fixedName + line[(start + name.Length)..];
+    }
+
     /// <summary>Adı kaydeder ve doğrusunu döner (bilinen bir adın bozuk okumasıysa o ad, değilse kendisi).</summary>
     public string Canonical(string name)
     {
+        name = FixCaps(name);
         lock (gate)
             if (Confirmed(name) is { } sure)
             {
