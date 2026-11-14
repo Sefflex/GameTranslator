@@ -66,7 +66,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private bool subtitlesPaused;
     /// <summary>Oyundaki altyazının son görüldüğü yer; deneme altyazısı TV'de oraya yerleşir.</summary>
     private TextBox? lastSubtitleBox;
-    private int processing;
+    /// <summary>Hatta aynı anda tek kare girer; durdurma ve yeni hat kapıyı sıfırlar, takılan okuma hattı yeniden kurdurur (CouchSubs 7175247).</summary>
+    private readonly FrameGate frameGate = new();
     private Dubber? dubber;
     private string? updateVersion;
     private bool updating;
@@ -936,6 +937,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         keeper = null;
         pipeline?.Reset();
         pipeline = null;
+        // Yeni "Başlat" eski oturumdan kalan (belki takılmış) okumayı beklemeden temiz başlar.
+        frameGate.Reset();
         activeReader = null;
         screenWork?.Cancel();
         screenWork = null;
@@ -1019,6 +1022,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         pipeline?.Reset();
         pipeline = null;
+        // Eski hatta süren okuma beklenmez; yeni hat ilk karesini hemen alır.
+        frameGate.Reset();
         ActiveSourceLanguage = settings.SourceLanguage;
         var reader = services.MakeSubtitleReader(settings.SourceLanguage);
         activeReader = reader;
@@ -1309,7 +1314,16 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         TryFindSubtitles(frame);
         // Önceki kare hâlâ işleniyorsa bu kare atlanır; okuma kareleri biriktirmez.
         var current = pipeline;
-        if (current is null || Interlocked.Exchange(ref processing, 1) == 1) return;
+        if (current is null) return;
+        var entry = frameGate.TryEnter(Environment.TickCount64);
+        if (entry.Kind == FrameGate.EntryKind.Stuck)
+        {
+            // Okuma bitmedi: önizleme canlıyken altyazı hiç gelmiyordu ve ancak uygulamayı kapatıp açmak düzeltiyordu.
+            SubtitleLog.Write($"okuma {entry.Ms} ms'dir bitmedi; okuma hattı yeniden kuruldu");
+            post(MakePipeline);
+            return;
+        }
+        if (entry.Kind != FrameGate.EntryKind.Enter) return;
         try
         {
             await current.ProcessAsync(frame, ActiveRegion);
@@ -1320,7 +1334,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            Volatile.Write(ref processing, 0);
+            frameGate.Leave(entry.Token);
         }
     }
 
