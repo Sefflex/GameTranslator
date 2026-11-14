@@ -223,6 +223,8 @@ public interface IAppServices
     IFirewall? Firewall => null;
     /// <summary>Ortak havuz (CouchSubs'ın havuz sunucusu); testlerde null (hiçbir şey gönderilmez).</summary>
     LinePool? Pool => null;
+    /// <summary>Altyazı geçmişinin dosyası (%LOCALAPPDATA%\GameTranslator\history.json); testlerde null (diske yazılmaz).</summary>
+    string? HistoryFile => null;
 }
 
 /// <param name="Launched">false ise TV uygulaması açılamadı; büyük olasılıkla TV'de kurulu değil.</param>

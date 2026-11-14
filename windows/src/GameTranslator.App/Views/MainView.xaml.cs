@@ -30,7 +30,9 @@ public sealed class SubtitleHistoryItem
     public required string Turkish { get; init; }
     public required string English { get; init; }
     public required string Time { get; init; }
-    public string Summary => $"[{Time}] 📺 {Turkish}  |  🎮 {English}";
+    /// <summary>Satır oyun paketinden mi geldi (insan çevirisi) yoksa çeviri motorundan mı.</summary>
+    public bool FromPack { get; init; }
+    public string Summary => $"[{Time}] {(FromPack ? "📦" : "📺")} {Turkish}  |  🎮 {English}";
 }
 
 /// <summary>Ana ekran: Mac sürümüyle birebir aynı 2 panelli modern arayüz ve 5 sekme.</summary>
@@ -56,13 +58,8 @@ public partial class MainView : UserControl
         controller.PropertyChanged += OnChanged;
         connectionWatch.Tick += async (_, _) => await controller.CheckConnectionsAsync();
 
-        controller.LiveSubtitleShown += (text, ms, _) =>
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                AddSubtitleHistory(text);
-            });
-        };
+        // Geçmiş denetleyicide tutulur ve history.json'a yazılır; önceki oturumların satırları da görünür.
+        ReloadHistory();
 
         Loaded += (_, _) =>
         {
@@ -230,23 +227,26 @@ public partial class MainView : UserControl
         {
             MonitorTurkishText.Text = controller.LastTranslation;
             MonitorEnglishText.Text = string.IsNullOrWhiteSpace(controller.LastSource) ? "Subtitles active" : controller.LastSource;
-
-            // Geçmiş listesine ekle
-            AddSubtitleHistory(controller.LastTranslation, controller.LastSource ?? string.Empty);
         }
+
+        if (e.PropertyName == nameof(AppController.History)) ReloadHistory();
     }
 
-    private void AddSubtitleHistory(string turkish, string english = "")
+    /// <summary>Listeyi denetleyicinin geçmişinden yeniden kurar (en çok 200 satır; satır başına bir kez çağrılır).</summary>
+    private void ReloadHistory()
     {
-        if (string.IsNullOrWhiteSpace(turkish)) return;
-        history.Insert(0, new SubtitleHistoryItem
-        {
-            Turkish = turkish,
-            English = string.IsNullOrWhiteSpace(english) ? (controller.LastSource ?? string.Empty) : english,
-            Time = DateTime.Now.ToString("HH:mm:ss")
-        });
-        if (history.Count > 100) history.RemoveAt(history.Count - 1);
+        history.Clear();
+        foreach (var entry in controller.History)
+            history.Add(new SubtitleHistoryItem
+            {
+                Turkish = entry.Translation,
+                English = entry.Source,
+                Time = entry.Date.ToLocalTime().ToString(entry.Date.ToLocalTime().Date == DateTime.Today ? "HH:mm:ss" : "dd.MM HH:mm"),
+                FromPack = entry.Origin == LineOrigin.Pack,
+            });
     }
+
+    private void OnClearHistory(object sender, RoutedEventArgs e) => controller.ClearHistory();
 
     private void Refresh()
     {

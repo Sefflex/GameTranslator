@@ -185,6 +185,7 @@
                         <Grid Margin="14,0,0,7">
                             <TextBlock Text="Altyazı geçmişi" Style="{StaticResource SectionText}" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Temizle" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnClearHistory" ToolTip="Geçmişi siler (kayıtlı dosyadaki de)" />
                                 <Button Content="TXT" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnExportTxt" ToolTip="Geçmişi metin dosyası olarak kaydet" />
                                 <Button Content="JSON" Style="{StaticResource PillButton}" Click="OnExportJson" ToolTip="Geçmişi JSON olarak kaydet" />
                             </StackPanel>
@@ -355,6 +356,8 @@
                                             <TextBlock x:Name="MonitorTurkishText" Text="Çevirisi burada görünür" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource textPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Grid>
+                                    <!-- Canlı ölçüm: son satırın okuma, çeviri ve kareden TV'ye gecikme süresi -->
+                                    <TextBlock Text="{Binding MetricsText}" FontSize="11" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="Son satır: yazı tanıma, çeviri ve görüntünün gelişinden TV'ye toplam gecikme" />
                                 </StackPanel>
                             </Border>
 

@@ -35,6 +35,7 @@ public sealed class LiveServices : IAppServices
     public IAudioOutput? Audio { get; } = new WindowsAudioOutput();
     public IUpdater? Updater { get; } = new Updater();
     public IFirewall? Firewall { get; } = new WindowsFirewall();
+    public string? HistoryFile { get; } = Path.Combine(AppPaths.Data, "history.json");
     public LinePool? Pool { get; } = new(Path.Combine(AppPaths.Data, "pool.json"),
         "GameTranslator " + AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(LiveServices).Assembly));
 

@@ -91,6 +91,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         console = store.Load<RegisteredConsole>(StoreKeys.Console);
         tv = store.Load<LgTv>(StoreKeys.Tv);
         settings = settingsStore.Load();
+        history = services.HistoryFile is { } historyFile ? SubtitleHistory.Load(historyFile) : new SubtitleHistory();
         var ready = accountId is not null && console is not null && tv is not null && store.Load<string>(StoreKeys.TvKey) is not null;
         step = OnboardingStep.Done;
         server.ClientsChanged += OnClientsChanged;
@@ -100,6 +101,49 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             try { await CommunityPatchManager.Shared.UpdateFromRemoteRepoAsync(); } catch { }
         });
         StartPool();
+    }
+
+    // --- Geçmiş ve canlı ölçümler (CouchSubs 93ffdba) ---
+
+    /// <summary>Çevrilen satırların geçmişi (arayüz iş parçacığında değişir); oturumlar arasında history.json'da kalır.</summary>
+    private readonly SubtitleHistory history;
+    /// <summary>Geçmiş dosyaya sırayla yazılır; yazmalar üst üste binmez.</summary>
+    private Task historySave = Task.CompletedTask;
+    private string metricsText = "";
+
+    /// <summary>TV'ye giden son satırın ölçümleri tek satırda ("OCR 40 ms · Çeviri 300 ms · Gecikme 520 ms"); satır gelene kadar boş.</summary>
+    public string MetricsText { get => metricsText; private set => Set(ref metricsText, value); }
+    /// <summary>Çevrilen satırlar, en yenisi başta (bu ve önceki oturumlar). Değişince bu özellik bildirilir.</summary>
+    public IReadOnlyList<SubtitleHistory.Entry> History => [.. history.Entries];
+
+    /// <summary>Gösterilen satır geçmişe eklenir (arayüz iş parçacığında) ve dosyaya yazılır.</summary>
+    private void AddToHistory(string source, string translation, LineOrigin origin)
+    {
+        if (!history.Add(source, translation, origin)) return;
+        Changed(nameof(History));
+        SaveHistory();
+    }
+
+    /// <summary>Geçmişi siler (dosyadaki de boşalır).</summary>
+    public void ClearHistory()
+    {
+        history.Clear();
+        Changed(nameof(History));
+        SaveHistory();
+    }
+
+    /// <summary>Bekleyen geçmiş yazmalarının bitmesini bekler (testler ve kapanış için).</summary>
+    public Task WaitForHistoryAsync() => historySave;
+
+    private void SaveHistory()
+    {
+        if (services.HistoryFile is not { } file) return;
+        var copy = history.Copy();
+        historySave = historySave.ContinueWith(_ =>
+        {
+            try { copy.Save(file); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
     // --- Ortak havuz (CouchSubs) ---
@@ -976,6 +1020,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         IsRunning = false;
         LastFrame = null;
         LastSource = "";
+        MetricsText = "";
         LastTranslation = "";
         SessionState = SessionState.Disconnected(DisconnectKind.Stopped);
         UpdateTroubleClocks();
@@ -1132,15 +1177,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             (Misspelling.IsOrphanFragment(text, built.LastPair?.Source) && text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length <= 3);
         // Altyazı günlüğü (altyazi.log): okunan satırlar ve akıbetleri; gösterilen çevirinin kendisi de yazılır.
         built.Log = SubtitleLog.Write;
+        built.MetricsReady += metrics => post(() => MetricsText = metrics.Summary(text));
         built.PairShown += (source, translation) =>
         {
             SubtitleLog.Write($"çeviri: {SubtitleLog.Excerpt(source)} ⇒ {SubtitleLog.Excerpt(translation)}");
             var box = built.LastBox;
+            var origin = built.LastOrigin == "paket" ? LineOrigin.Pack : LineOrigin.Engine;
             var ms = RegionTranslation.DisplayMilliseconds(translation);
             post(() =>
             {
                 LastSource = source;
                 LastTranslation = translation;
+                AddToHistory(source, translation, origin);
                 if (box is not null) lastSubtitleBox = box;
                 var targetBox = box ?? lastSubtitleBox ?? (ActiveRegion is { } r
                     ? new TextBox(r.Left, r.Top, r.Right, r.Bottom)
