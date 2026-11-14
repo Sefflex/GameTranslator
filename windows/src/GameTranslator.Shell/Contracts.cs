@@ -70,6 +70,11 @@ public sealed record UserSettings
     }
     /// <summary>Anahtar girildiyse çeviri DeepL'le yapılır; kapalıysa ya da DeepL'e ulaşılamazsa cihaz üstü model.</summary>
     public bool OnlineTranslation { get; init; }
+    /// <summary>
+    /// Hiçbir pakette bulunmayan İngilizce oyun satırları ortak havuza gönderilir (anonim, yalnız satır metni ve oyun adı;
+    /// bkz. <see cref="LinePool"/>). Yeni oyun paketleri bunlardan hazırlanır. Ayarlardan kapatılabilir.
+    /// </summary>
+    public bool SharePool { get; init; } = LinePool.EnabledByDefault;
     /// <summary>Görüntü kaynağı: Remote Play (Chiaki arkada gizli), Yakalama Kartı (Capture Card), Masaüstü / Ekran / OBS.</summary>
     public VideoSourceType VideoSource { get; init; } = VideoSourceType.RemotePlay;
     public string? CaptureCardDeviceName { get; init; }
@@ -216,6 +221,8 @@ public interface IAppServices
     IUpdater? Updater => null;
     /// <summary>Windows Güvenlik Duvarı izni; Windows dışında ve testlerde null (hiçbir şey önerilmez).</summary>
     IFirewall? Firewall => null;
+    /// <summary>Ortak havuz (CouchSubs'ın havuz sunucusu); testlerde null (hiçbir şey gönderilmez).</summary>
+    LinePool? Pool => null;
 }
 
 /// <param name="Launched">false ise TV uygulaması açılamadı; büyük olasılıkla TV'de kurulu değil.</param>

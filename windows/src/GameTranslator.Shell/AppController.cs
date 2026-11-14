@@ -99,6 +99,27 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             try { await StartServerAsync(); } catch { }
             try { await CommunityPatchManager.Shared.UpdateFromRemoteRepoAsync(); } catch { }
         });
+        StartPool();
+    }
+
+    // --- Ortak havuz (CouchSubs) ---
+
+    private Timer? poolTimer;
+
+    private void StartPool()
+    {
+        if (services.Pool is not { } pool) return;
+        pool.SetEnabled(settings.SharePool);
+        // Beş dakikada bir gönderilir; sunucuya ulaşılamazsa kuyruk diskte bekler, sonra yeniden denenir.
+        poolTimer = new Timer(_ => _ = pool.FlushAsync(), null, LinePool.FlushInterval, LinePool.FlushInterval);
+    }
+
+    /// <summary>Pakette olmayan İngilizce satır havuza önerilir; herhangi bir pakette olan (başka oyunun bile) gönderilmez.</summary>
+    private void OfferToPool(string text)
+    {
+        if (settings.SourceLanguage != "en" || services.Pool is not { } pool) return;
+        if (CommunityPatchManager.Shared.Match(text) is not null) return;
+        pool.Offer(text);
     }
 
     // --- Durum ---
@@ -182,6 +203,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             var old = settings;
             if (!Set(ref settings, value)) return;
             settingsStore.Save(value);
+            if (old.SharePool != value.SharePool) services.Pool?.SetEnabled(value.SharePool);
             server.SendStyle(value.Style);
             if (old.Dubbing != value.Dubbing) DubbingSettingsChanged(old.Dubbing);
             if (isRunning && (old.SourceLanguage != value.SourceLanguage || old.TargetLanguage != value.TargetLanguage
@@ -916,6 +938,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                     await Ps5Status.QueryAsync(target.Host, TimeSpan.FromSeconds(2)).ConfigureAwait(false) is { } info)
                 {
                     var pm = CommunityPatchManager.Shared;
+                    // Havuz satırları oyunun kimliği ve adıyla gider; paket hazırlarken oyunlar ayrılır.
+                    services.Pool?.SetGame(info.Game);
                     if (pm.SetRunningGame(info.Game))
                         SubtitleLog.Write(info.Game is { } game
                             ? $"PS5'te çalışan oyun: {game.Name} ({game.TitleId}){(pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")}"
@@ -1015,6 +1039,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         Stop();
         server.Dispose();
+        poolTimer?.Dispose();
+        // Kapanırken kuyruk bir kez daha gönderilir; en çok birkaç saniye beklenir.
+        if (services.Pool is { } pool)
+        {
+            try { pool.FlushAsync().Wait(TimeSpan.FromSeconds(3)); }
+            catch (AggregateException) { }
+            pool.Save();
+        }
     }
 
     // --- İç işleyiş ---
@@ -1055,6 +1087,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }, server, new ReadScheduler());
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
+        built.PackMissed += OfferToPool;
         // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
         built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
             ? CommunityPatchManager.Shared.Match(text)

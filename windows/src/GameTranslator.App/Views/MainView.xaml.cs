@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -131,6 +131,7 @@ public partial class MainView : UserControl
         // Checkboxlar
         BoldCheck.IsChecked = s.Style.Bold;
         SpeakerColorCheck.IsChecked = s.Style.SpeakerColor;
+        SharePoolCheck.IsChecked = s.SharePool;
         DubbingCheck.IsChecked = s.DubbingEnabled;
         MutePcCheck.IsChecked = isMutePc;
         UpdatePcSesiButton();
@@ -806,6 +807,12 @@ public partial class MainView : UserControl
         controller.Settings = controller.Settings with { Style = controller.Settings.Style with { Bold = BoldCheck.IsChecked == true } };
         controller.SyncStyle();
         UpdateTvPreview();
+    }
+
+    private void OnSharePool(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        controller.Settings = controller.Settings with { SharePool = SharePoolCheck.IsChecked == true };
     }
 
     private void OnSpeakerColor(object sender, RoutedEventArgs e)

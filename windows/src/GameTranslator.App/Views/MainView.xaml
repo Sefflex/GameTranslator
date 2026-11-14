@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+﻿<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <UserControl x:Class="GameTranslator.App.Views.MainView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -562,6 +562,10 @@
                                         </Button>
                                     </Border>
                                     <TextBlock Text="Otomatik'te oyun ilk birkaç cümleden anlaşılır. Oyunu seçersen çeviri ilk cümleden itibaren paketten gelir." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                    <!-- Ortak havuz (CouchSubs): pakette olmayan satırlar yeni paketler için anonim gönderilir -->
+                                    <CheckBox x:Name="SharePoolCheck" Content="Pakette olmayan satırları ortak havuza gönder" Checked="OnSharePool" Unchecked="OnSharePool" Margin="0,0,0,4" Cursor="Hand" />
+                                    <TextBlock Text="Yeni oyun paketleri bunlardan hazırlanır. Yalnız oyundaki İngilizce satırın metni ve PS5'te çalışan oyunun adı gider; adın, PSN hesabın ya da IP adresin gitmez. Kapatınca bekleyen satırlar da silinir." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                                     <!-- Desteklenen Oyunlar ve Canlı Yama Durumu Metni -->
                                     <Border Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
