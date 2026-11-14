@@ -115,13 +115,7 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
     /// Büyük harfle yazılan adda yazı tanımanın küçük okuduğu "i" ("DAMiR", "SOLDiER") büyütülür. Harflerin hepsi
     /// "i" dışında büyükse ad büyük harfli sayılır.
     /// </summary>
-    internal static string CapsName(string name)
-    {
-        var letters = name.Where(char.IsLetter).ToList();
-        if (letters.Count < 3 || !letters.Any(c => c == 'i') || !letters.All(c => char.IsUpper(c) || c == 'i')) return name;
-        if (letters.Count(char.IsUpper) < 2) return name;
-        return name.Replace('i', 'I');
-    }
+    internal static string CapsName(string name) => SpeakerNames.FixCaps(name);
 
     /// <summary>
     /// Okumayı konuşmalara böler: konuşmacı adıyla başlayan her satır yeni bir konuşmadır, adsız satırlar bir öncekinin
