@@ -265,4 +265,43 @@ public class ContinuationTranslatorTests
         Assert.Equal("Take the north road.\nThen the south road.",
             ContinuationTranslator.WithoutRepeatedLines("Take the north road.\nThen the south road."));
     }
+
+    /// Metro Exodus: yarım okunan ipucu yazısı ("r and Hit Indicators…"), üç noktayla biten konuşmanın devamı sanılıp
+    /// önceki konuşmanın çevirisi gösteriliyordu.
+    [Fact]
+    public async Task CutOffReadIsNotAContinuation()
+    {
+        var (sent, _) = await Feed(("DUKE: Colonel, Sir! We have a situation here...", 0),
+            ("r and Hit Indicators are active by default.", 600));
+        Assert.Equal("r and Hit Indicators are active by default.", sent[^1]);
+    }
+
+    /// Büyük harfli adda küçük okunan "i" büyütülür; normal yazılmış ada dokunulmaz.
+    [Theory]
+    [InlineData("DAMiR", "DAMIR")]
+    [InlineData("SOLDiER", "SOLDIER")]
+    [InlineData("Mimir", "Mimir")]
+    [InlineData("Ri", "Ri")]
+    public void CapsNameFixesLowercaseI(string read, string expected) =>
+        Assert.Equal(expected, ContinuationTranslator.CapsName(read));
+
+    [Fact]
+    public async Task JunkLetterBeforeIconLabelIsDropped()
+    {
+        var (sent, shown) = await Feed(("Z YERMAK•. come here, quick!", 0));
+        Assert.Equal("come here, quick!", sent[^1]);
+        Assert.StartsWith("YERMAK: ", shown[^1]);
+    }
+
+    /// Telsiz sonu "Over!" çevirmene gitmez ("Üzerinde!" çıkıyordu).
+    [Fact]
+    public async Task RadioSignOffIsTranslatedSeparately()
+    {
+        var recorder = new Recorder();
+        var translator = new ContinuationTranslator(recorder) { Phrasebook = ShortPhrases.Translate };
+        var shown = await translator.TranslateAsync("OFFICER: Base, we apprehended the engineer! Over!");
+        Assert.Equal("Base, we apprehended the engineer!", recorder.Seen[^1]);
+        Assert.Equal("OFFICER: tr:Base, we apprehended the engineer! Tamam!", shown);
+        Assert.Equal("Anlaşıldı!", ShortPhrases.Translate("Roger that!"));
+    }
 }
