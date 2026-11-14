@@ -2,8 +2,7 @@
   "_comment": "Yapay zekâ çevirisinde seçilebilen modeller; Mac (CouchSubsCore) ve Windows (CouchSubs.Core, gömülü kaynak) bu tek dosyayı okur. İlk model varsayılandır. label: Localizable.xcstrings anahtarı. effort: OpenAI reasoning_effort / Claude output_config.effort. thinking: Gemini thinkingConfig.thinkingLevel / Claude thinking.type. freeTier: ücretsiz anahtarla kullanılabilir (aistudio.google.com/docs/pricing: 'Free Tier: Free of charge'; ücretsiz katmanda 'Used to improve our products: Yes'). requestsPerMinute: uygulamanın dakikada gönderdiği en çok istek; Google ücretsiz katmanın model başına sayısını belgelerde yayımlamıyor (aistudio.google.com/docs/rate-limits; sınır proje başına, günlük sınır gece yarısı Pasifik saatinde sıfırlanır), değer temkinli seçildi. Kasım 2026'da belgelerden denetlendi: aistudio.google.com/docs/models, /docs/thinking, /docs/pricing, /docs/rate-limits, developers.openai.com/api/docs/models, platform.claude.com/docs/en/about-claude/models/overview ve /docs/en/build-with-claude/effort.",
   "gemini": [
     { "id": "gemini-3.5-flash-lite", "label": "Fastest and highest quality (recommended)", "thinking": "MINIMAL", "freeTier": true, "requestsPerMinute": 15 },
-    { "id": "gemini-3.6-flash", "label": "Better quality, latest", "thinking": "LOW", "freeTier": true, "requestsPerMinute": 10 },
-    { "id": "gemini-3.1-flash-lite", "label": "Fast and cheap (legacy)", "thinking": "MINIMAL", "freeTier": true, "requestsPerMinute": 15 }
+    { "id": "gemini-3.1-flash-lite", "label": "Better quality, latest", "thinking": "MINIMAL", "freeTier": true, "requestsPerMinute": 15 }
   ],
   "openai": [
     { "id": "gpt-4o-mini", "label": "Fast and cheap (recommended)", "effort": "none" },
