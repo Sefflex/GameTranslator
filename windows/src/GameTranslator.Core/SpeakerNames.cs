@@ -105,6 +105,19 @@ public sealed class SpeakerNames
         return changed ? string.Join(' ', words) : name;
     }
 
+    /// <summary>
+    /// Satır başında art arda iki ad varsa öndeki atılır: "HSS: GAETANO: Worries are for tomorrow." → "GAETANO: …".
+    /// Öndeki, sahnedeki dokudan okunup ayrı satırda ad sanılan çöptür; gerçek altyazıda iki ad yan yana gelmez.
+    /// </summary>
+    public static string WithoutLeadingJunkLabel(string line)
+    {
+        if (Label(line) is not { } first || first.Length > 12) return line;
+        var start = line.IndexOf(first + ": ", StringComparison.Ordinal);
+        if (start < 0) return line;
+        var rest = line[(start + first.Length + 2)..].TrimStart();
+        return Label(rest) is { } second && second != first ? rest : line;
+    }
+
     /// <summary>Satırın başındaki konuşmacı adı <see cref="FixCaps"/> ile düzeltilmiş hâli ("ENzo: Here." → "ENZO: Here.").</summary>
     public static string FixLabelCaps(string line)
     {
