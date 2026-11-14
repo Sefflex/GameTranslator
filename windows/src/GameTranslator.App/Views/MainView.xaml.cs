@@ -504,7 +504,8 @@ public partial class MainView : UserControl
         var pm = CommunityPatchManager.Shared;
         var selected = pm.SelectedGameId;
         // Paketler henüz yükleniyor: ad yükleme bitince gelen olayla yazılır, arayüz beklemez.
-        var name = selected is null ? "Otomatik"
+        // Otomatik'te PS5'in bildirdiği oyun da yazılır ("Otomatik · Mafia: The Old Country").
+        var name = selected is null ? (pm.RunningGame?.Name is { } running ? $"Otomatik · {running}" : "Otomatik")
             : pm.PacksReady ? pm.Games.FirstOrDefault(g => g.Id == selected).Title ?? selected
             : "…";
         if (HomeGameText != null) HomeGameText.Text = name;

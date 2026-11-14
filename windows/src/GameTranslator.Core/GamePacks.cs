@@ -254,12 +254,41 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         set { lock (gate) pinned = string.IsNullOrWhiteSpace(value) ? null : value; }
     }
 
-    /// <summary>Seçili oyunun paketi (yüklüyse); kilit altında çağrılır.</summary>
+    private string? detected;
+
+    /// <summary>
+    /// PS5'te çalışan oyunun paketi (bkz. <see cref="Ps5Status"/>); elle seçim yoksa elle seçilmiş gibi davranılır.
+    /// </summary>
+    public string? Detected
+    {
+        get { lock (gate) return detected; }
+        set { lock (gate) detected = string.IsNullOrWhiteSpace(value) ? null : value; }
+    }
+
+    /// <summary>
+    /// PS5'in bildirdiği oyun adına uyan paketin kimliği ("Mafia: The Old Country" ↔ "mafia-the-old-country"); harf ve
+    /// rakamlar karşılaştırılır, biri öbürünü içeriyorsa uyar (en uzun uyan seçilir). Yoksa null.
+    /// </summary>
+    public string? FindByGameName(string? name)
+    {
+        static string Plain(string text) => new([.. text.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var wanted = Plain(name);
+        if (wanted.Length < 3) return null;
+        lock (gate)
+        {
+            LoadIfNeeded();
+            return infos.Where(info => Plain(info.Title) is var title && title.Length >= 3 && (title.Contains(wanted) || wanted.Contains(title)))
+                .OrderByDescending(info => info.Title.Length).Select(info => info.Id).FirstOrDefault();
+        }
+    }
+
+    /// <summary>Seçili (ya da PS5'te çalışan) oyunun paketi (yüklüyse); kilit altında çağrılır.</summary>
     private int? PinnedIndex()
     {
-        if (pinned is null) return null;
+        if ((pinned ?? detected) is not { } id) return null;
         for (var index = 0; index < loadedPacks.Count; index++)
-            if (loadedPacks[index].Id == pinned) return index;
+            if (loadedPacks[index].Id == id) return index;
         return null;
     }
 

@@ -887,12 +887,44 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
             sleep.Begin();
             IsRunning = true;
+            _ = WatchRunningGameAsync();
             UpdateTroubleClocks();
         }
         finally
         {
             IsStarting = false;
         }
+    }
+
+    /// <summary>PS5'e çalışan oyunu sorma aralığı (soru PS5'i uyandırmaz).</summary>
+    public static readonly TimeSpan RunningGameEvery = TimeSpan.FromSeconds(45);
+    private int watchingGame;
+
+    /// <summary>
+    /// Çeviri açıkken PS5'e hangi oyunun çalıştığı sorulur: paketi varsa elle seçim yokken o paket ilk satırdan kullanılır,
+    /// adı yapay zekâya bağlam olarak gider (CouchSubs d44bfe2'deki gibi, yerel kütüphane yerine doğrudan keşif sorusuyla).
+    /// </summary>
+    private async Task WatchRunningGameAsync()
+    {
+        if (Interlocked.Exchange(ref watchingGame, 1) == 1) return;
+        try
+        {
+            while (isRunning)
+            {
+                if (console is { Host.Length: > 0 } target &&
+                    await Ps5Status.QueryAsync(target.Host, TimeSpan.FromSeconds(2)).ConfigureAwait(false) is { } info)
+                {
+                    var pm = CommunityPatchManager.Shared;
+                    if (pm.SetRunningGame(info.Game))
+                        SubtitleLog.Write(info.Game is { } game
+                            ? $"PS5'te çalışan oyun: {game.Name} ({game.TitleId}){(pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")}"
+                            : "PS5'te oyun çalışmıyor");
+                }
+                await Task.Delay(RunningGameEvery).ConfigureAwait(false);
+            }
+        }
+        catch { /* ağ hatası çeviriyi etkilemez */ }
+        finally { Volatile.Write(ref watchingGame, 0); }
     }
 
     public void Stop()
@@ -1017,7 +1049,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
         // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
-        built.PackLookup = text => CommunityPatchManager.Shared.SelectedGameId is not null
+        built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
             ? CommunityPatchManager.Shared.Match(text)
             : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
         // Paket beklemesi kısa tutulur: 1.5.1'deki 300 / 800 ms her satıra gecikme ekliyordu. Tam cümle zaten

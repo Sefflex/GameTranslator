@@ -119,8 +119,30 @@ public sealed class CommunityPatchManager
         }
     }
 
-    /// <summary>Oynanan oyunun adı (elle seçilen ya da paketten anlaşılan); bilinmiyorsa null. Yapay zekâya bağlam olarak gider.</summary>
-    public string? PlayedGameTitle => PacksReady ? _packLibrary.ScopeTitle : null;
+    /// <summary>
+    /// Oynanan oyunun adı (elle seçilen, PS5'in bildirdiği ya da paketten anlaşılan); bilinmiyorsa null. Yapay zekâya
+    /// bağlam olarak gider; paketi olmayan oyunda da PS5'in bildirdiği ad gider.
+    /// </summary>
+    public string? PlayedGameTitle => (PacksReady ? _packLibrary.ScopeTitle : null) ?? RunningGame?.Name;
+
+    /// <summary>PS5'te çalışan oyun (keşif yanıtından); bilinmiyorsa null.</summary>
+    public RunningGame? RunningGame { get; private set; }
+
+    /// <summary>PS5'te çalışan oyunun paketi varsa onun kimliği (elle seçim yoksa paket ilk satırdan kullanılır).</summary>
+    public string? DetectedGameId => _packLibrary.Detected;
+
+    /// <summary>Oyun belli (elle seçildi ya da PS5 bildirdi ve paketi var): paket oyunun tanınmasını beklemeden kullanılır.</summary>
+    public bool GameKnown => _selectedGameId is not null || _packLibrary.Detected is not null;
+
+    /// <summary>PS5'in bildirdiği oyun değişti; paketi varsa elle seçim yokken o paket kullanılır. Değiştiyse true.</summary>
+    public bool SetRunningGame(RunningGame? game)
+    {
+        if (game == RunningGame) return false;
+        RunningGame = game;
+        _packLibrary.Detected = PacksReady ? _packLibrary.FindByGameName(game?.Name) : null;
+        PatchesUpdated?.Invoke();
+        return true;
+    }
 
     /// <summary>Seçili oyun bir paket mi (yama değil).</summary>
     private bool SelectedIsPack => _selectedGameId is { } id && _packLibrary.Packs.Any(p => p.Id == id);
