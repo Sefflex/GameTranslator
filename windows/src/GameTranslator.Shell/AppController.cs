@@ -1000,7 +1000,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }, server, new ReadScheduler());
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
-        built.PackLookup = text => packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
+        // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
+        built.PackLookup = text => CommunityPatchManager.Shared.SelectedGameId is not null
+            ? CommunityPatchManager.Shared.Match(text)
+            : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
         // Paket beklemesi kısa tutulur: 1.5.1'deki 300 / 800 ms her satıra gecikme ekliyordu. Tam cümle zaten
         // beklemez; yarım görünen satır ve bozuk görünen okuma yalnız daha iyisine fırsat verecek kadar bekler.
         // (Başka oyunların paketleri genel satırlarda ("Leave me alone!") isabet verdiği için isabete göre ayarlanmaz.)
