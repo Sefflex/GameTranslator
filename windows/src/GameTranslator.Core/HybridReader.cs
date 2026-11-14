@@ -11,7 +11,7 @@ namespace GameTranslator.Core;
 /// Okuyucuların sahibi değildir (güçlü okuyucu okuma hatları arasında paylaşılır); onları kuran kapatır.
 /// Bir örnek tek iş parçacığından çağrılır.
 /// </summary>
-public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long>? clock = null) : ITextReader
+public sealed partial class HybridReader(ITextReader fast, ITextReader strong, Func<long>? clock = null) : ITextReader
 {
     /// <summary>
     /// Hızlı okuyucu boş döndüğünde güçlü okuyucu en sık bu aralıkla denenir. Güçlü okuyucu ve çeviri modeli aynı
@@ -31,6 +31,8 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
     private (string Quick, Reading? Result, long At)? remembered;
     /// <summary>Son güçlü okumanın süresi (günlük için).</summary>
     private int lastStrongMs;
+    /// <summary>Son güçlü okuma (ad satırı aranır).</summary>
+    private Reading lastStrongReading = Reading.Empty;
 
     /// <summary>Okuma bozuk mu (yazım denetimi); verilmezse yalnız <see cref="OcrNoise.LooksGarbled"/>.</summary>
     public Func<string, bool>? LooksMisread { get; set; }
@@ -85,7 +87,19 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
             return memo.Result ?? (Misread(text) ? Tidy(quick) : quick);
         if (!Misread(text))
         {
-            if (NeedsStrong?.Invoke(text) == true)
+            // Oyun konuşmacı adını sözün üstünde ayrı (çoğu zaman renkli) satırda gösteriyor ve hızlı okuyucu o satırı
+            // göremiyorsa (FF7: "Jessie" / "Well, I'm glad that's over with."), adsız yeni satırda ad güçlü okuyucudan alınır.
+            if (nameRowsSeen >= NameRowsToTrust && !SpeakerLabel().IsMatch(text))
+            {
+                var named = Strong(image, deep);
+                // Hızlı okuyucu ad satırını zaten okuduysa eklenmez (satır birleştirmesi onu ada çevirir).
+                var withName = NameAbove(named, text) is { } row &&
+                             !quick.Lines[0].Text.Contains(row.Name, StringComparison.OrdinalIgnoreCase)
+                    ? WithName(quick, row.Name) : null;
+                remembered = (text, withName, now());
+                if (withName is not null) return withName;
+            }
+            else if (NeedsStrong?.Invoke(text) == true)
             {
                 Strong(image, deep);
                 remembered = (text, null, now());
@@ -99,6 +113,10 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
         if (!Misread(text)) return quick;
 
         var result = Decide(quick, text, image, deep);
+        // Ad satırını yalnız güçlü okuyucu görüyorsa (FF7) bozuk okuma yolunda da ad onun okumasından alınır.
+        if (nameRowsSeen >= NameRowsToTrust && result.Text.Trim() is var chosen && !SpeakerLabel().IsMatch(chosen) &&
+            NameAbove(lastStrongReading, chosen) is { } found && !result.Lines[0].Text.Contains(found.Name, StringComparison.OrdinalIgnoreCase))
+            result = WithName(result, found.Name);
         remembered = (asked, ReferenceEquals(result, quick) ? null : result, now());
         return result;
     }
@@ -132,6 +150,8 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
         {
             var reading = strong.ReadLines(image, deep);
             lastStrongMs = (int)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            lastStrongReading = reading;
+            if (nameRowsSeen < NameRowsToTrust && NameRow(reading, anyRow: true) is not null) nameRowsSeen++;
             StrongRead?.Invoke(reading);
             return reading;
         }
@@ -168,6 +188,51 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
             var kept = lines.Where(line => !(Misread(line.Text) && Points(line.Text) <= 0)).ToList();
             if (kept.Count > 0) lines = kept;
         }
+        return new Reading(lines);
+    }
+
+    /// <summary>Güçlü okuyucu sözün üstünde ayrı ad satırı bu kadar kez görünce oyunun adları böyle gösterdiği kabul edilir.</summary>
+    public const int NameRowsToTrust = 2;
+    private int nameRowsSeen;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){0,2}:\s")]
+    private static partial System.Text.RegularExpressions.Regex SpeakerLabel();
+
+    /// <summary>
+    /// Okumanın ilk satırı tek başına bir ad mı ("Jessie", "BARRET"; okumanın artığı "/", "¯", tırnak atılır) ve altında
+    /// söz var mı: (ad, söz). Değilse null.
+    /// </summary>
+    internal static (string Name, string Speech)? NameRow(Reading reading, bool anyRow = false) => NameAbove(reading, null, anyRow);
+
+    /// <summary>
+    /// Okumada sözün hemen üstündeki ad satırı: <paramref name="speech"/> verilirse altındaki satırlar ona benzemeli
+    /// (okumada üstte başka yazılar, altta menü yazısı olabiliyor: "exploring." / "Tifa" / "We were, but…" / "Commands
+    /// Menu"); verilmezse ad satırı ilk satır olmalı. Ad: tek başına bir iki sözcük ("Jessie", "BARRET"; okumanın artığı
+    /// "/", "¯", tırnak atılır). Altındaki söz zaten adla başlıyorsa ad sayılmaz ("Examine" / "Geralt: …").
+    /// </summary>
+    internal static (string Name, string Speech)? NameAbove(Reading reading, string? speech, bool anyRow = false)
+    {
+        var lines = reading.Lines;
+        var speechRows = speech is null ? 0 : speech.Split('\n').Length;
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            if (speech is null && !anyRow && i > 0) break;
+            var name = lines[i].Text.Trim().Trim('/', '\\', '|', '¯', '"', '\'', '`', ':', ';', ',', '.', '-', '_', ' ');
+            if (name.Length is < 2 or > 20 || !(Reading.IsTitleName(name) || Reading.IsSpeakerLine(name))) continue;
+            var below = lines.Skip(i + 1).Take(speechRows > 0 ? speechRows : lines.Count).Select(line => line.Text.Trim());
+            var rest = string.Join("\n", below).Trim();
+            if (rest.Count(char.IsLetter) < 3 || SpeakerLabel().IsMatch(rest)) continue;
+            if (speech is not null && !SameText(rest, speech)) continue;
+            return (name, rest);
+        }
+        return null;
+    }
+
+    /// <summary>Hızlı okumanın ilk satırının başına ad eklenir ("Jessie: Well, …"); satır kutuları aynen kalır.</summary>
+    private static Reading WithName(Reading quick, string name)
+    {
+        var lines = quick.Lines.ToList();
+        lines[0] = lines[0] with { Text = $"{name}: {lines[0].Text.Trim()}" };
         return new Reading(lines);
     }
 

@@ -151,6 +151,38 @@ public class HybridReaderTests
         Assert.Equal(2, strong.Calls);
     }
 
+    /// FF7: ad sözün üstünde ayrı (renkli) satırda; hızlı okuyucu onu görmüyor. Güçlü okuyucu ad satırını iki kez görünce
+    /// adsız yeni satırlarda ad ondan alınır.
+    [Fact]
+    public void NameRowSeenOnlyByTheStrongReaderIsAdded()
+    {
+        long time = 0;
+        var strong = new Scripted("Jessie\nHold the gzzte.", "Barret\nGet down now.", "Jessie\nWell, I'm glad that's over with.");
+        var reader = Hybrid(new Scripted("Hold the gzzte.", "Get dozzn now.", "Well, I'm glad that's over with."), strong, () => time);
+        reader.ReadLines(Image, deep: true);
+        time += 2000;
+        reader.ReadLines(Image, deep: true);
+        time += 2000;
+        Assert.Equal("Jessie: Well, I'm glad that's over with.", reader.ReadLines(Image, deep: true).Text);
+    }
+
+    /// Söz zaten adla başlıyorsa üstteki satır (düğme yazısı: "Examine") ad sayılmaz.
+    [Fact]
+    public void PromptAboveALabelledLineIsNotAName()
+    {
+        Assert.Null(HybridReader.NameRow(Reading.FromText("Examine\nGeralt: Heavily armored.")));
+        Assert.Equal(("Jessie", "Well, I'm glad."), HybridReader.NameRow(Reading.FromText("¯Jessie/\nWell, I'm glad.")));
+    }
+
+    /// Geniş okunan alanda ad satırının üstünde başka yazı, altında menü yazısı olabilir; ad sözün hemen üstünde aranır.
+    [Fact]
+    public void NameIsFoundRightAboveTheSpeech()
+    {
+        var reading = Reading.FromText("exploring.\nTifa\nWe were, but it's not like we hung out much.\nCommands Menu");
+        Assert.Equal(("Tifa", "We were, but it's not like we hung out much."),
+            HybridReader.NameAbove(reading, "We were, but it's not like we hung out much."));
+    }
+
     /// Güçlü okuma kaybettiyse de aynı yazı için bir süre yeniden sorulmaz (ekranda duran ipucu kutusu).
     [Fact]
     public void LostStrongReadIsNotRepeatedForTheSameText()

@@ -493,7 +493,7 @@ public class SubtitlePipelineTests
         public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default)
         {
             lock (Requested) Requested.Add(text);
-            return Task.FromResult("İYİ: " + text);
+            return Task.FromResult("Kapıyı hemen tutun, çabuk!");
         }
     }
 
@@ -503,14 +503,14 @@ public class SubtitlePipelineTests
     {
         var sender = new FakeSender();
         var better = new BetterTranslator();
-        var pipeline = new SubtitlePipeline(new FakeReader(Enumerable.Repeat("Hold the gate.", 8).ToArray()), new FakeTranslator(), sender)
+        var pipeline = new SubtitlePipeline(new FakeReader(Enumerable.Repeat("Hold the gate right now.", 8).ToArray()), new FakeTranslator(), sender)
             { Upgrader = better, UpgradeDelayMs = 0 };
         var improved = new List<string>();
         pipeline.PairImproved += (_, translation) => improved.Add(translation);
         for (var i = 0; i < 4; i++) { await pipeline.ProcessAsync(Frame.Blank(64, 64), new CropRegion()); await pipeline.WaitForTranslationsAsync(); }
         for (var i = 0; i < 50 && improved.Count == 0; i++) await Task.Delay(20);
-        Assert.Equal(["TR: Hold the gate.", "İYİ: Hold the gate."], sender.Sent);
-        Assert.Equal(["İYİ: Hold the gate."], improved);
+        Assert.Equal(["TR: Hold the gate right now.", "Kapıyı hemen tutun, çabuk!"], sender.Sent);
+        Assert.Equal(["Kapıyı hemen tutun, çabuk!"], improved);
     }
 
     /// Satır iyileştirme sorulmadan kalktıysa iyileştiren çevirmene hiç gidilmez (menüde kayan yazılar hak harcamaz).
@@ -520,7 +520,7 @@ public class SubtitlePipelineTests
         var sender = new FakeSender();
         var better = new BetterTranslator();
         var clock = new TestClock();
-        var pipeline = new SubtitlePipeline(new FakeReader("Hold the gate.", "Hold the gate.", "", "", ""), new FakeTranslator(), sender, clock: clock.Read)
+        var pipeline = new SubtitlePipeline(new FakeReader("Hold the gate right now.", "Hold the gate right now.", "", "", ""), new FakeTranslator(), sender, clock: clock.Read)
             { Upgrader = better, UpgradeDelayMs = 200 };
         // Satır ekrandan kalksın diye boş kareler arasında saat ilerler (kalkma 800 ms boş ekranla anlaşılır).
         for (var i = 0; i < 5; i++)
@@ -531,7 +531,20 @@ public class SubtitlePipelineTests
         }
         await Task.Delay(400);
         Assert.Empty(better.Requested);
-        Assert.Equal(["TR: Hold the gate."], sender.Sent);
+        Assert.Equal(["TR: Hold the gate right now."], sender.Sent);
+    }
+
+    /// Kısa satır ("Skip", "Exactly!") iyileştirilmez: ekrandaki yazının değişmesi "iki kez göründü" gibi rahatsız ediyordu.
+    [Fact]
+    public async Task ShortLinesAreNotUpgraded()
+    {
+        var sender = new FakeSender();
+        var better = new BetterTranslator();
+        var pipeline = new SubtitlePipeline(new FakeReader(Enumerable.Repeat("Exactly!", 6).ToArray()), new FakeTranslator(), sender)
+            { Upgrader = better, UpgradeDelayMs = 0 };
+        for (var i = 0; i < 4; i++) { await pipeline.ProcessAsync(Frame.Blank(64, 64), new CropRegion()); await pipeline.WaitForTranslationsAsync(); }
+        await Task.Delay(200);
+        Assert.Empty(better.Requested);
     }
 
     /// Daktilo efekti: yarım okunan cümlenin çevirisi sürerken tamamı gelirse yarımın çevirisi bırakılır, gösterilmez.

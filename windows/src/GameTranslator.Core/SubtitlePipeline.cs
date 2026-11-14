@@ -156,8 +156,16 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// <summary>Ekrandaki çeviri iyileştirilince çağrılır (kaynak, yeni çeviri).</summary>
     public event Action<string, string>? PairImproved;
 
+    /// <summary>
+    /// Bundan az sözcüklü satır iyileştirilmez: kısa satırda ("Skip", "Exactly!") iki çeviri arasındaki fark küçük, ekrandaki
+    /// yazının değişmesi ise "iki kez göründü" gibi rahatsız ediyordu.
+    /// </summary>
+    public const int UpgradeMinWords = 4;
+
     private async Task UpgradeAsync(ITextTranslator upgrader, Request request, string source, string first)
     {
+        var speech = WithoutSpeaker(source) ?? source;
+        if (speech.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter)) < UpgradeMinWords) return;
         await Task.Delay(UpgradeDelayMs).ConfigureAwait(false);
         lock (gate)
             if (request.Session != session || request.Number != lineOnScreen || lastShown != request.Number) return;
@@ -166,7 +174,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         try { better = (await upgrader.TranslateAsync(source).ConfigureAwait(false)).Trim(); }
         catch (Exception error)
         {
-            lock (gate) Write(request, $"iyileştirme yapılamadı ({error.GetType().Name}), hızlı çeviri kaldı");
+            var why = (error as TranslatorException)?.Status.ToString() ?? error.GetType().Name;
+            lock (gate) Write(request, $"iyileştirme yapılamadı ({why}), hızlı çeviri kaldı");
             return;
         }
         lock (gate)
@@ -177,6 +186,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                 return;
             }
             if (better.Length == 0 || better == first || !stabilizer.ShouldSend(source, better)) return;
+            // Neredeyse aynı çeviri için ekrandaki yazı değiştirilmez (göz yine "iki kez geldi" diye algılıyor).
+            if (TextMatch.IsSimilar(TextMatch.Normalize(better), TextMatch.Normalize(first), 0.75))
+            {
+                Write(request, $"iyileştirme {now() - started} ms, hızlı çeviriye çok benziyor, değiştirilmedi");
+                return;
+            }
             Write(request, $"iyileştirildi ({now() - started} ms): {SubtitleLog.Excerpt(better)}");
             sender.SendSubtitle(better, 15000, request.Box, replaces: true);
             LastPair = (source, better);

@@ -43,6 +43,8 @@ public static partial class ShortPhrases
         ["brother"] = ("Kardeşim", "Kardeşim"), ["father"] = ("Baba", "Baba"), ["mother"] = ("Anne", "Anne"),
         ["dad"] = ("Baba", "Baba"), ["mom"] = ("Anne", "Anne"), ["boy"] = ("Evlat", "Evlat"), ["kid"] = ("Evlat", "Evlat"),
         ["sir"] = ("Efendim", "Efendim"), ["boss"] = ("Patron", "Patron"),
+        // Ara sahne düğmesi: "Skip" → "Atlamak" çıkıyordu.
+        ["skip"] = ("Geç", "Geç"),
         // Telsiz dili: "Over!" → "Üzerinde!", "Roger that" → "Roger bu" çıkıyordu.
         ["over"] = ("Tamam", "Tamam"), ["over and out"] = ("Tamam, kapatıyorum", "Tamam, kapatıyorum"),
         ["roger"] = ("Anlaşıldı", "Anlaşıldı"), ["roger that"] = ("Anlaşıldı", "Anlaşıldı"),
