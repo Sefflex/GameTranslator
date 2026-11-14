@@ -337,7 +337,7 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     public string? Nearest(string text)
     {
         Func<ulong, string?> lookup;
-        PackFuzzyIndex? index;
+        GamePack? pack;
         lock (gate)
         {
             LoadIfNeeded();
@@ -346,13 +346,33 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
             if (PinnedIndex() is { } only)
             {
                 // Elle seçilen oyun: bulanık arama ilk satırdan itibaren onun paketinde, Türkçesi de o paketten.
-                var pack = loadedPacks[only];
-                index = pack.Fuzzy;
-                lookup = key => pack.Entries.GetValueOrDefault(key) ?? pack.Segments.GetValueOrDefault(key);
+                var pinnedPack = loadedPacks[only];
+                pack = pinnedPack;
+                lookup = key => pinnedPack.Entries.GetValueOrDefault(key) ?? pinnedPack.Segments.GetValueOrDefault(key);
             }
-            else index = scope is { } chosen && chosen < loadedPacks.Count ? loadedPacks[chosen].Fuzzy : null;
+            else pack = scope is { } chosen && chosen < loadedPacks.Count ? loadedPacks[chosen] : null;
         }
-        return index?.Nearest(text, lookup) is { } found ? lookup(found) : null;
+        if (pack is null) return null;
+        // Tek OCR düzeltmesiyle tam bulunan satır bulanık aramadan önce gelir (CouchSubs 6cfec49).
+        if (Corrected(text, pack, lookup) is { } corrected) return corrected;
+        return pack.Fuzzy?.Nearest(text, lookup) is { } found ? lookup(found) : null;
+    }
+
+    /// <summary>
+    /// Tek OCR düzeltmesiyle (<see cref="PackFuzzy.Variants"/>) oynanan oyunun paketinde tam bulunan satırın Türkçesi;
+    /// düzeltmelerin hepsi aynı Türkçeye çıkmıyorsa null.
+    /// </summary>
+    private static string? Corrected(string text, GamePack pack, Func<ulong, string?> lookup)
+    {
+        string? found = null;
+        foreach (var variant in PackFuzzy.Variants(text))
+        {
+            if (PackKey.Key(variant) is not { } key || PackKey.Number(key) is not { } number || !Contains(pack.Keys, number)
+                || lookup(number) is not { } turkish) continue;
+            if (found is not null && found != turkish) return null;
+            found = turkish;
+        }
+        return found;
     }
 
     /// <summary>Bulanık aramanın yapılacağı paketin kimliği (son tam eşleşmenin paketi); yoksa null.</summary>
