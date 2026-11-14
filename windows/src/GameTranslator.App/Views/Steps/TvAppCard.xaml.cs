@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.ComponentModel;
 using System.Diagnostics;
@@ -30,20 +30,29 @@ public partial class TvAppCard : UserControl
             controller = DataContext as AppController;
             if (controller is null) return;
             controller.PropertyChanged += OnChanged;
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkChanged;
             Show(controller.TvApp);
         };
         Unloaded += (_, _) =>
         {
             devModeWatch.Stop();
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
             if (controller is not null) controller.PropertyChanged -= OnChanged;
         };
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppController.TvApp) or nameof(AppController.DevModeHoursLeft))
+        // Tv: TV adresi değişince Samsung adımındaki "Host PC IP" de yeniden seçilir.
+        if (e.PropertyName is nameof(AppController.TvApp) or nameof(AppController.DevModeHoursLeft) or nameof(AppController.Tv))
             Dispatcher.Invoke(() => Show(controller!.TvApp));
     }
+
+    /// <summary>Wi-Fi değişti, VPN açıldı/kapandı: gösterilen "Host PC IP" eski adreste kalmasın (CouchSubs 8f73eb9).</summary>
+    private void OnNetworkChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (controller is not null) Show(controller.TvApp);
+    });
 
     private static Visibility Visible(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
 
