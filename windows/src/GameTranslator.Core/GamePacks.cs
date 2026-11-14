@@ -480,7 +480,7 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         name.EndsWith(".json.gz", StringComparison.Ordinal) || name.EndsWith(".json", StringComparison.Ordinal);
 
     /// <summary>"mafia.json.gz" → "mafia"</summary>
-    internal static string BaseName(string fileName)
+    public static string BaseName(string fileName)
     {
         var name = Path.GetFileName(fileName);
         foreach (var suffix in new[] { ".gz", ".json" })

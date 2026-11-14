@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -17,6 +17,14 @@
     <!-- Velopack kurulum ve güncelleme kancaları WPF başlamadan çalışmalı (Program.Main). -->
     <StartupObject>GameTranslator.App.Program</StartupObject>
   </PropertyGroup>
+
+  <!-- Paket sunucusu (CouchSubs'ın, izinle): yeni ve düzeltilmiş paketler buradan iner (PackUpdater). Boş verilirse kapalı. -->
+  <PropertyGroup>
+    <GameTranslatorPacksUrl Condition="'$(GameTranslatorPacksUrl)' == ''">https://couchsubs-packs.enmera.workers.dev</GameTranslatorPacksUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="GameTranslatorPacksUrl" Value="$(GameTranslatorPacksUrl)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />

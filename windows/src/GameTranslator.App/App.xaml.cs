@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -93,5 +93,6 @@ public partial class App : Application
         window.Show();
         // Güçlü okuyucunun modelleri kurulumda yok; ilk açılışta arka planda iner.
         LiveServices.DownloadReaderModelsInBackground();
+        LiveServices.RefreshPacksInBackground();
     }
 }

@@ -377,6 +377,35 @@ public sealed class LiveServices : IAppServices
     /// SHA-256 ile doğrulanır (<see cref="ModelStore"/>). İndirme bitince sonraki "Çeviriyi Başlat"ta kullanılır. İnternet
     /// yoksa ya da indirme başarısız olursa uygulama yalnız Windows'un okuyucusuyla çalışır; sonraki açılışta yeniden denenir.
     /// </summary>
+    /// <summary>
+    /// Oyun paketlerinin yeni ve düzeltilmiş sürümleri paket sunucusundan (CouchSubs'ınki, izinle) iner: haftada bir
+    /// bakılır, SHA-256 ile doğrulanır, kullanıcının paket klasörüne konur ve paketler yeniden okunur. Adres yoksa kapalı.
+    /// </summary>
+    public static void RefreshPacksInBackground()
+    {
+        if (PackUpdater.ConfiguredBaseUrl() is not { } url) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var bundled = GamePackLibrary.EmbeddedPacks().ToDictionary(pack => GamePackLibrary.BaseName(pack.Name),
+                    pack => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pack.Data)));
+                using var updater = new PackUpdater(url, GamePackLibrary.UserDirectory, Path.Combine(AppPaths.Data, "packs-remote.json"))
+                {
+                    BundledSha256 = id => bundled.GetValueOrDefault(id),
+                };
+                var result = await updater.RefreshAsync().ConfigureAwait(false);
+                if (!result.Changed) return;
+                CommunityPatchManager.Shared.Reload();
+                SubtitleLog.Write("paketler güncellendi: " + string.Join(", ", result.Downloaded.Concat(result.Removed)));
+            }
+            catch (Exception error)
+            {
+                SubtitleLog.Write($"paketler güncellenemedi ({error.GetType().Name}); sonraki açılışta yeniden denenir");
+            }
+        });
+    }
+
     public static void DownloadReaderModelsInBackground()
     {
         var store = new ModelStore(PpOcrDirectory, [.. PpOcrReader.Files, PpOcrReader.EnglishFile]);
