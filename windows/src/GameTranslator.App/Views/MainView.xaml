@@ -548,6 +548,21 @@
                                         </StackPanel>
                                     </Grid>
 
+                                    <!-- Oyunu elle seçme: paket ilk satırdan kullanılır, başka oyunların paketleri karışmaz -->
+                                    <Border Style="{StaticResource Glass}" Padding="6,2" Margin="0,0,0,4">
+                                        <Button Style="{StaticResource RowButton}" Click="OnGameShortcut">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Oynadığın oyun" FontSize="14" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <TextBlock x:Name="GameSelectText" Text="Otomatik" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </Border>
+                                    <TextBlock Text="Otomatik'te oyun ilk birkaç cümleden anlaşılır. Oyunu seçersen çeviri ilk cümleden itibaren paketten gelir." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
                                     <!-- Desteklenen Oyunlar ve Canlı Yama Durumu Metni -->
                                     <Border Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
                                         <TextBlock x:Name="PatchStatusText" Text="Desteklenen Oyunlar taranıyor..." FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" TextWrapping="Wrap" />
@@ -1002,6 +1017,17 @@
                 <!-- Ayrıntılar: ayarlar ekranına kısa yollar -->
                 <Border Style="{StaticResource Glass}" Padding="6,4">
                     <StackPanel>
+                        <Button Style="{StaticResource RowButton}" Click="OnGameShortcut">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Oyun" FontSize="14" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock x:Name="HomeGameText" Text="Otomatik" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Rectangle Height="1" Fill="{DynamicResource hairlineBrush}" Margin="10,0" />
                         <Button Style="{StaticResource RowButton}" Click="OnOcrShortcut">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

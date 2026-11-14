@@ -242,6 +242,27 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         }
     }
 
+    private string? pinned;
+
+    /// <summary>
+    /// Kullanıcının elle seçtiği oyunun paket kimliği; null ise otomatik (bütün paketler, oyun satırlardan anlaşılır).
+    /// Seçiliyse yalnız o paket aranır ve bulanık arama ilk satırdan itibaren o pakette yapılır.
+    /// </summary>
+    public string? Pinned
+    {
+        get { lock (gate) return pinned; }
+        set { lock (gate) pinned = string.IsNullOrWhiteSpace(value) ? null : value; }
+    }
+
+    /// <summary>Seçili oyunun paketi (yüklüyse); kilit altında çağrılır.</summary>
+    private int? PinnedIndex()
+    {
+        if (pinned is null) return null;
+        for (var index = 0; index < loadedPacks.Count; index++)
+            if (loadedPacks[index].Id == pinned) return index;
+        return null;
+    }
+
     /// <summary>Kurulu paketler; ilk çağrıda yüklenir.</summary>
     public IReadOnlyList<Info> Packs
     {
@@ -280,11 +301,21 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     {
         Dictionary<ulong, string> current;
         IReadOnlyList<GamePack> packs;
+        int? only;
         lock (gate)
         {
             LoadIfNeeded();
             current = entries;
             packs = loadedPacks;
+            only = PinnedIndex();
+        }
+        if (only is { } chosenPack)
+        {
+            // Elle seçilen oyun: yalnız onun paketi (aynı satır başka oyunda başka çevrilmiş olabilir).
+            if (PackKey.Key(text) is not { } pinnedKey || PackKey.Number(pinnedKey) is not { } pinnedNumber) return null;
+            var pack = packs[chosenPack];
+            lock (gate) scope = chosenPack;
+            return pack.Entries.GetValueOrDefault(pinnedNumber) ?? pack.Segments.GetValueOrDefault(pinnedNumber);
         }
         if (current.Count == 0 || PackKey.Key(text) is not { } key || PackKey.Number(key) is not { } number
             || !current.TryGetValue(number, out var turkish)) return null;
@@ -305,15 +336,23 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     /// </summary>
     public string? Nearest(string text)
     {
-        Dictionary<ulong, string> current;
+        Func<ulong, string?> lookup;
         PackFuzzyIndex? index;
         lock (gate)
         {
             LoadIfNeeded();
-            current = entries;
-            index = scope is { } chosen && chosen < loadedPacks.Count ? loadedPacks[chosen].Fuzzy : null;
+            var current = entries;
+            lookup = key => current.GetValueOrDefault(key);
+            if (PinnedIndex() is { } only)
+            {
+                // Elle seçilen oyun: bulanık arama ilk satırdan itibaren onun paketinde, Türkçesi de o paketten.
+                var pack = loadedPacks[only];
+                index = pack.Fuzzy;
+                lookup = key => pack.Entries.GetValueOrDefault(key) ?? pack.Segments.GetValueOrDefault(key);
+            }
+            else index = scope is { } chosen && chosen < loadedPacks.Count ? loadedPacks[chosen].Fuzzy : null;
         }
-        return index?.Nearest(text, key => current.GetValueOrDefault(key)) is { } found ? current.GetValueOrDefault(found) : null;
+        return index?.Nearest(text, lookup) is { } found ? lookup(found) : null;
     }
 
     /// <summary>Bulanık aramanın yapılacağı paketin kimliği (son tam eşleşmenin paketi); yoksa null.</summary>

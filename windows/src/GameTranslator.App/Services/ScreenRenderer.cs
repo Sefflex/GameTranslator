@@ -46,6 +46,7 @@ public static class ScreenRenderer
             Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
             Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}.png"));
             Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}.png"));
+            Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}.png"));
         }
         app.Shutdown();
     }

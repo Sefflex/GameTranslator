@@ -87,6 +87,7 @@ public partial class MainView : UserControl
         };
 
         Refresh();
+        FillGames();
         UpdateOverlayStatusUi(DesktopSubtitleOverlay.IsOverlayEnabled);
         _ = controller.CheckForUpdateAsync();
     }
@@ -488,6 +489,27 @@ public partial class MainView : UserControl
     private void OnDisplayShortcut(object sender, RoutedEventArgs e) => ShowSettings(TabDisplay);
 
     private void OnGuideShortcut(object sender, RoutedEventArgs e) => ShowSettings(TabGuide);
+
+    /// <summary>Oyun seçme penceresi (paketler yüklenmeden açılmaz; yükleme sürerken liste eksik kalırdı).</summary>
+    private void OnGameShortcut(object sender, RoutedEventArgs e)
+    {
+        if (!CommunityPatchManager.Shared.PacksReady) return;
+        GamePickerWindow.Open(Window.GetWindow(this));
+        FillGames();
+    }
+
+    /// <summary>Ana ekrandaki ve ayarlardaki seçili oyun yazısı.</summary>
+    private void FillGames()
+    {
+        var pm = CommunityPatchManager.Shared;
+        var selected = pm.SelectedGameId;
+        // Paketler henüz yükleniyor: ad yükleme bitince gelen olayla yazılır, arayüz beklemez.
+        var name = selected is null ? "Otomatik"
+            : pm.PacksReady ? pm.Games.FirstOrDefault(g => g.Id == selected).Title ?? selected
+            : "…";
+        if (HomeGameText != null) HomeGameText.Text = name;
+        if (GameSelectText != null) GameSelectText.Text = name;
+    }
 
     private void OnSettingsButton(object sender, RoutedEventArgs e) => ShowSettings(TabOcrArea);
 
@@ -1340,6 +1362,7 @@ public partial class MainView : UserControl
             {
                 PatchStatusText.Text = pm.GetStatusSummary();
             }
+            FillGames();
         }
         catch { }
     }
