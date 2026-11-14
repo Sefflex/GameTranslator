@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Diagnostics;
 using System.IO;
@@ -91,7 +91,7 @@ public partial class OnboardingView : UserControl
                     Ps5HostInput.Text = savedHost;
                 }
 
-                var host = controller.Console?.Host ?? Ps5HostInput?.Text?.Trim();
+                var host = controller.Console?.Host ?? Typed(Ps5HostInput);
                 if (!string.IsNullOrWhiteSpace(host) && ChiakiLauncher.IsRegistered(host))
                 {
                     PairStatusText.Text = $"✓ PS5 zaten eşleşmiş ({host}). Devam edebilirsin.";
@@ -177,17 +177,17 @@ public partial class OnboardingView : UserControl
             switch (selectedTvPlatform)
             {
                 case "LG":
-                    var lgHost = string.IsNullOrWhiteSpace(LgHostInput?.Text) ? controller.Tv?.Host : LgHostInput.Text.Trim();
+                    var lgHost = (Typed(LgHostInput) is { Length: > 0 } typedLgHostInput ? typedLgHostInput : controller.Tv?.Host);
                     if (!string.IsNullOrWhiteSpace(lgHost))
                         _ = controller.PairAsync(new LgTv("LG webOS TV", lgHost, TvBrand.Lg));
                     break;
                 case "Samsung":
-                    var samHost = string.IsNullOrWhiteSpace(SamsungHostInput?.Text) ? controller.Tv?.Host : SamsungHostInput.Text.Trim();
+                    var samHost = (Typed(SamsungHostInput) is { Length: > 0 } typedSamsungHostInput ? typedSamsungHostInput : controller.Tv?.Host);
                     if (!string.IsNullOrWhiteSpace(samHost))
                         _ = controller.PairAsync(new LgTv("Samsung Smart TV", samHost, TvBrand.Samsung));
                     break;
                 case "Android":
-                    var andHost = string.IsNullOrWhiteSpace(AndroidHostInput?.Text) ? controller.Tv?.Host : AndroidHostInput.Text.Trim();
+                    var andHost = (Typed(AndroidHostInput) is { Length: > 0 } typedAndroidHostInput ? typedAndroidHostInput : controller.Tv?.Host);
                     if (!string.IsNullOrWhiteSpace(andHost))
                         _ = controller.PairAsync(new LgTv("Android TV", andHost, TvBrand.AndroidTv));
                     break;
@@ -374,9 +374,15 @@ public partial class OnboardingView : UserControl
         }
     }
 
+    /// <summary>
+    /// Elle yazılan PS5/TV adresi temizlenmiş haliyle ("192,168,1,5", ":3000", "http://" düzelir); adres değilse boş
+    /// (boş adres zaten "adresi yaz" uyarısı veriyor). Bozuk adres bağlantıyı kurmadan bitiriyordu (CouchSubs 4c1f6ec).
+    /// </summary>
+    private static string Typed(System.Windows.Controls.TextBox? box) => ManualAddress.Normalize(box?.Text) ?? "";
+
     private async void OnPairPs5(object sender, RoutedEventArgs e)
     {
-        var host = Ps5HostInput.Text.Trim();
+        var host = Typed(Ps5HostInput);
         if (string.IsNullOrWhiteSpace(host))
         {
             PairStatusText.Text = "PS5'in adresini yaz.";
@@ -464,7 +470,7 @@ public partial class OnboardingView : UserControl
         UpdateTvPlatformSelection();
         try
         {
-            var host = string.IsNullOrWhiteSpace(SamsungHostInput?.Text) ? controller.Tv?.Host : SamsungHostInput.Text.Trim();
+            var host = (Typed(SamsungHostInput) is { Length: > 0 } typedSamsungHostInput ? typedSamsungHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("Samsung Smart TV", host, TvBrand.Samsung));
             TvStatusFeedback.Text = "✓ Samsung Smart TV modu seçildi.";
@@ -479,7 +485,7 @@ public partial class OnboardingView : UserControl
         UpdateTvPlatformSelection();
         try
         {
-            var host = string.IsNullOrWhiteSpace(LgHostInput?.Text) ? controller.Tv?.Host : LgHostInput.Text.Trim();
+            var host = (Typed(LgHostInput) is { Length: > 0 } typedLgHostInput ? typedLgHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("LG webOS TV", host, TvBrand.Lg));
             TvStatusFeedback.Text = "✓ LG webOS TV modu seçildi.";
@@ -494,7 +500,7 @@ public partial class OnboardingView : UserControl
         UpdateTvPlatformSelection();
         try
         {
-            var host = string.IsNullOrWhiteSpace(AndroidHostInput?.Text) ? controller.Tv?.Host : AndroidHostInput.Text.Trim();
+            var host = (Typed(AndroidHostInput) is { Length: > 0 } typedAndroidHostInput ? typedAndroidHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("Android TV", host, TvBrand.AndroidTv));
             TvStatusFeedback.Text = "✓ Android TV modu seçildi.";
@@ -535,7 +541,7 @@ public partial class OnboardingView : UserControl
 
     private async void OnSaveSamsung(object sender, RoutedEventArgs e)
     {
-        var host = SamsungHostInput.Text.Trim();
+        var host = Typed(SamsungHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
         TvStatusFeedback.Text = $"Samsung TV ({host}) kaydediliyor...";
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
@@ -550,7 +556,7 @@ public partial class OnboardingView : UserControl
 
     private async void OnSaveLg(object sender, RoutedEventArgs e)
     {
-        var host = LgHostInput.Text.Trim();
+        var host = Typed(LgHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
         TvStatusFeedback.Text = $"LG TV ({host}) kaydediliyor...";
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
@@ -611,7 +617,7 @@ public partial class OnboardingView : UserControl
 
     private async void OnInstallAndroidApp(object sender, RoutedEventArgs e)
     {
-        var host = AndroidHostInput.Text.Trim();
+        var host = Typed(AndroidHostInput);
         if (string.IsNullOrWhiteSpace(host))
         {
             MessageBox.Show("TV'nin adresini yaz.", "Adres gerekli", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -660,7 +666,7 @@ public partial class OnboardingView : UserControl
 
     private async void OnSaveAndroid(object sender, RoutedEventArgs e)
     {
-        var host = AndroidHostInput.Text.Trim();
+        var host = Typed(AndroidHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
         TvStatusFeedback.Text = $"Android TV ({host}) ile eşleşiliyor...";
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
