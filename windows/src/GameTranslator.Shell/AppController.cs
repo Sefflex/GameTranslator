@@ -1005,6 +1005,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             DisconnectKind.InUse => "Remote Play is in use on another device",
             DisconnectKind.Refused => "The PS5 refused the connection. Set up the PS5 again.",
             DisconnectKind.LoginPasscode => "The second user has a login passcode on the PS5. Turn it off in Settings › Users and Accounts.",
+            // Eskiden "Yeniden bağlanılıyor…" diye sonsuza kadar deneniyordu (CouchSubs 1e02870).
+            DisconnectKind.RegistrationInvalid => "The PS5 didn't accept this pairing. Pair the PS5 again with the second account in Settings.",
             _ => "Reconnecting…",
         }];
     }
@@ -1560,7 +1562,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         var now = Clock();
         var ps5Trouble = isRunning && sessionState.Phase != SessionPhase.Streaming && sessionState.Reason?.Kind is not
-            (DisconnectKind.ConsoleAsleep or DisconnectKind.InUse or DisconnectKind.Refused or DisconnectKind.LoginPasscode);
+            (DisconnectKind.ConsoleAsleep or DisconnectKind.InUse or DisconnectKind.Refused or DisconnectKind.LoginPasscode
+             or DisconnectKind.RegistrationInvalid);
         ps5TroubleSince = ps5Trouble ? ps5TroubleSince ?? now : null;
         tvWaitingSince = isRunning && tvClients == 0 ? tvWaitingSince ?? now : null;
     }
