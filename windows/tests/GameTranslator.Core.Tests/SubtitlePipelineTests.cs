@@ -467,6 +467,25 @@ public class SubtitlePipelineTests
         Assert.Equal([SubtitlePipeline.ReadingTime("TR: Hold the gate."), SubtitlePipeline.ReadingTime("TR: Run!"), 15000], sender.Durations);
     }
 
+    /// Metro: yavaş çeviride aynı cümlenin belirirken bozuk okunan hâlleri sıraya dizilip cümle kalktıktan sonra art arda
+    /// gösteriliyordu ("Kapa çeneni inanamıyorum Kah!..", "Tamamen saç"). Eski okumalar atılır, yalnız sonuncusu gösterilir.
+    [Fact]
+    public async Task StaleRereadsOfTheSameLineAreDroppedWhenTranslationIsSlow()
+    {
+        var sender = new FakeSender();
+        var clock = new TestClock();
+        var translator = new GatedTranslator();
+        // Sahte çevirmen yalnız "TR: " ekler; uzun satırda çeviri kaynağa çok benzeyip "zaten Türkçe" sayılır, satırlar kısa.
+        var pipeline = new SubtitlePipeline(new FakeReader("Shut up.", "Shut up! Just", "Everyone! Shut up!"),
+            translator, sender, clock: clock.Read);
+        await Run(pipeline, 3, waitEach: false, clock: clock);
+        clock.Now += 500;
+        await translator.Release("Shut up.");
+        await translator.Release("Everyone! Shut up!");
+        await pipeline.WaitForTranslationsAsync();
+        Assert.Equal(["TR: Everyone! Shut up!"], sender.Sent);
+    }
+
     /// Daktilo efekti: yarım okunan cümlenin çevirisi sürerken tamamı gelirse yarımın çevirisi bırakılır, gösterilmez.
     [Fact]
     public async Task GrowingLineSupersedesItsPartialTranslation()

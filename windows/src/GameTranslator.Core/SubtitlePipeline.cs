@@ -565,6 +565,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// İki okuma aynı altyazının okunuşları mı: ortak sözcükler kısa olanın en az yarısı (iki sözcükten kısa satırlarda
     /// biri ötekini içermeli). "And you watch your language!" / "r guage! fair!" ilgisizdir (bozuk okuma ayrıca elenir).
     /// </summary>
+    /// <summary><paramref name="newer"/> aynı satırın sonraki (uzamış ya da düzelmiş) okuması mı.</summary>
+    private static bool SameLineRead(string newer, string older) =>
+        TextMatch.IsRevision(newer, older) || Related(WithoutSpeaker(newer) ?? newer, WithoutSpeaker(older) ?? older);
+
     internal static bool Related(string a, string b)
     {
         var x = TextMatch.Normalize(a).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -759,6 +763,13 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                         Write(old, $"atıldı: çevrilmeden ekrandan kalktı ({time - gone} ms önce)");
                 }
                 waiting.RemoveAll(w => w.Session != session || w.LeftAt is { } left && time - left > LateResultMs);
+                // Ekrandan kalkmış satırın arkasından aynı satırın başka bir okuması geldiyse eski okuma çevrilmez: yavaş
+                // motorda (çevrimiçi) yazı belirirken gelen bozuk okumalar sıraya diziliyor, satır gittikten sonra art arda
+                // gösteriliyordu (Metro: "Shut I can't / Shi!!", "Shut I can't believe Just"). Farklı satırlar kalır.
+                var superseded = waiting.Where(w => w.Number != lineOnScreen &&
+                    waiting.Any(later => later.Number > w.Number && SameLineRead(later.Source, w.Source))).ToList();
+                foreach (var old in superseded) Write(old, "atıldı: ekrandan kalktı, aynı satırın yeni okuması geldi");
+                waiting.RemoveAll(superseded.Contains);
                 var next = waiting.Count > 0 ? waiting[0] : null;
                 if (next is not null) waiting.RemoveAt(0);
                 inFlight = next;
@@ -842,6 +853,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                 return;
             }
             var onScreen = request.Number == lineOnScreen;
+            // Satır kalktı ve aynı satırın yeni bir okuması çevrilmek üzere: eski okumanın çevirisi gösterilmez.
+            if (!onScreen && lastRequested > request.Number && lastSent is { } newer && SameLineRead(newer.Source, source))
+            {
+                Write(request, $"{result}, atıldı: ekrandan kalktı, aynı satırın yeni okuması geldi (#{lastRequested})");
+                return;
+            }
             // Satır ekrandan çoktan kalktıysa çevirisi sonraki sahnenin üstüne düşmesin.
             if (!onScreen && request.LeftAt is { } left && now() - left > LateResultMs)
             {
