@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 namespace GameTranslator.Core;
 
@@ -13,11 +13,24 @@ namespace GameTranslator.Core;
 /// </summary>
 public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long>? clock = null) : ITextReader
 {
-    /// <summary>Hızlı okuyucu boş döndüğünde güçlü okuyucu en sık bu aralıkla denenir.</summary>
-    public const int ProbeEveryMs = 600;
+    /// <summary>
+    /// Hızlı okuyucu boş döndüğünde güçlü okuyucu en sık bu aralıkla denenir. Güçlü okuyucu ve çeviri modeli aynı
+    /// işlemci çekirdeklerini paylaşır; sık deneme çeviriyi yavaşlatıyordu.
+    /// </summary>
+    public const int ProbeEveryMs = 1200;
+    /// <summary>
+    /// Aynı hızlı okuma (ekranda duran altyazı ya da ipucu kutusu) için güçlü okuyucunun kararı bu kadar süre geçerlidir;
+    /// her karede yeniden okunmaz. Ölçülen oturumda tek bir cümle 4 saniyede 20 kez yeniden okunuyordu. 4 sn denendi:
+    /// yarım okunan satır (yazı belirirken) o kadar kalıyor, harf hatası artıyordu; 1,5 sn hem hızlı hem doğru çıktı.
+    /// </summary>
+    public const int RememberMs = 1500;
 
     private readonly Func<long> now = clock ?? (() => Environment.TickCount64);
     private long lastProbe = long.MinValue / 2;
+    /// <summary>Son güçlü okumanın sorulduğu hızlı okuma, sonucu (null: hızlı okuma kaldı) ve zamanı.</summary>
+    private (string Quick, Reading? Result, long At)? remembered;
+    /// <summary>Son güçlü okumanın süresi (günlük için).</summary>
+    private int lastStrongMs;
 
     /// <summary>Okuma bozuk mu (yazım denetimi); verilmezse yalnız <see cref="OcrNoise.LooksGarbled"/>.</summary>
     public Func<string, bool>? LooksMisread { get; set; }
@@ -61,19 +74,38 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
             // harfler); yalnız gerçekten yazıya benzeyen okuma kabul edilir.
             if (!LooksLikeText(probed.Text) || Points(probed.Text) <= 0) return quick;
             StrongWins++;
-            Log?.Invoke($"güçlü okuyucu: hızlı okuyucu boş döndü → {SubtitleLog.Excerpt(probed.Text)}");
+            Log?.Invoke($"güçlü okuyucu ({lastStrongMs} ms): hızlı okuyucu boş döndü → {SubtitleLog.Excerpt(probed.Text)}");
             return probed;
         }
+        // Aynı yazı hâlâ ekranda: güçlü okuyucunun az önceki kararı kullanılır.
+        // Hızlı okuyucu ekranda duran yazıyı kareden kareye biraz farklı okur; neredeyse aynı okuma aynı yazıdır.
+        // Yazı uzuyorsa (kelime kelime beliren altyazı) eski karar kullanılmaz; yoksa sonu kaybolurdu.
+        if (remembered is { } memo && now() - memo.At < RememberMs && SameText(memo.Quick, text) &&
+            Letters(text) * 10 <= Letters(memo.Quick) * 11)
+            return memo.Result ?? (Misread(text) ? Tidy(quick) : quick);
         if (!Misread(text))
         {
-            if (NeedsStrong?.Invoke(text) == true) Strong(image, deep);
+            if (NeedsStrong?.Invoke(text) == true)
+            {
+                Strong(image, deep);
+                remembered = (text, null, now());
+            }
             return quick;
         }
+        var asked = text;
         // Onarılabilen okuma ("Tinne is running out, ny love.") güçlü okuyucuyu beklemeden düzelir.
         quick = Tidy(quick);
         text = quick.Text.Trim();
         if (!Misread(text)) return quick;
 
+        var result = Decide(quick, text, image, deep);
+        remembered = (asked, ReferenceEquals(result, quick) ? null : result, now());
+        return result;
+    }
+
+    /// <summary>Bozuk hızlı okuma ile güçlü okuyucunun okumasından iyisi.</summary>
+    private Reading Decide(Reading quick, string text, Frame image, bool deep)
+    {
         var careful = Tidy(Strong(image, deep));
         var other = careful.Text.Trim();
         var (quickPoints, carefulPoints) = (Points(text), Points(other));
@@ -84,20 +116,22 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
         var clean = other.Length > 0 && !Misread(other) && Letters(other) * 10 >= Letters(text) * 6 && Words(other) * 10 >= Words(text) * 6;
         if (other.Length == 0 || (!clean && carefulPoints <= quickPoints))
         {
-            Log?.Invoke($"güçlü okuyucu: hızlı okuma kaldı ({quickPoints} ≥ {carefulPoints}) {SubtitleLog.Excerpt(text)}");
+            Log?.Invoke($"güçlü okuyucu ({lastStrongMs} ms): hızlı okuma kaldı ({quickPoints} ≥ {carefulPoints}) {SubtitleLog.Excerpt(text)}");
             return quick;
         }
         StrongWins++;
-        Log?.Invoke($"güçlü okuyucu: {SubtitleLog.Excerpt(text)} → {SubtitleLog.Excerpt(other)}");
+        Log?.Invoke($"güçlü okuyucu ({lastStrongMs} ms): {SubtitleLog.Excerpt(text)} → {SubtitleLog.Excerpt(other)}");
         return careful;
     }
 
     private Reading Strong(Frame image, bool deep)
     {
         StrongRuns++;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             var reading = strong.ReadLines(image, deep);
+            lastStrongMs = (int)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             StrongRead?.Invoke(reading);
             return reading;
         }
@@ -135,6 +169,14 @@ public sealed class HybridReader(ITextReader fast, ITextReader strong, Func<long
             if (kept.Count > 0) lines = kept;
         }
         return new Reading(lines);
+    }
+
+    /// <summary>İki okuma aynı yazının okuması mı (birebir ya da harflerinin çoğu aynı).</summary>
+    private static bool SameText(string a, string b)
+    {
+        if (a == b) return true;
+        var (left, right) = (TextMatch.Normalize(a), TextMatch.Normalize(b));
+        return left.Length >= 6 && right.Length >= 6 && TextMatch.IsSimilar(left, right, 0.75);
     }
 
     private bool Misread(string text) => OcrNoise.LooksGarbled(text) || (LooksMisread?.Invoke(text) ?? false);

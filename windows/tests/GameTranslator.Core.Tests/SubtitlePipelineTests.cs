@@ -159,15 +159,18 @@ public class SubtitlePipelineTests
         await Run(pipeline, 4);
         pipeline.Reset();
         Assert.Equal(["TR: Hold the gate.", "Koş!"], sender.Sent);
-        Assert.Equal(6, log.Count);
+        Assert.Equal(8, log.Count);
         Assert.StartsWith("ilk kare: oturum başından ", log[0]);
         Assert.StartsWith("ilk yazı: ", log[1]);
         Assert.EndsWith("\"Hold the gate.\"", log[1]);
         Assert.Equal("#1 \"Hold the gate.\" → çeviriye", log[2]);
         Assert.StartsWith("#1 çeviri:motor ", log[3]);
         Assert.EndsWith(" ms, gösterildi", log[3]);
-        Assert.Equal("#2 \"Run!\" → paket:mafia", log[4]);
-        Assert.Equal("hat sıfırlandı (paketten 1 satır)", log[5]);
+        Assert.StartsWith("#1 süre: okuma ", log[4]);
+        Assert.Equal("#2 \"Run!\" → paket:mafia", log[5]);
+        Assert.StartsWith("#2 süre: okuma ", log[6]);
+        Assert.Contains("çeviri - ms", log[6]);
+        Assert.Equal("hat sıfırlandı (paketten 1 satır)", log[7]);
     }
 
     /// <summary>Önbellekten dönen satır günlükte "önbellek" diye görünür.</summary>

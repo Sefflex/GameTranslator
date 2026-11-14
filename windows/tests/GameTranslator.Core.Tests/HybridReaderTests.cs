@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 namespace GameTranslator.Core.Tests;
 
@@ -75,7 +75,7 @@ public class HybridReaderTests
         reader.Log = log.Add;
         Assert.Equal("Hold the gate.", reader.ReadLines(Image, deep: true).Text);
         Assert.Equal(1, reader.StrongWins);
-        Assert.Contains(log, line => line.StartsWith("güçlü okuyucu: \"Hozzd the gzzte.\" → \"Hold the gate.\"", StringComparison.Ordinal));
+        Assert.Contains(log, line => line.StartsWith("güçlü okuyucu (", StringComparison.Ordinal) && line.Contains("): \"Hozzd the gzzte.\" → \"Hold the gate.\"", StringComparison.Ordinal));
     }
 
     /// Güçlü okuyucu temiz ama satırın küçük bir parçasını okuduysa hızlı okumanın yerine geçmez.
@@ -111,8 +111,59 @@ public class HybridReaderTests
             Assert.Equal("", reader.ReadLines(Image, deep: true).Text);
             time += 100;
         }
-        // 2 saniyede en çok dört deneme (600 ms'de bir).
-        Assert.InRange(strong.Calls, 3, 4);
+        // 2 saniyede en çok iki deneme (1200 ms'de bir).
+        Assert.InRange(strong.Calls, 1, 2);
+    }
+
+    /// Ekranda duran aynı bozuk okuma her karede yeniden güçlü okuyucuya gitmez; karar bir süre geçerlidir.
+    [Fact]
+    public void SameMisreadLineIsNotReadAgainEveryFrame()
+    {
+        long time = 0;
+        var strong = new Scripted("Hold the gate.");
+        var reader = Hybrid(new Scripted("Hozzd the gzzte."), strong, () => time);
+        for (var i = 0; i < 7; i++)
+        {
+            Assert.Equal("Hold the gate.", reader.ReadLines(Image, deep: true).Text);
+            time += 200;
+        }
+        Assert.Equal(1, strong.Calls);
+        time += HybridReader.RememberMs;
+        reader.ReadLines(Image, deep: true);
+        Assert.Equal(2, strong.Calls);
+    }
+
+    /// Ekranda duran yazının kareden kareye biraz farklı bozuk okunması da aynı yazıdır; uzayan yazı ise yeniden okunur.
+    [Fact]
+    public void SlightlyDifferentRereadsUseTheSameDecisionButGrowingTextDoesNot()
+    {
+        long time = 0;
+        var strong = new Scripted("Tell her to get used to it now.", "Tell her to get used to it now. With the tremors setting us back.");
+        var reader = Hybrid(new Scripted("Tell her to gzzt used to it now.", "Tell her to get uzzed to it now.", "Tell hzzr to get used to it now.",
+            "Tell her to get used to it now. With the tremors setting us bzzck."), strong, () => time);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("Tell her to get used to it now.", reader.ReadLines(Image, deep: true).Text);
+            time += 200;
+        }
+        Assert.Equal(1, strong.Calls);
+        Assert.Equal("Tell her to get used to it now. With the tremors setting us back.", reader.ReadLines(Image, deep: true).Text);
+        Assert.Equal(2, strong.Calls);
+    }
+
+    /// Güçlü okuma kaybettiyse de aynı yazı için bir süre yeniden sorulmaz (ekranda duran ipucu kutusu).
+    [Fact]
+    public void LostStrongReadIsNotRepeatedForTheSameText()
+    {
+        long time = 0;
+        var strong = new Scripted("H0$d");
+        var reader = Hybrid(new Scripted("Hold the gzzte now."), strong, () => time);
+        for (var i = 0; i < 7; i++)
+        {
+            Assert.Equal("Hold the gzzte now.", reader.ReadLines(Image, deep: true).Text);
+            time += 200;
+        }
+        Assert.Equal(1, strong.Calls);
     }
 
     /// Boş sahnede güçlü okuyucunun dokudan uydurduğu yazı (tek harf, tek "sözcük", başka yazı sistemi) okuma sayılmaz.
