@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '1.0.4';
+  var APP_VERSION = '1.0.5';
   var t = window.t;
   var config = window.GAMETRANSLATOR_CONFIG || window.GAMETRANSLATOR_CONFIG || {};
   var platform = window.GAMETRANSLATOR_PLATFORM || window.GAMETRANSLATOR_PLATFORM;
@@ -532,6 +532,7 @@
   function connect(address) {
     if (demoRunning()) stopDemo();
     if (eventSource) eventSource.close();
+    if (address !== server) failures = 0;
     server = address;
     $('waiting').className = 'hidden';
     setStatus('st-server', address);
@@ -542,8 +543,8 @@
     setStatus('st-conn', t('connecting'), 'muted');
     eventSource = new EventSource(address + '/events');
     eventSource.onopen = function () {
-      clearTimeout(scanTimer);
-      scanTimer = null;
+      failures = 0;
+      cancelScan();
       clearTimeout(dropTimer);
       dropTimer = null;
       setStatus('st-conn', t('connected'), 'ok');
@@ -561,7 +562,7 @@
       }
       setStatus('st-conn', t('reconnecting'), 'bad');
       // Bilgisayarın adresi değişmiş olabilir.
-      scheduleScan();
+      noteFailure();
     };
     onEvent('subtitle', function (data) {
       diag.subtitles++;
@@ -600,23 +601,78 @@
   }
 
   // --- Bilgisayarı ağda bulma ---
-  // Bilgisayar TV uygulamasını açamıyorsa adres gelmez. Adresini söyleyebilen TV'lerde uygulama aynı ağı tarar.
+  // Bilgisayar TV uygulamasını açamıyorsa adres gelmez; kayıtlı adres de eskiyebilir (bilgisayarın IP'si değişti).
+  // Uygulama o zaman ağı tarar: TV'nin kendi ağını (adresini söyleyebiliyorsa) ve kayıtlı adresin ağını. Kayıtlı adres
+  // art arda FAILS_BEFORE_SCAN kez yanıt vermezse tarama kısa süre içinde başlar (CouchSubs aff58ea). LG webOS'ta
+  // platform.localAddress yoktu; tarama hiç başlamıyor, TV eski adreste sonsuza dek bekliyordu.
 
   var SERVER_PORT = 8787;
   var SCAN_PARALLEL = 24;
   var SCAN_TIMEOUT_MS = 1200;
-  var SCAN_PAUSE_MS = 5000;
+  var SCAN_PAUSE_MS = 30000;
+  var SCAN_SOON_MS = 3000;
+  var FAILS_BEFORE_SCAN = 3;
   var scanTimer = null;
+  var scanDue = 0;
   var scanning = false;
+  var failures = 0;
 
-  function scheduleScan() {
-    // EventSource birkaç saniyede bir yeniden dener ve her denemede buraya gelinir; bekleyen sayaç baştan
-    // başlatılırsa tarama hiç çalışmaz.
-    if (!platform.localAddress || scanning || scanTimer !== null) return;
+  // Bekleyen tarama daha erken başlayacaksa korunur; EventSource birkaç saniyede bir yeniden denediği için sayaç
+  // baştan kurulursa tarama hiç başlamazdı.
+  function scheduleScan(delay) {
+    if (scanning) return;
+    if (delay === undefined) delay = SCAN_PAUSE_MS;
+    var due = Date.now() + delay;
+    if (scanTimer !== null && scanDue <= due) return;
+    clearTimeout(scanTimer);
+    scanDue = due;
     scanTimer = setTimeout(function () {
       scanTimer = null;
       scanForServer();
-    }, SCAN_PAUSE_MS);
+    }, delay);
+  }
+
+  function cancelScan() {
+    clearTimeout(scanTimer);
+    scanTimer = null;
+  }
+
+  // Bağlantı hatası: kayıtlı adres art arda birkaç kez yanıt vermediyse ağ hemen taranır, yoksa bir süre beklenir.
+  function noteFailure() {
+    failures++;
+    scheduleScan(failures >= FAILS_BEFORE_SCAN ? SCAN_SOON_MS : SCAN_PAUSE_MS);
+  }
+
+  function subnetOf(address) {
+    var match = /^(?:https?:\/\/)?(\d+\.\d+\.\d+)\.\d+(?::\d+)?\/?$/.exec(address || '');
+    return match ? match[1] : null;
+  }
+
+  // Taranacak ağlar: TV'nin kendi ağı, sonra kayıtlı adresin ağı (aynıysa bir kez); ikisi de yoksa 192.168.1.
+  function scanSubnets(done) {
+    var fromServer = subnetOf(server || load('server'));
+    function finish(ip) {
+      var list = [];
+      var own = subnetOf(ip);
+      if (own) list.push(own);
+      if (fromServer && fromServer !== own) list.push(fromServer);
+      if (!list.length) list.push('192.168.1');
+      done(list);
+    }
+    if (!platform.localAddress) return finish(null);
+    var answered = false;
+    function once(ip) {
+      if (answered) return;
+      answered = true;
+      finish(ip);
+    }
+    // Adresi soran servis yanıt vermezse tarama kayıtlı adresin ağıyla sürer.
+    setTimeout(function () { once(null); }, 3000);
+    try {
+      platform.localAddress(once);
+    } catch (e) {
+      once(null);
+    }
   }
 
   function probe(address, done) {
@@ -644,16 +700,20 @@
 
   function scanForServer() {
     if (scanning) return;
-    var runWithSubnet = function (subnet) {
-      if (!subnet) return scheduleScan();
-      scanning = true;
-      var next = 1, active = 0, found = false;
+    cancelScan();
+    scanning = true;
+    scanSubnets(function (subnets) {
+      var addresses = [];
+      for (var s = 0; s < subnets.length; s++) {
+        for (var host = 1; host <= 254; host++) addresses.push('http://' + subnets[s] + '.' + host + ':' + SERVER_PORT);
+      }
+      var next = 0, active = 0, found = false;
       function pump() {
-        while (!found && active < SCAN_PARALLEL && next <= 254) {
+        while (!found && active < SCAN_PARALLEL && next < addresses.length) {
           active++;
-          tryAddress('http://' + subnet + '.' + (next++) + ':' + SERVER_PORT);
+          tryAddress(addresses[next++]);
         }
-        if (!found && !active && next > 254) {
+        if (!found && !active && next >= addresses.length) {
           scanning = false;
           scheduleScan();
         }
@@ -665,30 +725,14 @@
           if (!ok) return pump();
           found = true;
           scanning = false;
-          // Aynı bilgisayarsa EventSource zaten kendisi yeniden bağlanır.
-          if (address !== server) {
-            save('server', address);
-            connect(address);
-          }
+          // Bulunan adres kaydedilir: TV bir sonraki açılışta eski adrese takılmasın.
+          save('server', address);
+          // Aynı bilgisayarsa EventSource kendisi yeniden bağlanır; kapanıp vazgeçtiyse (CLOSED) yeniden kurulur.
+          if (address !== server || (eventSource && eventSource.readyState === 2)) connect(address);
         });
       }
       pump();
-    };
-
-    if (platform.localAddress) {
-      platform.localAddress(function (ip) {
-        var match = /^(\d+\.\d+\.\d+)\.\d+$/.exec(ip || '');
-        if (match) {
-          runWithSubnet(match[1]);
-        } else {
-          var fallbackMatch = /^http:\/\/(\d+\.\d+\.\d+)\.\d+/.exec(server || load('server') || '');
-          runWithSubnet(fallbackMatch ? fallbackMatch[1] : '192.168.1');
-        }
-      });
-    } else {
-      var fallbackMatch = /^http:\/\/(\d+\.\d+\.\d+)\.\d+/.exec(server || load('server') || '');
-      runWithSubnet(fallbackMatch ? fallbackMatch[1] : '192.168.1');
-    }
+    });
   }
 
   // --- Demo ---
