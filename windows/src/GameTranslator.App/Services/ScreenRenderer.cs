@@ -43,6 +43,8 @@ public static class ScreenRenderer
             }
             Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}.png"));
+            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}.png"));
+            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}.png"));
             // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
             Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
             Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}.png"));

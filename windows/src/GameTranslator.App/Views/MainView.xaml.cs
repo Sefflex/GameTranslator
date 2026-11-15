@@ -1289,6 +1289,34 @@ public partial class MainView : UserControl
 
     private void OnRefreshXbox(object sender, RoutedEventArgs e) => UpdateXboxStatus();
 
+    /// <summary>Xbox kartındaki "Rehber": Rehber sekmesini açıp Xbox bölümüne kaydırır.</summary>
+    private void OnOpenXboxGuide(object sender, RoutedEventArgs e) => ShowXboxGuide();
+
+    /// <summary>Rehberdeki "Bağlantı sekmesini aç": kaynağın seçildiği sekmeye götürür.</summary>
+    private void OnOpenXboxSource(object sender, RoutedEventArgs e) => ShowSettings(TabSystem);
+
+    /// <summary>Rehber sekmesini Xbox bölümü görünecek şekilde açar (ekran görüntüsü aracı da kullanır).</summary>
+    public void ShowXboxGuide()
+    {
+        ShowSettings(TabGuide);
+        foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem }) panel.Visibility = Visibility.Collapsed;
+        PanelGuide.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(() => XboxGuideSection.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Ekran görüntüsü aracı için: Bağlantı sekmesi, kaynak olarak Xbox seçili.</summary>
+    public void ShowXboxSourceTab()
+    {
+        ShowSettings(TabSystem);
+        foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelGuide }) panel.Visibility = Visibility.Collapsed;
+        PanelSystem.Visibility = Visibility.Visible;
+        var was = loading;
+        loading = true;
+        SourceRadioXbox.IsChecked = true;
+        loading = was;
+        ShowXboxSource();
+    }
+
     private void UpdateXboxStatus()
     {
         if (XboxWindowStatus == null) return;

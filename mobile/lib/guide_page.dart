@@ -59,6 +59,8 @@ class GuideList extends StatelessWidget {
         Group(inset: 60, children: [for (var i = 0; i < 5; i++) cell(i)]),
         const GroupHeader('KULLANIM'),
         Group(inset: 60, children: [for (var i = 5; i < 8; i++) cell(i)]),
+        const GroupHeader('DİĞER KONSOLLAR'),
+        Group(inset: 60, children: [cell(9)]),
         const GroupHeader('YARDIM'),
         Group(inset: 60, children: [cell(8)]),
       ],
@@ -415,6 +417,82 @@ List<GuideChapter> guideChapters(String? address) {
           'Bildirim iznini kapattıysan aç; arka plan servisi bildirimle çalışır.',
         ]),
         _Tip('Çözemediğin bir sorun olursa Ayarlar › Hakkında › Günlük\'teki kayıtları kopyalayıp paylaşabilirsin.'),
+      ],
+    ),
+    // Sıra önemli: kurulumdaki yardım düğmesi bölümleri numarasıyla açar; yeni bölüm sona eklenir.
+    const GuideChapter(
+      icon: CupertinoIcons.gamecontroller,
+      color: Tokens.success,
+      title: 'Xbox ile kullanım',
+      subtitle: 'Deneysel: bilgisayardaki uygulamayla',
+      children: [
+        _Tip('Deneysel özellik. Sahte bir pencereyle sınandı; gerçek bir Xbox\'ta henüz denenmedi. Bir şey çalışmazsa '
+            'bilgisayardaki günlüğü (altyazi.log) paylaşman düzeltmemizi sağlar.'),
+        _Sub('Telefon Xbox\'ı okuyabilir mi?'),
+        _P('Hayır. Telefon oyun görüntüsünü yalnızca PS5\'ten Uzaktan Oynatma ile alır. Xbox\'ta çeviriyi bilgisayardaki '
+            'GameTranslator yapar (1.6.2 ve sonrası). Telefonun buradaki işi TV uygulamasını TV\'ye kurmaktır; '
+            'çeviri sırasında telefon gerekmez.'),
+        _Sub('Neler gerekli?'),
+        _Bullets([
+          'Windows bilgisayar ve üzerinde GameTranslator 1.6.2 ya da sonrası.',
+          'Xbox Series X|S ya da Xbox One ve aynı ev ağı. Konsolsuz bulut oyunları (Game Pass) da olur.',
+          'Bilgisayarda Xbox uygulaması ya da bir tarayıcı (Edge, Chrome).',
+          'TV\'de oynayacaksan GameTranslator TV uygulaması ("TV\'yi hazırla" bölümü).',
+        ]),
+        _Sub('1. Xbox\'ta uzaktan oynatmayı aç'),
+        _Steps([
+          'Xbox\'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler\'e gir.',
+          '"Uzak özellikleri etkinleştir"i işaretle.',
+          'Güç seçeneklerinde "Uyku" modunu seç; "Kapat (enerji tasarrufu)" seçiliyken konsola uzaktan bağlanılamaz.',
+        ]),
+        _Sub('2. Oyunu bilgisayarda aç'),
+        _P('İki yoldan biri:'),
+        _Keys([
+          ('Tarayıcı', 'xbox.com/play adresini aç, Microsoft hesabınla giriş yap, konsolunu ya da bulut oyununu seç. Önerilen yol: oyunun adı sekme başlığından okunur.'),
+          ('Xbox\nuygulaması', 'Uygulamada konsolunu seçip "Uzaktan oynat"a bas. Çalışır, ama oyunun adı okunamadığı için oyunu elle seçersin.'),
+        ]),
+        _Bullets([
+          'Pencereyi simge durumuna küçültme; başka pencerenin arkasında kalabilir.',
+          'Tam ekran (F11) yaparsan sekme çubuğu görüntüye girmez, okuma daha temiz olur.',
+          'Oyunun ayarlarından altyazıları aç.',
+        ]),
+        _Sub('3. Bilgisayardaki GameTranslator\'ı ayarla'),
+        _Steps([
+          'Ayarlar (çark) › Bağlantı sekmesini aç.',
+          'Görüntü kaynağında "Xbox"ı seç. Eşleştirme kodu ya da hesap girişi istenmez.',
+          'Altında "Bulundu: …" yazmalı. "Bulunamadı" yazıyorsa oyunu açıp "Yeniden ara"ya bas.',
+          'Ana ekrana dön ve çeviriyi başlat.',
+        ]),
+        _Sub('4. Altyazıyı nerede göreceksin?'),
+        _Keys([
+          ('Bilgisayar\nekranı', 'Oyunu bilgisayarda oynuyorsan: Ayarlar › TV Görünümü › "PC Ekranında Altyazı"yı aç. Bulut oyunlarında tek seçenek budur.'),
+          ('TV', 'Xbox TV\'ye bağlıysa TV\'de GameTranslator\'ı aç ve Xbox\'ın HDMI girişini seç. Bilgisayardaki pencere arkada açık kalır; o yalnızca okumak içindir.'),
+        ]),
+        _Tip('TV\'de oynarken bilgisayardaki oyun sekmesinin sesini kapat; yoksa ses iki yerden, biri gecikmeli gelir.'),
+        _Sub('Oyun paketleri'),
+        _P('Tarayıcıda oynarken oyun tanınır ve hazır Türkçe paketi varsa kendiliğinden kullanılır. Xbox uygulamasında '
+            'ya da paket seçilmediyse bilgisayarda ana ekrandaki "Oyun" satırından oyunu elle seç.'),
+        _Sub('Bilmen gerekenler'),
+        _Bullets([
+          'Bilgisayara gelen görüntü TV\'dekinden biraz geride olur; çeviri de o kadar geç gelir.',
+          'Uzaktan oynatma görüntüsü sıkıştırılmıştır; küçük altyazılı oyunlarda okuma PS5\'tekinden zayıf olabilir. Oyunda altyazı boyutunu büyüt.',
+          'Uzaktan oynatma sırasında TV\'deki kumandanın çalışmaya devam edip etmediği konsola göre değişebilir; henüz denemedik.',
+          'Yakalama kartın varsa Xbox\'ın HDMI\'ını ona bağlayıp kaynak olarak "Yakalama Kartı"nı seçmek daha temiz ve gecikmesizdir.',
+        ]),
+        _Sub('Sorun olursa'),
+        _Qa('"Xbox penceresi bulunamadı"', [
+          'Oyun penceresi açık ve simge durumunda değil mi?',
+          'Tarayıcıda Xbox sekmesi öndeki sekme mi? Başka sekmeye geçince pencerenin başlığı değişir.',
+          'Olmuyorsa kaynak olarak "Masaüstü / OBS"yi seçip pencereyi listeden elle göster.',
+        ]),
+        _Qa('Pencere bulundu ama çeviri gelmiyor', [
+          'Oyunun kendi altyazıları açık mı?',
+          'Ayarlar › Okuma Alanı\'nda canlı görüntüye bak: altyazı mavi kutunun içinde mi?',
+          'Görüntü siyahsa tarayıcıda donanım hızlandırmayı kapatıp yeniden dene.',
+        ]),
+        _Qa('Yanlış oyunun çevirileri geliyor', [
+          'Bilgisayarda ana ekrandaki "Oyun" satırından doğru oyunu seç ya da "Otomatik"e al.',
+        ]),
       ],
     ),
   ];
