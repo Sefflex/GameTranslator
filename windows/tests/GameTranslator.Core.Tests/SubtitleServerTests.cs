@@ -55,6 +55,25 @@ public class SubtitleServerTests
         Assert.Contains(lines, l => l.StartsWith("data:") && l.Contains("\"text\":\"Merhaba dostum\"") && l.Contains("\"replace\":true"));
     }
 
+    /// Örtme yerleşiminde oyunun altyazısının gerçek yeri de (source) gider: TV çeviriyi o alana sığdırır, kara zemin
+    /// İngilizce kadar kalır. Büyütülmüş box eski TV uygulamaları için durur.
+    [Fact]
+    public async Task CoverSendsTheRealSubtitleArea()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        await WaitUntil(() => server.ConnectedClients == 1);
+        server.SendStyle(new SubtitleStyle(46, 12, SubtitlePlacement.Cover, 72, false));
+        server.SendSubtitle("Bana niye söylüyorsun? Bunu bilmem gerekiyor mu gerçekten?", 4000, new TextBox(0.4, 0.85, 0.6, 0.89));
+        server.Clear();
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        var lines = await ReadLines(reader, "event: clear");
+        var data = lines.Single(l => l.StartsWith("data:") && l.Contains("\"text\":\"Bana"));
+        Assert.Contains("\"source\":{\"bottom\":0.89,\"left\":0.4,\"right\":0.6,\"top\":0.85}", data);
+        Assert.DoesNotContain("\"box\":{\"bottom\":0.89,\"left\":0.4,", data);
+    }
+
     /// TV yarı açık bağlantıyı adlı "ping" olayının gelmemesinden anlar; yorum satırını EventSource görmez.
     [Fact]
     public async Task PingIsSentAsNamedEvent()

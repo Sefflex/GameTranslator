@@ -112,6 +112,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
 
     private readonly object gate = new();
     private readonly StableCover stableCover = new();
+    /// <summary>Oyunun altyazısının gerçek yeri (<c>source</c>) için ayrı zıplama önleyici: zemin satırdan satıra kaymasın.</summary>
+    private readonly StableCover stableSource = new();
     private readonly List<Client> clients = [];
     private TcpListener? listener;
     private Timer? pingTimer;
@@ -204,6 +206,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             var cover = style is { Placement: SubtitlePlacement.Cover } && !paragraphs;
             // Zemin satırdan satıra zıplamasın, aynı altyazıda daralmasın (StableCover).
             json["box"] = BoxJson(cover ? stableCover.Next(CoverFit.Box(b, text, style!.FontSize), newLine: !replaces) : b);
+            // TV 1.0.5 ve sonrası çeviriyi oyunun altyazısının kapladığı alana sığdırır (yazı küçülür, zemin İngilizce
+            // kadar kalır). source gönderilmeyince TV büyütülmüş box'ı örtüyordu: ekranın büyük kısmını kaplayan kara
+            // şerit. Eski TV uygulamaları source'u yok sayar, box'la eskisi gibi çalışır.
+            if (cover) json["source"] = BoxJson(stableSource.Next(b, newLine: !replaces));
         }
         Broadcast(Frame("subtitle", json), subtitle: true);
         EventSent?.Invoke(new SubtitleEvent(SubtitleEventKind.Subtitle, text, durationMs, paragraphs, replaces));
