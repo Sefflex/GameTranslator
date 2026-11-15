@@ -125,6 +125,23 @@ public sealed class LiveServices : IAppServices
     {
         if (ReplayStream is { } replay) return replay();
 
+        if (settings?.VideoSource == VideoSourceType.Xbox)
+        {
+            var xbox = new DesktopCaptureStreamSession(XboxWindow.Target);
+            // Oyunun adı pencere başlığından okunur (PS5'teki "çalışan oyun" sorusunun karşılığı): paketi varsa kullanılır
+            xbox.SourceTitleChanged += title =>
+            {
+                var name = XboxWindow.GameName(title);
+                var pm = CommunityPatchManager.Shared;
+                pm.SetWindowGame(name);
+                SubtitleLog.Write(title is null
+                    ? "Xbox: pencere bulunamadı (Xbox uygulamasında ya da tarayıcıda xbox.com/play'de oyunu aç)"
+                    : $"Xbox penceresi: \"{title}\"" + (name is null ? ", oyun adı başlıkta yok"
+                        : $", oyun: {name}" + (pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")));
+            };
+            return xbox;
+        }
+
         if (settings?.VideoSource == VideoSourceType.DesktopScreen || settings?.VideoSource == VideoSourceType.CaptureCard)
         {
             return new DesktopCaptureStreamSession(settings?.DesktopWindowName, settings?.ScreenIndex ?? 0);

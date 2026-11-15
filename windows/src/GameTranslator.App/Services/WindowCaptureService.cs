@@ -587,6 +587,69 @@ public static class WindowCaptureService
     }
 
     /// <summary>
+    /// Xbox akışını gösteren pencereyi (Xbox uygulaması ya da tarayıcıdaki xbox.com/play sekmesi) bulur; tanıma kuralları
+    /// <see cref="XboxWindow"/> içinde. Birden çok aday varsa en yüksek puanlı, eşitlikte en büyük pencere seçilir.
+    /// Simge durumundaki pencere yakalanamayacağı için sayılmaz. Yoksa <see cref="IntPtr.Zero"/>.
+    /// </summary>
+    public static IntPtr FindXboxWindow(out string windowTitle)
+    {
+        IntPtr found = IntPtr.Zero;
+        string foundTitle = "";
+        long best = 0;
+        var processNames = new Dictionary<uint, string>();
+
+        EnumWindows((hWnd, _) =>
+        {
+            try
+            {
+                if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+                GetWindowThreadProcessId(hWnd, out var pid);
+                if (pid == 0 || pid == Environment.ProcessId) return true;
+                if (!GetClientRect(hWnd, out var rect) || rect.Width < 300 || rect.Height < 200) return true;
+
+                var sb = new StringBuilder(512);
+                GetWindowText(hWnd, sb, 512);
+                var title = sb.ToString().Trim();
+                if (title.Length == 0) return true;
+
+                if (!processNames.TryGetValue(pid, out var process))
+                {
+                    try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); process = p.ProcessName; }
+                    catch { process = ""; }
+                    processNames[pid] = process;
+                }
+
+                var score = XboxWindow.Score(title, process);
+                if (score <= 0) return true;
+                // Puan önce gelir; aynı puanda büyük pencere (oyunun oynandığı) kazanır
+                long rank = score * 100_000_000L + (long)rect.Width * rect.Height;
+                if (rank > best)
+                {
+                    best = rank;
+                    found = hWnd;
+                    foundTitle = title;
+                }
+            }
+            catch { }
+            return true;
+        }, IntPtr.Zero);
+
+        windowTitle = foundTitle;
+        return found;
+    }
+
+    /// <summary>Pencere hâlâ açık ve görünür mü (yakalanabilir mi).</summary>
+    public static bool IsCapturable(IntPtr hWnd) => hWnd != IntPtr.Zero && IsWindowVisible(hWnd) && !IsIconic(hWnd);
+
+    /// <summary>Pencerenin o anki başlığı (tarayıcıda sekme değişince değişir).</summary>
+    public static string GetTitle(IntPtr hWnd)
+    {
+        var sb = new StringBuilder(512);
+        GetWindowText(hWnd, sb, 512);
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>
     /// Kullanıcının seçebileceği açık pencerelerin başlık listesini döndürür.
     /// </summary>
     public static IReadOnlyList<string> GetTopLevelWindowTitles()

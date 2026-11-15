@@ -291,6 +291,7 @@ public sealed partial class GameDisplayWindow : Window
         {
             VideoSourceType.DesktopScreen => "🖥️ Masaüstü / OBS",
             VideoSourceType.CaptureCard => "📹 Yakalama Kartı",
+            VideoSourceType.Xbox => "🎮 Xbox",
             _ => "🎮 PS5 Remote Play"
         };
 

@@ -934,6 +934,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             MakePipeline();
             if (settings.Dubbing.Enabled && DubbingInstalled) MakeDubber()?.Prepare();
 
+            // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın
+            if (settings.VideoSource == VideoSourceType.Xbox)
+            {
+                services.Pool?.SetGame(null);
+                CommunityPatchManager.Shared.SetRunningGame(null);
+            }
+
             var stream = services.MakeStream(console, accountId, settings);
             stream.StateChanged += state => post(() => SessionStateChanged(state));
             stream.ConsoleMoved += moved => post(() => ConsoleMoved(moved));
@@ -978,7 +985,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             while (isRunning)
             {
-                if (console is { Host.Length: > 0 } target &&
+                // Xbox kaynağında oyun pencere başlığından okunur; kayıtlı PS5'in yanıtı onu ezmemeli
+                if (settings.VideoSource != VideoSourceType.Xbox && console is { Host.Length: > 0 } target &&
                     await Ps5Status.QueryAsync(target.Host, TimeSpan.FromSeconds(2)).ConfigureAwait(false) is { } info)
                 {
                     var pm = CommunityPatchManager.Shared;

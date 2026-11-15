@@ -747,8 +747,23 @@
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                         <RadioButton x:Name="SourceRadioRemotePlay" Content="PS5 Remote Play" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" IsChecked="True" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
                                         <RadioButton x:Name="SourceRadioCaptureCard" Content="Yakalama Kartı" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
-                                        <RadioButton x:Name="SourceRadioDesktop" Content="Masaüstü / OBS" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Cursor="Hand" />
+                                        <RadioButton x:Name="SourceRadioDesktop" Content="Masaüstü / OBS" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
+                                        <RadioButton x:Name="SourceRadioXbox" Content="Xbox" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Cursor="Hand" />
                                     </StackPanel>
+
+                                    <!-- Xbox: eşleştirme yok; akış penceresi kendiliğinden bulunur -->
+                                    <Border x:Name="SourceXboxCard" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,6">
+                                                <TextBlock x:Name="XboxWindowStatus" Text="Xbox penceresi aranıyor…" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,90,0" />
+                                                <Button Content="Yeniden ara" Click="OnRefreshXbox" HorizontalAlignment="Right" Style="{StaticResource PillButton}" />
+                                            </Grid>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                                       Text="1) Oyunu bu bilgisayarda aç: Xbox uygulamasında konsoldan uzaktan oynatma ya da bulut, ya da tarayıcıda xbox.com/play.  2) Oyunda altyazıları aç.  3) Çeviriyi başlat. Pencere kendiliğinden bulunur; simge durumuna küçültme (başka pencerenin arkasında kalabilir). Eşleştirme gerekmez." />
+                                            <TextBlock FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                       Text="Oyun tarayıcıda oynanırken adı sekme başlığından okunur ve paketi varsa kendiliğinden seçilir; Xbox uygulamasında oyunu ana ekrandaki 'Oyun' satırından elle seç." />
+                                        </StackPanel>
+                                    </Border>
 
                                     <!-- Pencere / Monitör Seçimi Kartı (Masaüstü veya Capture Card seçildiğinde) -->
                                     <Border x:Name="SourceWindowPickerCard" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">

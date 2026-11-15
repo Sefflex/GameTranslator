@@ -143,7 +143,12 @@ public enum VideoSourceType
     /// <summary>HDMI Video Yakalama Kartı (Elgato, Cam Link, USB Video Capture).</summary>
     CaptureCard = 1,
     /// <summary>Masaüstü / OBS Tam Ekran / Pencere Yakalama.</summary>
-    DesktopScreen = 2
+    DesktopScreen = 2,
+    /// <summary>
+    /// Xbox: oyun Xbox uygulamasında (uzaktan oynatma / bulut) ya da tarayıcıda (xbox.com/play) oynatılır; o pencere
+    /// kendiliğinden bulunup yakalanır (bkz. <see cref="XboxWindow"/>). Eşleştirme gerekmez.
+    /// </summary>
+    Xbox = 3
 }
 
 /// <summary>Hesap kimliği, PS5 ve TV anahtarları (gerçekte DPAPI ile şifreli dosya).</summary>

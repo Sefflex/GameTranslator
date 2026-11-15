@@ -176,6 +176,11 @@ public partial class MainView : UserControl
             if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "🖥️ Masaüstü / OBS Canlı Akış";
             if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Masaüstü Akışı Bekleniyor";
         }
+        else if (s.VideoSource == VideoSourceType.Xbox)
+        {
+            SourceRadioXbox.IsChecked = true;
+            ShowXboxSource();
+        }
         else
         {
             SourceRadioRemotePlay.IsChecked = true;
@@ -404,6 +409,7 @@ public partial class MainView : UserControl
                 {
                     VideoSourceType.DesktopScreen => "Masaüstü Akışı Aktif",
                     VideoSourceType.CaptureCard => "Yakalama Kartı Aktif",
+                    VideoSourceType.Xbox => "Xbox Akışı Aktif",
                     _ => "PS5 Canlı Akışı Aktif"
                 };
             }
@@ -664,12 +670,18 @@ public partial class MainView : UserControl
         try
         {
             var s = controller.Settings;
-            if (s.VideoSource is VideoSourceType.CaptureCard or VideoSourceType.DesktopScreen)
+            if (s.VideoSource is VideoSourceType.CaptureCard or VideoSourceType.DesktopScreen or VideoSourceType.Xbox)
             {
                 var target = s.DesktopWindowName;
                 GameTranslator.Core.Frame? frame = null;
 
-                if (!string.IsNullOrWhiteSpace(target) && target.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+                if (s.VideoSource == VideoSourceType.Xbox)
+                {
+                    var xbox = WindowCaptureService.FindXboxWindow(out _);
+                    if (xbox != IntPtr.Zero) frame = WindowCaptureService.Capture(xbox);
+                    UpdateXboxStatus();
+                }
+                else if (!string.IsNullOrWhiteSpace(target) && target.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
                 {
                     var winTitle = target["window:".Length..];
                     var hWnd = WindowCaptureService.FindWindowBySubstring(winTitle);
@@ -1223,7 +1235,13 @@ public partial class MainView : UserControl
         controller.ClearLastFrame();
 
         VideoSourceType newSource;
-        if (SourceRadioCaptureCard.IsChecked == true)
+        if (SourceXboxCard != null) SourceXboxCard.Visibility = Visibility.Collapsed;
+        if (SourceRadioXbox.IsChecked == true)
+        {
+            newSource = VideoSourceType.Xbox;
+            ShowXboxSource();
+        }
+        else if (SourceRadioCaptureCard.IsChecked == true)
         {
             newSource = VideoSourceType.CaptureCard;
             SourceWindowPickerCard.Visibility = Visibility.Visible;
@@ -1256,6 +1274,34 @@ public partial class MainView : UserControl
     private void OnRefreshWindows(object sender, RoutedEventArgs e)
     {
         PopulateSourceWindows();
+    }
+
+    /// <summary>Xbox kaynağı seçildi: pencere seçimi gizlenir (kendiliğinden bulunur), bulunan pencere gösterilir.</summary>
+    private void ShowXboxSource()
+    {
+        SourceWindowPickerCard.Visibility = Visibility.Collapsed;
+        if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Collapsed;
+        if (SourceXboxCard != null) SourceXboxCard.Visibility = Visibility.Visible;
+        if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "Xbox görüntüsü";
+        if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Xbox penceresi bekleniyor";
+        UpdateXboxStatus();
+    }
+
+    private void OnRefreshXbox(object sender, RoutedEventArgs e) => UpdateXboxStatus();
+
+    private void UpdateXboxStatus()
+    {
+        if (XboxWindowStatus == null) return;
+        var found = WindowCaptureService.FindXboxWindow(out var title) != IntPtr.Zero;
+        if (!found)
+        {
+            XboxWindowStatus.Text = "Xbox penceresi bulunamadı (oyunu Xbox uygulamasında ya da xbox.com/play'de aç)";
+            XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, "warningBrush");
+            return;
+        }
+        var game = XboxWindow.GameName(title);
+        XboxWindowStatus.Text = game is null ? $"Bulundu: {title}" : $"Bulundu: {game}";
+        XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, "successBrush");
     }
 
     private bool populatingSourceWindows;

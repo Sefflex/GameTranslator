@@ -144,6 +144,17 @@ public sealed class CommunityPatchManager
         return true;
     }
 
+    /// <summary>
+    /// Oyunun adı pencere başlığından okundu (Xbox kaynağı; konsola sorulamaz). Paketi varsa elle seçim yokken o paket
+    /// kullanılır, ad yapay zekâya bağlam olarak gider. Kimlik boş kalır: ortak havuza bu adla bir şey gönderilmez.
+    /// Değiştiyse true.
+    /// </summary>
+    public bool SetWindowGame(string? name)
+    {
+        var game = string.IsNullOrWhiteSpace(name) ? null : new RunningGame("", name.Trim());
+        return SetRunningGame(game);
+    }
+
     /// <summary>Seçili oyun bir paket mi (yama değil).</summary>
     private bool SelectedIsPack => _selectedGameId is { } id && _packLibrary.Packs.Any(p => p.Id == id);
 
