@@ -264,7 +264,7 @@ class _NeedsPage extends StatelessWidget {
           _Need(
             icon: CupertinoIcons.tv_fill,
             title: 'TV\'de GameTranslator uygulaması',
-            text: 'Samsung, LG ve Android TV\'de çalışır. TV\'ye kurulum bilgisayardaki GameTranslator ile yapılır.',
+            text: 'Samsung, LG ve Android TV\'de çalışır. TV uygulamasını bu telefondan kurabilirsin.',
           ),
           _Need(
             icon: CupertinoIcons.wifi,

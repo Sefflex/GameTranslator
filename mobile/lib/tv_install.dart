@@ -42,13 +42,29 @@ class SavedTv {
 }
 
 class TvCheck {
-  const TvCheck(this.ready, this.keyServer, this.hasKey);
+  const TvCheck(this.ready, this.keyServer, this.hasKey,
+      {this.signedIn = false, this.reachable = false, this.developerMode, this.developerIp, this.hostIpMatches, this.year});
 
+  /// Kurulum bağlantısı hazır (Samsung: sdb bu telefondan kabul ediliyor).
   final bool ready;
   final bool keyServer;
 
-  /// LG: bu TV'nin anahtarı kayıtlı, parola yeniden sorulmaz.
+  /// LG: bu TV'nin anahtarı kayıtlı, parola yeniden sorulmaz. Samsung: bu TV'nin sertifikası kayıtlı, giriş gerekmez.
   final bool hasKey;
+
+  /// Samsung: bu oturumda Samsung hesabıyla giriş yapıldı.
+  final bool signedIn;
+
+  /// Samsung: TV'nin bilgi arayüzü (8001) yanıt verdi.
+  final bool reachable;
+
+  /// Samsung: TV'nin bildirdiği geliştirici modu ve "Host PC IP" (bilinmiyorsa null).
+  final bool? developerMode;
+  final String? developerIp;
+  final bool? hostIpMatches;
+
+  /// Samsung: model kodundaki yıl.
+  final int? year;
 }
 
 class TvInstallResult {
@@ -109,8 +125,37 @@ class TvBridge {
 
   static Future<TvCheck> check(TvKind kind, String host) async {
     final map = await _channel.invokeMethod<Map<Object?, Object?>>('check', {'brand': kind.id, 'host': host}) ?? {};
-    return TvCheck(map['ready'] as bool? ?? false, map['keyServer'] as bool? ?? false, map['hasKey'] as bool? ?? false);
+    return TvCheck(
+      map['ready'] as bool? ?? false,
+      map['keyServer'] as bool? ?? false,
+      map['hasKey'] as bool? ?? false,
+      signedIn: map['signedIn'] as bool? ?? false,
+      reachable: map['reachable'] as bool? ?? false,
+      developerMode: map['developerMode'] as bool?,
+      developerIp: map['developerIp'] as String?,
+      hostIpMatches: map['hostIpMatches'] as bool?,
+      year: (map['year'] as num?)?.toInt(),
+    );
   }
+
+  /// Samsung girişini başlatır: telefonda geri dönüş dinleyicisi açılır, giriş sayfasının adresi döner (açılamazsa null).
+  static Future<String?> samsungSignIn() => _channel.invokeMethod<String>('samsungSignIn');
+
+  /// Giriş sayfası Samsung'un jetonunu gönderene kadar bekler. Başarılıysa ok ve e-posta.
+  static Future<({bool ok, String? email, String? error, String? detail})> samsungSignInWait() async {
+    final map = await _channel.invokeMethod<Map<Object?, Object?>>('samsungSignInWait') ?? {};
+    return (
+      ok: map['ok'] as bool? ?? false,
+      email: map['email'] as String?,
+      error: map['error'] as String?,
+      detail: map['detail'] as String?,
+    );
+  }
+
+  static Future<void> samsungSignInAbort() => _channel.invokeMethod('samsungSignInAbort');
+
+  /// Adresi telefonun tarayıcısında açar.
+  static Future<bool> openUrl(String url) async => await _channel.invokeMethod<bool>('openUrl', url) ?? false;
 
   static Future<TvInstallResult> install(TvKind kind, String host, {String name = '', String? passphrase, bool force = false}) async {
     final map = await _channel.invokeMethod<Map<Object?, Object?>>(
@@ -135,7 +180,39 @@ class TvBridge {
 /// Hatanın sade dilde açıklaması ve çözümü (Windows'taki TvAppCard.Message ile aynı durumlar).
 ({String title, String fix}) tvErrorText(String? error, TvKind kind) {
   final android = kind == TvKind.android;
+  final samsung = kind == TvKind.samsung;
   return switch (error) {
+    'UNREACHABLE' when samsung => (
+        title: 'TV bağlantıyı kabul etmedi',
+        fix: 'TV açık ve telefonla aynı Wi-Fi ağında mı? Uygulamalar ekranında 1 2 3 4 5\'e basıp "Developer mode"un On '
+            'olduğuna ve "Host PC IP"de bu telefonun adresinin yazdığına bak. Değiştirdiysen TV\'yi güç tuşunu basılı '
+            'tutarak (ya da fişini çekip) tamamen kapatıp aç; ayar ancak böyle geçerli olur.',
+      ),
+    'WRONG_HOST_IP' => (
+        title: 'TV\'deki "Host PC IP" bu telefon değil',
+        fix: 'Samsung yalnız geliştirici modunda yazılan adresten gelen bağlantıyı kabul eder. Uygulamalar ekranında 1 2 3 4 5\'e '
+            'bas, "Host PC IP" alanına bu telefonun adresini yaz, OK\'e bas ve TV\'yi tamamen kapatıp aç. Bilgisayardan kurduysan '
+            'orada bilgisayarın adresi yazıyordur.',
+      ),
+    'SIGN_IN_FAILED' => (
+        title: 'Samsung girişi tamamlanmadı',
+        fix: 'Giriş sayfası kapandı ya da süre doldu. Yeniden dene; sayfa açılmazsa "Tarayıcıda aç" ile telefonun tarayıcısında '
+            'giriş yapıp buraya dön.',
+      ),
+    'SIGN_IN_NEEDED' => (
+        title: 'Samsung hesabıyla giriş gerekiyor',
+        fix: 'Bu TV için henüz sertifika yok. Samsung hesabınla bir kez giriş yap; sonraki kurulumlarda sorulmaz.',
+      ),
+    'CERTIFICATE_FAILED' => (
+        title: 'Samsung sertifikayı vermedi',
+        fix: 'Samsung\'un sunucusu şu an yanıt vermiyor ya da giriş süresi doldu. Telefonun internete bağlı olduğundan emin ol, '
+            'yeniden giriş yapıp tekrar dene.',
+      ),
+    'TOO_OLD' when samsung => (
+        title: 'Bu Samsung TV çok eski',
+        fix: 'GameTranslator TV uygulaması Tizen 5.0 (2019 modelleri) ve sonrasında çalışır. Bu TV\'nin yazılımı daha eski; '
+            'TV\'nin Ayarlar › Destek › Yazılım Güncelleme ekranından güncellemeyi dene.',
+      ),
     'UNREACHABLE' => android
         ? (
             title: 'TV yanıt vermedi',
@@ -198,6 +275,10 @@ String tvStageText(String stage) {
     'approve' => 'TV\'de izin bekleniyor…',
     'checking' => 'TV\'deki sürüme bakılıyor…',
     'key' => 'TV\'den anahtar alınıyor…',
+    'reading' => 'TV\'nin bilgileri okunuyor…',
+    'certificate' => 'Samsung\'dan bu TV\'ye özel sertifika alınıyor…',
+    'signing' => 'Uygulama imzalanıyor…',
+    'uninstalling' => 'TV\'deki eski kopya kaldırılıyor…',
     'installing' => 'TV\'ye kuruluyor…',
     'verifying' => 'Kurulum doğrulanıyor…',
     'launching' => 'TV\'de açılıyor…',

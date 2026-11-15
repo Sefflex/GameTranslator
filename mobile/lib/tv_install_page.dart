@@ -3,8 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
-import 'guide_page.dart';
 import 'main.dart';
 import 'tv_install.dart';
 import 'ui.dart';
@@ -18,11 +18,11 @@ class TvInstallPage extends StatefulWidget {
   State<TvInstallPage> createState() => _TvInstallPageState();
 }
 
-enum _Step { brand, samsung, find, guide, install, done }
+enum _Step { brand, find, guide, signin, install, done }
 
 /// Geliştirici modu adımlarından biri. [check]: adım yapılınca TV'de açılan port (canlı denetim).
 class _GuideStep {
-  const _GuideStep(this.title, this.body, {this.different, this.check = _Check.none, this.copy});
+  const _GuideStep(this.title, this.body, {this.different, this.check = _Check.none, this.copy, this.showPhone = false});
 
   final String title;
   final String body;
@@ -33,9 +33,13 @@ class _GuideStep {
 
   /// Kopyalanabilecek yazı (ör. web adresi).
   final String? copy;
+
+  /// Telefonun adresi büyük gösterilir (Samsung'da TV'ye yazılacak "Host PC IP").
+  final bool showPhone;
 }
 
-enum _Check { none, ready, keyServer }
+/// [hostIp]: Samsung TV'nin bildirdiği geliştirici modu açık ve "Host PC IP" bu telefon.
+enum _Check { none, ready, keyServer, hostIp }
 
 const _androidSteps = [
   _GuideStep(
@@ -107,6 +111,40 @@ const _lgSteps = [
   ),
 ];
 
+const _samsungSteps = [
+  _GuideStep(
+    'Uygulamalar ekranını aç',
+    'TV kumandasındaki Ana Sayfa (ev simgeli) tuşuna bas ve alt şeritten "Uygulamalar"ı (Apps) seç. Uygulamalar ekranı açık '
+        'kalsın; sonraki adım bu ekranda yapılır.',
+    different: 'Bazı modellerde "Uygulamalar" dört kareli bir simgedir. Samsung monitörlerde (Smart Monitor) ana ekranın '
+        'menüsünden "Uygulamalar"a gir.',
+  ),
+  _GuideStep(
+    'Kumandada 1 2 3 4 5\'e bas',
+    'Uygulamalar ekranındayken kumandanın sayı tuşlarıyla sırayla 1, 2, 3, 4, 5\'e bas. "Developer Mode" penceresi açılır.',
+    different: 'Kumandanda sayı tuşu yoksa (ince Smart kumanda) "123" tuşuna bas; ekranda sayı tuş takımı çıkar, rakamları '
+        'oradan seç. Pencere açılmazsa Uygulamalar ekranından çıkıp yeniden girip tekrar dene.',
+  ),
+  _GuideStep(
+    '"Developer mode"u aç, telefonun adresini yaz',
+    'Pencerede "Developer mode"u On yap. "Host PC IP" alanına aşağıdaki adresi yaz ve OK\'e bas.',
+    different: 'Alanda başka bir adres yazıyorsa (ör. bilgisayardan kurduysan bilgisayarınki) silip bu telefonun adresini yaz. '
+        'Samsung yalnız buraya yazılan adresten kuruluma izin verir. Telefon başka bir Wi-Fi\'ye geçerse adres değişebilir; '
+        'o zaman bu adımı yinele.',
+    check: _Check.hostIp,
+    showPhone: true,
+  ),
+  _GuideStep(
+    'TV\'yi tamamen kapatıp aç',
+    'Ayar ancak TV tamamen kapanıp açılınca geçerli olur. Kumandanın güç tuşunu TV kapanıp yeniden açılana kadar basılı tut '
+        '(yaklaşık 5 saniye). Ya da TV\'nin fişini çek, 30 saniye bekleyip tak.\n\nTV hazır olduğunda burası kendiliğinden '
+        'yeşile döner.',
+    different: 'Güç tuşuna kısa basmak TV\'yi yalnız bekleme moduna alır; bu yetmez. TV açıldıktan sonra bir dakika içinde '
+        'yeşile dönmezse geri dönüp "Host PC IP"de bu telefonun adresinin yazdığını kontrol et.',
+    check: _Check.ready,
+  ),
+];
+
 class _TvInstallPageState extends State<TvInstallPage> {
   _Step step = _Step.brand;
   TvKind? kind;
@@ -134,6 +172,11 @@ class _TvInstallPageState extends State<TvInstallPage> {
   String stage = '';
   TvInstallResult? result;
   StreamSubscription<String>? stages;
+
+  /// Samsung girişi: bu oturumda giriş yapılan hesap ve son giriş hatası.
+  String? samsungEmail;
+  bool signingIn = false;
+  ({String title, String fix})? signInError;
 
   @override
   void initState() {
@@ -166,8 +209,17 @@ class _TvInstallPageState extends State<TvInstallPage> {
         TvKind.android => _androidSteps,
         // Anahtarı kayıtlı TV'de Key Server adımı gerekmez.
         TvKind.lg => check?.hasKey == true ? _lgSteps.sublist(0, 3) : _lgSteps,
+        TvKind.samsung => _samsungSteps,
         _ => const [],
       };
+
+  bool get samsung => kind == TvKind.samsung;
+
+  /// Samsung: bu TV'ye giriş yapmadan kurulabilir mi (sertifika kayıtlı ya da bu oturumda giriş yapıldı)?
+  bool get samsungSignedIn => check?.hasKey == true || check?.signedIn == true || samsungEmail != null;
+
+  /// Samsung'da bağlantı hazırsa sıradaki ekran: giriş gerekiyorsa giriş, yoksa kurulum.
+  _Step get samsungNext => samsungSignedIn ? _Step.install : _Step.signin;
 
   // ------------------------------------------------------------------------------------------- gezinme
 
@@ -190,8 +242,9 @@ class _TvInstallPageState extends State<TvInstallPage> {
       check = null;
       guideIndex = 0;
       force = false;
+      signInError = null;
     });
-    go(value == TvKind.samsung ? _Step.samsung : _Step.find);
+    go(_Step.find);
   }
 
   /// Kayıtlı TV'ye doğrudan kurulum (güncelleme ya da yeniden kurulum).
@@ -206,6 +259,18 @@ class _TvInstallPageState extends State<TvInstallPage> {
     final status = await TvBridge.check(tv.kind, tv.host);
     if (!mounted) return;
     setState(() => check = status);
+    if (tv.kind == TvKind.samsung) {
+      if (!status.ready) {
+        setState(() => guideIndex = status.developerMode == true && status.hostIpMatches == true ? 3 : 0);
+        go(_Step.guide);
+      } else if (samsungNext == _Step.install) {
+        go(_Step.install);
+        install();
+      } else {
+        go(_Step.signin);
+      }
+      return;
+    }
     if (status.ready && (tv.kind != TvKind.lg || status.hasKey)) {
       go(_Step.install);
       install();
@@ -218,8 +283,12 @@ class _TvInstallPageState extends State<TvInstallPage> {
     switch (step) {
       case _Step.brand:
         Navigator.of(context).pop();
-      case _Step.samsung || _Step.find:
+      case _Step.find:
         go(_Step.brand);
+      case _Step.signin:
+        if (signingIn) return;
+        setState(() => guideIndex = guideSteps.length - 1);
+        go(_Step.guide);
       case _Step.guide:
         if (guideIndex > 0) {
           setState(() => guideIndex--);
@@ -278,6 +347,16 @@ class _TvInstallPageState extends State<TvInstallPage> {
     final status = await TvBridge.check(kind!, address);
     if (!mounted) return;
     setState(() => check = status);
+    if (samsung) {
+      // Telefon zaten kabul ediliyorsa adımlar atlanır; Host PC IP doğruysa yalnız yeniden başlatma kalmıştır.
+      if (status.ready) {
+        go(samsungNext);
+      } else {
+        guideIndex = status.developerMode == true && status.hostIpMatches == true ? 3 : 0;
+        go(_Step.guide);
+      }
+      return;
+    }
     // Geliştirici modu zaten açıksa adımlar atlanır.
     if (status.ready && (kind == TvKind.android || status.hasKey)) {
       go(_Step.install);
@@ -323,15 +402,34 @@ class _TvInstallPageState extends State<TvInstallPage> {
         _Check.none => false,
         _Check.ready => check?.ready == true,
         _Check.keyServer => check?.keyServer == true,
+        _Check.hostIp => check?.ready == true || (check?.developerMode == true && check?.hostIpMatches == true),
       };
 
   void nextGuide() {
     if (guideIndex + 1 < guideSteps.length) {
       setState(() => guideIndex++);
       startPolling();
+    } else if (samsung && check?.ready == true) {
+      go(samsungNext);
     } else {
+      // Samsung'da bağlantı henüz doğrulanmadıysa kurulum kendisi dener; sertifika gerekirse giriş ekranına geçilir.
       go(_Step.install);
     }
+  }
+
+  /// Samsung canlı denetiminde beklerken gösterilen durum.
+  String waitingText(_GuideStep s) {
+    final c = check;
+    if (host == null) return 'TV ağda aranıyor…';
+    if (!samsung || c == null) return 'TV bekleniyor ($host)…';
+    if (s.check == _Check.hostIp || s.check == _Check.ready) {
+      if (c.developerMode == false) return 'TV\'de "Developer mode" henüz kapalı görünüyor…';
+      if (c.hostIpMatches == false) {
+        return 'TV\'de "Host PC IP" şu an ${c.developerIp ?? '?'}. ${phone == null ? 'Bu telefonun adresi' : phone!} olmalı…';
+      }
+      if (s.check == _Check.ready) return 'TV\'nin yeniden açılması bekleniyor ($host)…';
+    }
+    return 'TV bekleniyor ($host)…';
   }
 
   // ------------------------------------------------------------------------------------------- kurulum
@@ -355,7 +453,18 @@ class _TvInstallPageState extends State<TvInstallPage> {
     });
     final outcome = await TvBridge.install(current, address, name: tvName, passphrase: needsPassphrase ? pass : null, force: force);
     if (!mounted) return;
+    if (current == TvKind.samsung && outcome.error == 'SIGN_IN_NEEDED') {
+      // Bu TV'nin sertifikası yok: giriş ekranına geçilir, giriş bitince kurulum kendiliğinden sürer.
+      setState(() {
+        installing = false;
+        check = TvCheck(true, false, false, signedIn: false, developerMode: check?.developerMode, hostIpMatches: check?.hostIpMatches);
+        samsungEmail = null;
+      });
+      go(_Step.signin);
+      return;
+    }
     setState(() {
+      if (outcome.error == 'CERTIFICATE_FAILED') samsungEmail = null;
       installing = false;
       result = outcome;
       if (outcome.ok) step = _Step.done;
@@ -363,6 +472,44 @@ class _TvInstallPageState extends State<TvInstallPage> {
       if (outcome.error == 'KEY_REFUSED' || outcome.error == 'WRONG_PASSPHRASE') check = TvCheck(check?.ready ?? false, check?.keyServer ?? false, false);
     });
     if (outcome.ok) TvBridge.saved().then((value) => mounted ? setState(() => saved = value) : null);
+  }
+
+  /// Samsung girişi: telefonda geri dönüş dinleyicisi açılır, Samsung'un sayfası uygulama içinde açılır. Giriş bitince
+  /// kurulum ekranına geçilip kurulum başlar.
+  Future<void> signInSamsung() async {
+    if (signingIn) return;
+    setState(() {
+      signingIn = true;
+      signInError = null;
+    });
+    final url = await TvBridge.samsungSignIn();
+    if (!mounted) return;
+    if (url == null) {
+      setState(() {
+        signingIn = false;
+        signInError = (
+          title: 'Giriş başlatılamadı',
+          fix: 'Telefonda 4794 numaralı port başka bir uygulamada açık. Uygulamayı kapatıp açarak yeniden dene.',
+        );
+      });
+      return;
+    }
+    final wait = TvBridge.samsungSignInWait();
+    await Navigator.of(context).push<void>(appleRoute<void>((_) => SamsungSignInPage(url: url, wait: wait)));
+    final outcome = await wait;
+    if (!mounted) return;
+    setState(() {
+      signingIn = false;
+      if (outcome.ok) {
+        samsungEmail = outcome.email ?? '';
+      } else {
+        signInError = tvErrorText(outcome.error ?? 'SIGN_IN_FAILED', TvKind.samsung);
+      }
+    });
+    if (outcome.ok) {
+      go(_Step.install);
+      install();
+    }
   }
 
   // ------------------------------------------------------------------------------------------- görünüm
@@ -384,9 +531,9 @@ class _TvInstallPageState extends State<TvInstallPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: switch (step) {
                 _Step.brand => brandView(),
-                _Step.samsung => samsungView(),
                 _Step.find => findView(),
                 _Step.guide => guideView(),
+                _Step.signin => signinView(),
                 _Step.install => installView(),
                 _Step.done => doneView(),
               },
@@ -397,6 +544,9 @@ class _TvInstallPageState extends State<TvInstallPage> {
     );
   }
 
+  /// Adım sayısı: Samsung'da kurulumdan önce Samsung girişi de var.
+  int get totalSteps => samsung ? 5 : 4;
+
   Widget progress(int index, String title) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
         child: Column(
@@ -404,7 +554,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
           children: [
             Row(
               children: [
-                for (var i = 0; i < 4; i++)
+                for (var i = 0; i < totalSteps; i++)
                   Expanded(
                     child: Container(
                       height: 4,
@@ -418,7 +568,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
               ],
             ),
             const SizedBox(height: 12),
-            Text('ADIM ${index + 1} / 4', style: Txt.footnote.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600)),
+            Text('ADIM ${index + 1} / $totalSteps', style: Txt.footnote.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(title, style: Txt.title2),
           ],
@@ -493,37 +643,53 @@ class _TvInstallPageState extends State<TvInstallPage> {
     ];
   }
 
-  // ----- Samsung: şimdilik bilgisayardan
+  // ----- Samsung: hesapla giriş (kurulumdan önce, TV başına bir kez)
 
-  List<Widget> samsungView() => [
-        progress(0, 'Samsung: bilgisayardan kur'),
-        const Notice(
-          icon: CupertinoIcons.desktopcomputer,
-          color: Tokens.warning,
-          title: 'Samsung TV\'ye kurulum şimdilik bilgisayardan',
-          text: 'Samsung, uygulamanın her TV için Samsung hesabıyla ayrıca imzalanmasını istiyor. Telefondan kurulum henüz hazır '
-              'değil; bilgisayardaki GameTranslator bunu kendisi yapar. Kurulum bir kez yapılır, sonra bilgisayar gerekmez.',
-        ),
-        const SizedBox(height: 14),
-        SectionCard(
-          icon: CupertinoIcons.list_number,
-          title: 'Kısaca adımlar',
-          children: const [
-            _Numbered(1, 'TV\'de Uygulamalar ekranını aç, kumandayla 1 2 3 4 5 tuşlarına bas.'),
-            _Numbered(2, '"Developer mode"u "On" yap, "Host PC IP" alanına BİLGİSAYARIN adresini yaz, OK\'e bas.'),
-            _Numbered(3, 'TV\'yi güç tuşunu basılı tutarak tam kapatıp aç.'),
-            _Numbered(4, 'Bilgisayarda GameTranslator\'ın TV adımında Samsung TV\'ni seç ve açılan sayfada Samsung hesabınla giriş yap.'),
+  List<Widget> signinView() {
+    final error = signInError;
+    return [
+      progress(3, 'Samsung hesabıyla giriş'),
+      Glass(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Neden giriş gerekiyor?', style: Txt.title3),
+            const SizedBox(height: 10),
+            Text(
+              'Samsung, mağaza dışından kurulan uygulamaların her TV için ayrı ve ücretsiz bir sertifikayla imzalanmasını istiyor. '
+              'Bu sertifikayı Samsung, senin hesabınla ve bu TV için veriyor.',
+              style: Txt.callout,
+            ),
+            const SizedBox(height: 14),
+            const _Numbered(1, 'Bu TV için yalnız bir kez yapılır; sonraki kurulum ve güncellemelerde sorulmaz.'),
+            const _Numbered(2, 'Giriş Samsung\'un kendi sayfasında yapılır. Şifreni biz görmeyiz ve saklamayız.'),
+            const _Numbered(3, 'Samsung hesabın yoksa açılan sayfada ücretsiz "Hesap oluştur"u seçebilirsin.'),
           ],
         ),
-        const SizedBox(height: 16),
-        GlowButton(
-          icon: CupertinoIcons.book_fill,
-          label: 'Rehberde ayrıntılı göster',
-          onPressed: () => Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: 3))),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton(onPressed: () => go(_Step.brand), child: const Text('Başka marka seç')),
-      ];
+      ),
+      if (error != null) ...[
+        const SizedBox(height: 14),
+        Notice(icon: CupertinoIcons.exclamationmark_triangle_fill, color: Tokens.danger, title: error.title, text: error.fix),
+      ],
+      const SizedBox(height: 18),
+      GlowButton(
+        icon: CupertinoIcons.person_crop_circle_fill,
+        label: signingIn ? 'Giriş bekleniyor…' : 'Samsung hesabıyla giriş yap',
+        onPressed: signingIn ? null : signInSamsung,
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton(
+        onPressed: signingIn
+            ? null
+            : () {
+                setState(() => guideIndex = guideSteps.length - 1);
+                go(_Step.guide);
+              },
+        child: const Text('Adımlara dön'),
+      ),
+    ];
+  }
 
   // ----- 2. TV'yi bul
 
@@ -538,7 +704,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
           android
               ? 'Ağda hata ayıklaması açık Android TV\'ler aranıyor. Hata ayıklamayı henüz açmadıysan TV burada görünmez; '
                   'sorun değil, "Adımları göster" ile devam et.'
-              : 'Telefonla aynı ağdaki LG TV\'ler aranıyor. TV açık olsun.',
+              : 'Telefonla aynı ağdaki ${current.title} TV\'ler aranıyor. TV açık olsun.',
           style: Txt.subhead.copyWith(color: Tokens.textSecondary),
         ),
       ),
@@ -583,8 +749,11 @@ class _TvInstallPageState extends State<TvInstallPage> {
       GroupFooter(android
           ? 'TV\'nin adresi: Ayarlar › Ağ ve İnternet › bağlı olduğun Wi-Fi ağının adı (Google TV: Ayarlar › Ağ ve İnternet). '
               '${phone == null ? '' : 'Telefonun adresi $phone; TV\'ninki ilk üç bölümde aynı olmalı.'}'
-          : 'TV\'nin adresi: Ayarlar › Genel › Ağ › Wi-Fi Bağlantısı › Gelişmiş Wi-Fi Ayarları (modele göre Ayarlar › Ağ). '
-              '${phone == null ? '' : 'Telefonun adresi $phone; TV\'ninki ilk üç bölümde aynı olmalı.'}'),
+          : current == TvKind.samsung
+              ? 'TV\'nin adresi: Ayarlar › Genel › Ağ › Ağ Durumu › IP Ayarları (modele göre Ayarlar › Bağlantı › Ağ). '
+                  '${phone == null ? '' : 'Telefonun adresi $phone; TV\'ninki ilk üç bölümde aynı olmalı.'}'
+              : 'TV\'nin adresi: Ayarlar › Genel › Ağ › Wi-Fi Bağlantısı › Gelişmiş Wi-Fi Ayarları (modele göre Ayarlar › Ağ). '
+                  '${phone == null ? '' : 'Telefonun adresi $phone; TV\'ninki ilk üç bölümde aynı olmalı.'}'),
       if (android) ...[
         const SizedBox(height: 16),
         GlowButton(
@@ -636,6 +805,41 @@ class _TvInstallPageState extends State<TvInstallPage> {
             ),
             const SizedBox(height: 14),
             Text(s.body, style: Txt.callout),
+            if (s.showPhone) ...[
+              const SizedBox(height: 14),
+              Glass(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('HOST PC IP', style: Txt.footnote.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          Text(
+                            phone ?? 'Telefon Wi-Fi\'ye bağlı değil',
+                            style: phone == null
+                                ? Txt.headline.copyWith(color: Tokens.danger)
+                                : Txt.largeTitle,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (phone != null)
+                      IconButton(
+                        tooltip: 'Kopyala',
+                        icon: const Icon(CupertinoIcons.doc_on_clipboard, color: Tokens.accent),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: phone!));
+                          toast(context, 'Adres kopyalandı');
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
             if (s.copy != null) ...[
               const SizedBox(height: 12),
               Glass(
@@ -666,7 +870,11 @@ class _TvInstallPageState extends State<TvInstallPage> {
                 icon: CupertinoIcons.checkmark_circle_fill,
                 color: Tokens.success,
                 compact: true,
-                text: s.check == _Check.keyServer ? 'Key Server açık. Devam edebilirsin.' : 'TV hazır. Devam edebilirsin.',
+                text: switch (s.check) {
+                  _Check.keyServer => 'Key Server açık. Devam edebilirsin.',
+                  _Check.hostIp => 'Developer mode açık ve "Host PC IP" bu telefon. Devam edebilirsin.',
+                  _ => samsung ? 'TV bu telefonun bağlantısını kabul ediyor. Devam edebilirsin.' : 'TV hazır. Devam edebilirsin.',
+                },
               )
             : Glass(
                 radius: 18,
@@ -676,10 +884,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
                     const CupertinoActivityIndicator(),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        host == null ? 'TV ağda aranıyor…' : 'TV bekleniyor ($host)…',
-                        style: Txt.subhead.copyWith(color: Tokens.textSecondary),
-                      ),
+                      child: Text(waitingText(s), style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
                     ),
                   ],
                 ),
@@ -707,15 +912,29 @@ class _TvInstallPageState extends State<TvInstallPage> {
     final current = kind!;
     final failure = result != null && !result!.ok ? result : null;
     final text = failure == null ? null : tvErrorText(failure.error, current);
+    final old = current == TvKind.samsung && (check?.year ?? 9999) < 2019;
     return [
-      progress(3, 'Kur'),
+      progress(totalSteps - 1, 'Kur'),
       Group(
         inset: 60,
         children: [
           Cell(icon: CupertinoIcons.tv_fill, iconColor: Tokens.purple, title: tvName.isEmpty ? current.title : tvName, subtitle: host),
           Cell(icon: CupertinoIcons.cube_box_fill, iconColor: Tokens.indigo, title: 'Kurulacak sürüm', value: bundled[current] ?? '?'),
+          if (current == TvKind.samsung && samsungEmail != null && samsungEmail!.isNotEmpty)
+            Cell(icon: CupertinoIcons.person_crop_circle_fill, iconColor: Tokens.accent, title: 'Samsung hesabı', value: samsungEmail),
         ],
       ),
+      if (old && failure == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Notice(
+            icon: CupertinoIcons.exclamationmark_circle_fill,
+            color: Tokens.warning,
+            title: 'Bu TV ${check!.year} modeli görünüyor',
+            text: 'TV uygulaması 2019 ve sonrası Samsung TV\'lerde (Tizen 5.0+) çalışır. Yine de deneyebilirsin; TV eskiyse kurulum '
+                'bunu söyler.',
+          ),
+        ),
       if (current == TvKind.lg && needsPassphrase) ...[
         const GroupHeader('TV EKRANINDAKİ PAROLA'),
         Glass(
@@ -801,11 +1020,20 @@ class _TvInstallPageState extends State<TvInstallPage> {
           label: failure == null ? 'TV\'ye kur' : 'Tekrar dene',
           onPressed: install,
         ),
+        if (failure != null && current == TvKind.samsung && (failure.error == 'CERTIFICATE_FAILED' || failure.error == 'SIGN_IN_FAILED')) ...[
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: () => go(_Step.signin), child: const Text('Yeniden giriş yap')),
+        ],
         if (failure != null) ...[
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () {
-              setState(() => guideIndex = failure.error == 'KEY_SERVER_OFF' ? guideSteps.length - 1 : 0);
+              setState(() => guideIndex = switch (failure.error) {
+                    'KEY_SERVER_OFF' => guideSteps.length - 1,
+                    // Samsung: "Host PC IP" adımı
+                    'WRONG_HOST_IP' => 2,
+                    _ => 0,
+                  });
               go(_Step.guide);
             },
             child: const Text('Adımlara dön'),
@@ -850,6 +1078,14 @@ class _TvInstallPageState extends State<TvInstallPage> {
         const Notice(
           icon: CupertinoIcons.info_circle_fill,
           text: 'İstersen artık TV\'de USB hata ayıklamayı kapatabilirsin. Yeni bir sürümü kurmak için yeniden açman gerekir.',
+        ),
+      ],
+      if (kind == TvKind.samsung) ...[
+        const SizedBox(height: 12),
+        const Notice(
+          icon: CupertinoIcons.info_circle_fill,
+          text: 'Uygulama TV\'de kalır; geliştirici modunu açık bırakabilirsin. Güncellemeleri bu sayfadan kurarken TV\'deki '
+              '"Host PC IP" yine bu telefonun adresi olmalı. Bu TV\'nin sertifikası telefonda saklandı; yeniden giriş istenmez.',
         ),
       ],
       const SizedBox(height: 22),
@@ -930,4 +1166,95 @@ class _ExpandableState extends State<_Expandable> {
           ],
         ),
       );
+}
+
+/// Samsung'un giriş sayfası uygulama içinde. Giriş bitince sayfa jetonu telefondaki dinleyiciye gönderir
+/// (tvinstall/SamsungLogin.kt); [wait] tamamlanınca sayfa kendiliğinden kapanır. Kapatılırsa giriş iptal edilir.
+class SamsungSignInPage extends StatefulWidget {
+  const SamsungSignInPage({super.key, required this.url, required this.wait});
+
+  final String url;
+  final Future<({bool ok, String? email, String? error, String? detail})> wait;
+
+  @override
+  State<SamsungSignInPage> createState() => _SamsungSignInPageState();
+}
+
+class _SamsungSignInPageState extends State<SamsungSignInPage> {
+  late final WebViewController controller;
+  int progress = 0;
+  bool finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (value) {
+          if (mounted) setState(() => progress = value);
+        },
+      ))
+      ..loadRequest(Uri.parse(widget.url));
+    widget.wait.then((_) {
+      finished = true;
+      if (mounted) Navigator.of(context).maybePop();
+    });
+  }
+
+  @override
+  void dispose() {
+    // Kullanıcı sayfayı kapattıysa bekleyen giriş iptal edilir.
+    if (!finished) TvBridge.samsungSignInAbort();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassScaffold(
+      appBar: GlassScaffold.navBar(
+        context,
+        'Samsung Girişi',
+        actions: [
+          PopupMenuButton<String>(
+            color: Tokens.sheet,
+            onSelected: (value) async {
+              if (value == 'browser') {
+                final opened = await TvBridge.openUrl(widget.url);
+                if (context.mounted) {
+                  toast(context, opened ? 'Tarayıcıda giriş yap, sonra buraya dön' : 'Tarayıcı açılamadı');
+                }
+              } else {
+                controller.loadRequest(Uri.parse(widget.url));
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'reload', child: Text('Sayfayı yeniden yükle')),
+              PopupMenuItem(value: 'browser', child: Text('Tarayıcıda aç')),
+            ],
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(2),
+          child: progress < 100
+              ? LinearProgressIndicator(value: progress / 100, minHeight: 2, backgroundColor: Colors.transparent)
+              : const SizedBox(height: 2),
+        ),
+      ),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Notice(
+              icon: CupertinoIcons.lock_fill,
+              compact: true,
+              text: 'Bu Samsung\'un kendi giriş sayfası. Giriş bitince kurulum kendiliğinden sürer.',
+            ),
+          ),
+          Expanded(child: WebViewWidget(controller: controller)),
+        ],
+      ),
+    );
+  }
 }

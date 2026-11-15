@@ -19,6 +19,8 @@ enum class TvError {
     TOO_OLD,
     /** Samsung hesabıyla giriş tamamlanmadı. */
     SIGN_IN_FAILED,
+    /** Samsung: bu TV için kayıtlı sertifika yok; önce Samsung hesabıyla giriş yapılmalı. */
+    SIGN_IN_NEEDED,
     /** Samsung TV'ye özel sertifikayı vermedi. */
     CERTIFICATE_FAILED,
     /** Android: TV'de hata ayıklama izni verilmedi. */

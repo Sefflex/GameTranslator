@@ -232,7 +232,7 @@ List<GuideChapter> guideChapters(String? address) {
       subtitle: 'Desteklenen TV\'ler ve TV uygulaması',
       children: [
         const _P('Altyazıyı TV\'de gösteren ayrı bir GameTranslator TV uygulaması vardır. Henüz mağazalarda olmadığı için TV\'ye '
-            'bir kez kurulur. LG ve Android TV\'ye bu telefondan kurabilirsin; Samsung\'a kurulum şimdilik bilgisayardan yapılır.'),
+            'bir kez kurulur. LG, Samsung ve Android TV\'ye bu telefondan kurabilirsin.'),
         const InstallTvButton(),
         const _Sub('Hangi TV\'ler destekleniyor?'),
         const _Table([
@@ -255,9 +255,9 @@ List<GuideChapter> guideChapters(String? address) {
         const _Sub('Samsung'),
         const _Steps([
           'TV\'de Uygulamalar ekranını aç ve kumandayla 1 2 3 4 5 tuşlarına bas. Geliştirici modu penceresi açılır.',
-          '"Developer mode"u aç, "Host PC IP" alanına bilgisayarının adresini yaz.',
+          '"Developer mode"u aç, "Host PC IP" alanına bu telefonun adresini yaz (sihirbaz adresi gösterir).',
           'TV\'yi güç tuşunu basılı tutarak tam kapatıp aç.',
-          'Bilgisayardaki GameTranslator\'ın TV adımında TV\'ni seç. Açılan sayfada ücretsiz bir Samsung hesabıyla giriş yap; uygulama imzalanıp kurulur.',
+          'Telefonda "TV uygulamasını kur" sihirbazında Samsung\'u seç. Ücretsiz bir Samsung hesabıyla bir kez giriş yap; uygulama bu TV için imzalanıp kurulur.',
         ]),
         const _Sub('Android TV / Google TV'),
         const _Steps([
@@ -269,8 +269,8 @@ List<GuideChapter> guideChapters(String? address) {
         const _P('TV ağdan hata ayıklamaya izin vermiyorsa USB bellekle de kurabilirsin: GameTranslator\'ın sürümler sayfasından '
             'TV uygulamasının APK dosyasını indir, belleğe kopyala ve TV\'de bir dosya yöneticisiyle açıp kur.'),
         const _Sub('Kurulduktan sonra'),
-        const _P('TV uygulaması telefonu ağda kendisi bulur; telefona TV\'nin adresini yazman gerekmez. Samsung\'da bilgisayara '
-            'yalnızca kurulum için ihtiyaç var; sonrasında kapalı kalabilir.'),
+        const _P('TV uygulaması telefonu ağda kendisi bulur; telefona TV\'nin adresini yazman gerekmez. Samsung\'u bilgisayardan '
+            'kurduysan güncellemeyi telefondan yapmak için TV\'deki "Host PC IP"yi telefonun adresiyle değiştirmen gerekir.'),
         const _Sub('Yayın yapanlar için: OBS'),
         _P('Çeviri açıkken altyazılar bir web sayfası olarak da sunulur. OBS\'te "Tarayıcı Kaynağı" ekleyip adres olarak '
             'http://$phone:8787/obs yaz (1920×1080). Sayfanın zemini saydamdır; TV\'nin tarayıcısında oyunun üstünde göstermez, '
