@@ -259,8 +259,23 @@ class _SettingsTabState extends State<SettingsTab> {
                 chevron: true,
                 onTap: editGlossary,
               ),
+            if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
+              Cell(
+                icon: CupertinoIcons.cube_box_fill,
+                iconColor: Tokens.success,
+                title: 'Oyun paketleri',
+                subtitle: 'GTA V, RDR2, Elden Ring… satırları hazır Türkçesiyle',
+                trailing: CupertinoSwitch(
+                  value: s.packsEnabled,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['packsEnabled'] = value),
+                ),
+              ),
           ],
         ),
+        if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
+          const GroupFooter('Oyunun paketinde bulunan satır çeviri motoruna gitmeden paketteki Türkçesiyle gösterilir. '
+              'Paketler CouchSubs topluluğundan gelir ve haftada bir yenilenir.'),
         const GroupHeader('ÇEVİRİ MOTORU'),
         Group(
           children: [
