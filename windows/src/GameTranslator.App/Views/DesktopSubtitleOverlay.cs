@@ -161,10 +161,10 @@ public sealed class DesktopSubtitleOverlay : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Focusable = false;
-        SizeToContent = SizeToContent.WidthAndHeight;
-
-        var work = SystemParameters.WorkArea;
-        MaxWidth = Math.Max(1200, work.Width * 0.85);
+        // Boyut UpdatePosition'da barın ölçüsünden verilir (bkz. oradaki not)
+        SizeToContent = SizeToContent.Manual;
+        Width = 1;
+        Height = 1;
 
         _subtitleText = new TextBlock
         {
@@ -304,6 +304,8 @@ public sealed class DesktopSubtitleOverlay : Window
         if (Visibility != Visibility.Visible)
         {
             Visibility = Visibility.Visible;
+            // Gizliyken yapılan ölçüm eski kalabiliyor; görünür olunca bir kez daha ölçülüp yerleştirilir
+            UpdatePosition(style, box);
         }
 
         _timer.Stop();
@@ -350,13 +352,21 @@ public sealed class DesktopSubtitleOverlay : Window
 
         // Genişlik elle verildiyse bar o kadar olur; yoksa yazıya (örtmede İngilizce satıra) göre
         bool fixedWidth = _bar.WidthPercent > 0 && !_isPositioningMode;
-        MaxWidth = fixedWidth ? Math.Max(MaxWidth, work.Width) : Math.Max(1200, work.Width * 0.85);
-        _container.Width = fixedWidth ? work.Width * _bar.WidthPercent / 100.0 : double.NaN;
-        if (fixedWidth) _container.MinWidth = 0;
+        double maxWidth = fixedWidth ? work.Width : Math.Max(1200, work.Width * 0.85);
+        _container.Width = fixedWidth ? Math.Min(work.Width, work.Width * _bar.WidthPercent / 100.0) : double.NaN;
+        // Örtmede bar en az İngilizce satır kadar geniştir (genişlik elle verilmediyse)
+        bool cover = !fixedWidth && !_isPositioningMode && box.HasValue && style?.Placement == SubtitlePlacement.Cover;
+        _container.MinWidth = cover ? Math.Min(maxWidth, Math.Max(420, (box!.Value.Right - box.Value.Left) * work.Width + 40)) : 0;
 
-        Measure(new Size(MaxWidth, double.PositiveInfinity));
-        var desiredWidth = fixedWidth ? DesiredSize.Width : Math.Max(ActualWidth, DesiredSize.Width);
-        var desiredHeight = Math.Max(ActualHeight, DesiredSize.Height);
+        // Pencere boyutu barın ölçüsünden ELLE verilir. İçeriğe göre kendiliğinden boyutlanma (SizeToContent) gizliyken
+        // değişen içerikte pencereyi eski genişliğinde bırakıyordu; bar pencereden geniş kalınca iki yandan kesiliyordu.
+        _subtitleText.InvalidateMeasure();
+        _container.InvalidateMeasure();
+        _container.Measure(new Size(maxWidth, double.PositiveInfinity));
+        var desiredWidth = Math.Ceiling(_container.DesiredSize.Width);
+        var desiredHeight = Math.Ceiling(_container.DesiredSize.Height);
+        Width = Math.Max(1, desiredWidth);
+        Height = Math.Max(1, desiredHeight);
 
         if (_customLeft.HasValue && _customTop.HasValue)
         {
@@ -377,28 +387,24 @@ public sealed class DesktopSubtitleOverlay : Window
                 // Orijinal altyazının tam üstüne oturup onu tamamen kapatır (MORT gibi)
                 double originalCenterY = work.Top + (((b.Top + b.Bottom) / 2.0) * work.Height);
                 Top = Math.Clamp(originalCenterY - (desiredHeight / 2.0), work.Top, Math.Max(work.Top, work.Bottom - desiredHeight));
-                if (!fixedWidth) _container.MinWidth = Math.Max(420, (b.Right - b.Left) * work.Width + 40);
                 return;
             }
             else if (style?.Placement == SubtitlePlacement.Above)
             {
                 double originalTopY = work.Top + (b.Top * work.Height);
                 Top = Math.Clamp(originalTopY - desiredHeight - 10, work.Top, Math.Max(work.Top, work.Bottom - desiredHeight));
-                _container.MinWidth = 0;
                 return;
             }
             else if (style?.Placement == SubtitlePlacement.Below)
             {
                 double originalBottomY = work.Top + (b.Bottom * work.Height);
                 Top = Math.Clamp(originalBottomY + 10, work.Top, Math.Max(work.Top, work.Bottom - desiredHeight));
-                _container.MinWidth = 0;
                 return;
             }
         }
 
         // Fixed modunda veya kutu yoksa standart alt ortalama
         Left = work.Left + ((work.Width - desiredWidth) / 2);
-        _container.MinWidth = 0;
         int bottomPercent = style?.BottomPercent ?? 7;
         double marginFromBottom = Math.Max(40, work.Height * (bottomPercent / 100.0));
         Top = work.Bottom - desiredHeight - marginFromBottom;
