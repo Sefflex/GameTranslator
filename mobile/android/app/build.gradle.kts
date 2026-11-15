@@ -81,5 +81,9 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // LG TV'ye geliştirici modu SSH'ı ile kurulum (BSD lisanslı JSch çatalı).
+    implementation("com.github.mwiede:jsch:0.2.20")
     testImplementation("junit:junit:4.13.2")
+    // Birim testlerinde gerçek org.json (android.jar'daki yalnız boş gövdelidir).
+    testImplementation("org.json:json:20240303")
 }
