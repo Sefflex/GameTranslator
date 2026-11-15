@@ -3,6 +3,8 @@ package com.gametranslator.gametranslator_mobile.tvinstall
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -59,6 +61,15 @@ class TvInstallChannel private constructor(private val activity: Activity) {
     @Volatile
     private var job: Cancel? = null
 
+    /** Samsung hesabı: yalnız bellekte tutulur; sertifika alındıktan sonra o TV için bir daha gerekmez. */
+    @Volatile
+    private var samsungAccount: SamsungAccount? = null
+
+    @Volatile
+    private var signIn: SamsungLogin.Listener? = null
+
+    private val samsungCas: List<java.security.cert.X509Certificate> by lazy { SamsungCa.load { activity.assets.open(it) } }
+
     private fun emit(stage: String) {
         main.post { events?.success(mapOf("stage" to stage)) }
     }
@@ -83,6 +94,7 @@ class TvInstallChannel private constructor(private val activity: Activity) {
             "check" -> {
                 val brand = brandOf(call.argument<String>("brand")) ?: return result.error("bad_brand", "marka", null)
                 val host = call.argument<String>("host") ?: return result.error("bad_host", "adres", null)
+                if (brand == TvBrand.SAMSUNG) return async(result) { samsungCheck(host) }
                 async(result) {
                     mapOf(
                         "ready" to TvDiscovery.isReady(brand, host),
@@ -105,6 +117,39 @@ class TvInstallChannel private constructor(private val activity: Activity) {
             "cancel" -> {
                 job?.cancel()
                 result.success(null)
+            }
+            // Samsung girişi: dinleyiciyi açar ve giriş sayfasının adresini döner; sayfa Flutter'daki WebView'da açılır.
+            "samsungSignIn" -> {
+                signIn?.close()
+                try {
+                    signIn = SamsungLogin.Listener().start()
+                    result.success(SamsungLogin.authorizeUrl)
+                } catch (error: Exception) {
+                    result.success(null)
+                }
+            }
+            "samsungSignInWait" -> {
+                val listener = signIn ?: return result.success(failure(TvInstallException(TvError.SIGN_IN_FAILED, "giriş başlatılmadı")))
+                async(result) {
+                    try {
+                        val account = listener.await(SIGN_IN_TIMEOUT_MS, Cancel.NONE)
+                        samsungAccount = account
+                        mapOf("ok" to true, "email" to account.email)
+                    } finally {
+                        listener.close()
+                        if (signIn === listener) signIn = null
+                    }
+                }
+            }
+            "samsungSignInAbort" -> {
+                signIn?.abort("giriş sayfası kapatıldı")
+                result.success(null)
+            }
+            "openUrl" -> {
+                val url = call.arguments as? String ?: return result.success(false)
+                result.success(runCatching {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.isSuccess)
             }
             else -> result.notImplemented()
         }
@@ -143,7 +188,20 @@ class TvInstallChannel private constructor(private val activity: Activity) {
                 mapOf("ok" to true, "version" to done.version, "installed" to done.installed, "launched" to true)
             }
             TvBrand.LG -> installLg(host, passphrase, app, bytes, server, force, cancel)
-            TvBrand.SAMSUNG -> throw TvInstallException(TvError.INSTALL_FAILED, "Samsung kurulumu bilgisayardan yapılır")
+            TvBrand.SAMSUNG -> {
+                emit("connecting")
+                val installer = samsungInstaller(host, cancel)
+                installer.onProgress = ::emit
+                installer.account = { samsungAccount }
+                val launched = try {
+                    installer.install(bytes)
+                } catch (error: TvInstallException) {
+                    // Jeton geçersizse (süresi dolmuş) bir sonraki denemede yeniden giriş istenir.
+                    if (error.error == TvError.CERTIFICATE_FAILED) samsungAccount = null
+                    throw error
+                }
+                mapOf("ok" to true, "version" to app.version, "installed" to true, "launched" to launched)
+            }
         }
         store.tv = mapOf(
             "brand" to brand.name.lowercase(), "host" to host, "name" to name,
@@ -181,6 +239,44 @@ class TvInstallChannel private constructor(private val activity: Activity) {
         }
     }
 
+    private fun samsungInstaller(host: String, cancel: Cancel, connectTimeoutMs: Int = 5_000): SamsungInstaller {
+        val key = Adb.loadOrCreateKey(File(activity.filesDir, "tvinstall/sdbkey"))
+        return SamsungInstaller(
+            host, File(activity.filesDir, "tvinstall/samsung"), samsungCas, SamsungCertificates(), cancel,
+            SamsungInstaller.connector(host, key, cancel, connectTimeoutMs),
+            diagnose = { SamsungTvInfo.diagnose(SamsungTvInfo.fetch(host, 2000), LocalNetwork.privateAddresses()) },
+        )
+    }
+
+    /**
+     * Samsung adım ekranlarının canlı denetimi: TV'nin bildirdiği geliştirici modu ve "Host PC IP", sdb bağlantısı
+     * bu telefondan kurulabiliyor mu ve bu TV için sertifika kayıtlı mı.
+     */
+    private fun samsungCheck(host: String): Map<String, Any?> {
+        val info = SamsungTvInfo.fetch(host, 1500)
+        val phones = LocalNetwork.privateAddresses()
+        var ready = false
+        var hasCertificate = false
+        if (LocalNetwork.isPortOpen(host, SamsungInstaller.SDB_PORT, 1500)) {
+            runCatching { samsungInstaller(host, Cancel(), 2_000).status() }.onSuccess {
+                ready = true
+                hasCertificate = it.second
+            }
+        }
+        return mapOf(
+            "ready" to ready,
+            "keyServer" to false,
+            "hasKey" to hasCertificate,
+            "signedIn" to (samsungAccount != null),
+            "reachable" to (info != null),
+            "developerMode" to info?.developerMode,
+            "developerIp" to info?.developerIp,
+            "hostIpMatches" to info?.developerIp?.let { it in phones },
+            "year" to info?.year,
+            "name" to info?.name,
+        )
+    }
+
     private fun bundled(): Map<TvBrand, BundledApp> {
         val files = runCatching { activity.assets.list("tv-app")?.toList() }.getOrNull().orEmpty()
         val out = LinkedHashMap<TvBrand, BundledApp>()
@@ -206,6 +302,7 @@ class TvInstallChannel private constructor(private val activity: Activity) {
 
     companion object {
         private const val TAG = "GameTranslatorTv"
+        private const val SIGN_IN_TIMEOUT_MS = 10L * 60 * 1000
 
         /** MainActivity.configureFlutterEngine'den bir kez çağrılır. */
         fun attach(activity: Activity, messenger: BinaryMessenger) {

@@ -126,7 +126,11 @@ class AdbClient(
      * Hizmeti açar, varsa [data]'yı gönderir ve hizmet kapanana kadar çıktıyı toplar. [onSent]: gönderilen bayt
      * sayısı (ilerleme için).
      */
-    fun run(service: String, data: ByteArray? = null, onSent: (Int) -> Unit = {}): String {
+    fun run(service: String, data: ByteArray? = null, onSent: (Int) -> Unit = {}): String =
+        String(runRaw(service, data, onSent), Charsets.UTF_8)
+
+    /** [run] gibi; çıktı çözülmeden döner (sdb'nin capability yanıtı ikili önekle başlar). */
+    fun runRaw(service: String, data: ByteArray? = null, onSent: (Int) -> Unit = {}): ByteArray {
         val stream = open(service)
         try {
             if (data != null) {
@@ -138,7 +142,7 @@ class AdbClient(
                     onSent(offset)
                 }
             }
-            return String(stream.readAll(), Charsets.UTF_8)
+            return stream.readAll()
         } finally {
             stream.close()
         }
