@@ -144,7 +144,7 @@ public class GamePackTests
         watch.Stop();
         var memory = GC.GetTotalMemory(true) - before;
         Console.WriteLine($"paket yükleme: {watch.ElapsedMilliseconds} ms, bellek: {memory / 1024} KB, {all.Packs.Sum(p => p.Entries)} satır");
-        Assert.Equal(["assassins-creed-shadows", "call-of-duty-modern-warfare-2019", "death-stranding-2", "death-stranding-directors-cut", "elden-ring", "gta-v", "mafia-the-old-country", "marvels-spider-man-2", "red-dead-redemption-2", "watch-dogs"], ids);
+        Assert.Equal(["assassins-creed-shadows", "call-of-duty-modern-warfare-2019", "death-stranding-2", "death-stranding-directors-cut", "elden-ring", "final-fantasy-vii-remake", "gta-v", "mafia-the-old-country", "marvels-spider-man-2", "red-dead-redemption-2", "watch-dogs"], ids);
         Assert.All(all.Packs, pack => Assert.True(pack.BuiltIn));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
         GC.KeepAlive(all);
