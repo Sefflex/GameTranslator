@@ -276,7 +276,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
           const GroupFooter('Oyunun paketinde bulunan satır çeviri motoruna gitmeden paketteki Türkçesiyle gösterilir. '
-              'Paketler CouchSubs topluluğundan gelir ve haftada bir yenilenir.'),
+              'Paketler topluluk çevirilerinden gelir ve haftada bir yenilenir.'),
         const GroupHeader('ÇEVİRİ MOTORU'),
         Group(
           children: [

@@ -4162,7 +4162,7 @@ struct MainWindowView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     Image(systemName: "tv.fill").font(.system(size: 12)).foregroundStyle(Color.green)
-                    Text("Akıllı TV & CouchSubs").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white)
+                    Text("Akıllı TV").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white)
                     Spacer()
                     Text("Port 8787 (SSE)").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(Color.white.opacity(0.5))
                 }
@@ -4205,7 +4205,7 @@ struct MainWindowView: View {
             Text("Nasıl Kullanılır? (Hızlı Rehber)").font(.system(size: 12.5, weight: .bold)).foregroundStyle(Color.white)
             VStack(alignment: .leading, spacing: 9) {
                 guideItem(num: "1", title: "PS5 & TV", text: "PS5 konsolunuzu açın ve TV'deki HDMI portuna geçin. PS5 doğrudan TV'ye bağlı kalır.")
-                guideItem(num: "2", title: "TV Uygulaması", text: "TV'nizde GameTranslator (veya CouchSubs) uygulamasını açın. Mac'e otomatik olarak bağlanır.")
+                guideItem(num: "2", title: "TV Uygulaması", text: "TV'nizde GameTranslator uygulamasını açın. Mac'e otomatik olarak bağlanır.")
                 guideItem(num: "3", title: "Okuma Alanı", text: "Oyununuzun altyazı konumuna göre 'Oyun Okuma Alanı' sekmesinden altyazı kutusunu ayarlayın.")
                 guideItem(num: "4", title: "Başlat", text: "Ana ekrandaki mavi '▶ Çeviriyi Başlat' butonuna tıklayın. Konsol görüntüsü taranıp altyazılar çevrilmeye başlar.")
                 guideItem(num: "5", title: "TV Görünümü", text: "Altyazı rengini (sarı/beyaz), boyutunu ve konumunu zevkinize göre ayarlayın; TV ekranına anında yansır!")
