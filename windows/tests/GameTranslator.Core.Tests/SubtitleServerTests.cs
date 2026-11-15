@@ -234,7 +234,11 @@ public class SubtitleServerTests
         using var server = new SubtitleServer(0);
         var port = await server.StartAsync();
         using var http = new HttpClient();
-        Assert.Equal("{\"app\":\"GameTranslator\"}", await http.GetStringAsync($"http://127.0.0.1:{port}/hello"));
+        var hello = await http.GetStringAsync($"http://127.0.0.1:{port}/hello");
+        Assert.Contains("\"app\":\"gametranslator\"", hello);
+        Assert.Contains("\"active\":false", hello);
+        server.Active = true;
+        Assert.Contains("\"active\":true", await http.GetStringAsync($"http://127.0.0.1:{port}/hello"));
     }
 
     [Fact]

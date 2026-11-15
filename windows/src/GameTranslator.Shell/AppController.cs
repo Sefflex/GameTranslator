@@ -194,7 +194,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         Changed(nameof(Console), nameof(CanAdvance), nameof(Ps5StatusText), nameof(Ps5Tone));
     }
     public LgTv? Tv => tv;
-    public bool IsRunning { get => isRunning; private set => Set(ref isRunning, value, [nameof(Ps5StatusText), nameof(Ps5Tone), nameof(TvTone)]); }
+    public bool IsRunning { get => isRunning; private set { Set(ref isRunning, value, [nameof(Ps5StatusText), nameof(Ps5Tone), nameof(TvTone)]); server.Active = value; } }
     public bool IsStarting { get => isStarting; private set => Set(ref isStarting, value); }
     public SessionState SessionState { get => sessionState; private set => Set(ref sessionState, value, [nameof(Ps5StatusText), nameof(Ps5Tone)]); }
     public string Ps5StatusText
@@ -1518,6 +1518,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // 8787 başka bir uygulamada; TV'ye adres her seferinde bildirildiği için herhangi bir boş port olur.
             server.ClientsChanged -= OnClientsChanged;
             server = new SubtitleServer(0);
+            server.Active = isRunning;
             server.ClientsChanged += OnClientsChanged;
             ServerPort = await server.StartAsync();
         }

@@ -10,6 +10,7 @@ class EngineState {
     this.message = '',
     this.running = false,
     this.tvClients = 0,
+    this.otherServer,
     this.serverPort = 0,
     this.localAddress,
     this.lastSource = '',
@@ -29,6 +30,9 @@ class EngineState {
   final String message;
   final bool running;
   final int tvClients;
+
+  /// Ağda açık duran başka bir GameTranslator'ın (bilgisayar uygulaması) adresi; TV ona bağlanmış olabilir.
+  final String? otherServer;
   final int serverPort;
   final String? localAddress;
   final String lastSource;
@@ -49,6 +53,7 @@ class EngineState {
         message: map['message'] as String? ?? '',
         running: map['running'] as bool? ?? false,
         tvClients: (map['tvClients'] as num?)?.toInt() ?? 0,
+        otherServer: map['otherServer'] as String?,
         serverPort: (map['serverPort'] as num?)?.toInt() ?? 0,
         localAddress: map['localAddress'] as String?,
         lastSource: map['lastSource'] as String? ?? '',

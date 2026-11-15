@@ -49,6 +49,7 @@ object Engine : Native.SessionListener {
     /** Yazı tanıma için saniyede en çok bu kadar kare çözülüp verilir. */
     private const val MAX_FPS = 5
     private const val LOG_LINES = 300
+    private const val OTHER_SERVER_AFTER_MS = 15000L
 
     /** idle, starting, waking, connecting, streaming, reconnecting, stopping, failed */
     @Volatile var phase = "idle"; private set
@@ -96,8 +97,36 @@ object Engine : Native.SessionListener {
     private var lastLines: List<String> = emptyList()
     private var lastBox: TextBox? = null
 
+    /** Ağda bulunan başka GameTranslator sunucusu (açık duran bilgisayar uygulaması); TV ona bağlanmış olabilir. */
+    @Volatile private var otherServer: String? = null
+
     init {
-        server.onClientsChanged = { notifyChanged() }
+        server.onClientsChanged = { count ->
+            if (count > 0) otherServer = null
+            notifyChanged()
+        }
+    }
+
+    /**
+     * Çeviri başladıktan bir süre sonra TV hâlâ bağlanmadıysa ağda başka bir GameTranslator var mı bakılır: TV
+     * uygulaması (1.0.5 ve öncesi) ilk bulduğu sunucuya bağlanır, o da çoğu zaman açık duran bilgisayar uygulamasıdır.
+     */
+    private fun watchForOtherServer() {
+        otherServer = null
+        Thread({
+            try {
+                Thread.sleep(OTHER_SERVER_AFTER_MS)
+                if (!running || server.connectedClients > 0) return@Thread
+                val own = localAddress() ?: return@Thread
+                val found = com.gametranslator.gametranslator_mobile.core.OtherServers.find(own)
+                if (found != null && running && server.connectedClients == 0) {
+                    otherServer = found
+                    log(1, "ağda başka bir GameTranslator açık: $found (TV ona bağlanmış olabilir)")
+                    notifyChanged()
+                }
+            } catch (error: Exception) {
+            }
+        }, "gt-other-server").apply { isDaemon = true }.start()
     }
 
     // --- Durum ---
@@ -107,6 +136,7 @@ object Engine : Native.SessionListener {
         "message" to message,
         "running" to running,
         "tvClients" to server.connectedClients,
+        "otherServer" to otherServer,
         "serverPort" to server.boundPort,
         "localAddress" to localAddress(),
         "lastSource" to lastSource,
@@ -191,6 +221,8 @@ object Engine : Native.SessionListener {
             // TV uygulaması kurulamayan cihazlar için: tarayıcıda http://telefon:8787/obs
             if (server.overlayPage == null) server.overlayPage = runCatching { app.assets.open("obs-overlay.html").use { it.readBytes() } }.getOrNull()
             val port = server.start()
+            server.active = true
+            watchForOtherServer()
             log(2, "altyazı sunucusu: ${localAddress() ?: "?"}:$port")
             server.sendStyle(settings.style)
             buildPipeline()
@@ -212,6 +244,7 @@ object Engine : Native.SessionListener {
             pipeline = null
             server.clear()
             server.stop()
+            otherServer = null
             mlKit?.close()
             mlKit = null
             synchronized(frameLock) { frame = null }
@@ -598,6 +631,8 @@ object Engine : Native.SessionListener {
 
     fun sendTestSubtitle() {
         if (server.boundPort == 0) server.start()
+        // Deneme sırasında da "çeviri yapan" sayılır: TV bilgisayardaki uygulamaya bağlıysa telefona geçsin.
+        server.active = true
         server.sendStyle(settings.style)
         val r = settings.region
         server.sendSubtitle("Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?", 8000, TextBox(0.3, r.bottom - 0.1, 0.7, r.bottom - 0.03))

@@ -43,8 +43,11 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     companion object {
         const val DEFAULT_PORT = 8787
         internal const val PING_FRAME = ": ping\n\nevent: ping\ndata: {}\n\n"
-        /** TV uygulaması yanıtta küçük harfle "gametranslator" arar. */
-        internal const val HELLO_BODY = "{\"app\":\"gametranslator\"}"
+        /**
+         * TV uygulaması yanıtta küçük harfle "gametranslator" arar. `active`: çeviri şu an çalışıyor; ağda başka bir
+         * GameTranslator da açıksa (bilgisayardaki uygulama) TV uygulaması (1.0.6+) çeviri yapana bağlanır.
+         */
+        internal fun helloBody(active: Boolean) = "{\"active\":$active,\"app\":\"gametranslator\"}"
 
         internal fun jsonString(text: String): String {
             val out = StringBuilder(text.length + 2).append('"')
@@ -99,6 +102,9 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     private val workers = Executors.newCachedThreadPool { r -> Thread(r, "gt-subtitle-server").apply { isDaemon = true } }
     @Volatile private var lastStyle: SubtitleStyle? = null
 
+    /** Çeviri şu an çalışıyor mu (/hello yanıtında TV'ye bildirilir). */
+    @Volatile var active: Boolean = false
+
     /** Bağlı TV sayısı değişince çağrılır (sunucu iş parçacığında). */
     var onClientsChanged: ((Int) -> Unit)? = null
 
@@ -132,6 +138,7 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
         pingTimer = null
         try { listener?.close() } catch (_: java.io.IOException) {}
         listener = null
+        active = false
         boundPort = 0
         val closing = clients.toList()
         clients.clear()
@@ -170,7 +177,7 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             when {
                 method == "OPTIONS" -> respondAndClose(socket, "204 No Content", "")
                 method == "GET" && path == "/events" -> openStream(socket, target.contains("viewer=obs"))
-                method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", HELLO_BODY)
+                method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", helloBody(active))
                 method == "GET" && path == "/obs" -> overlayPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
                 else -> respondAndClose(socket, "404 Not Found", "")
             }

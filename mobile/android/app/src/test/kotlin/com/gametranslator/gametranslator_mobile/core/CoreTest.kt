@@ -268,6 +268,23 @@ class SubtitleServerTest {
     }
 
     @Test
+    fun otherServerScanSkipsOwnAddressAndRecognisesHello() {
+        val asked = java.util.Collections.synchronizedSet(HashSet<String>())
+        assertEquals("192.168.1.102", OtherServers.find("192.168.1.123") { asked.add(it); it == "192.168.1.102" })
+        assertEquals(null, OtherServers.find("192.168.1.123") { asked.add(it); false })
+        assertTrue("192.168.1.123" !in asked && "192.168.1.1" in asked && "192.168.1.254" in asked)
+        assertEquals(null, OtherServers.find("yok") { true })
+        val server = SubtitleServer(port = 0)
+        val port = server.start()
+        try {
+            assertTrue(OtherServers.isServer("127.0.0.1", port))
+        } finally {
+            server.stop()
+        }
+        assertTrue(!OtherServers.isServer("127.0.0.1", port, 300))
+    }
+
+    @Test
     fun helloIdentifiesTheAppInLowercase() {
         val server = SubtitleServer(port = 0)
         val port = server.start()
@@ -276,6 +293,9 @@ class SubtitleServerTest {
             assertEquals(200, connection.responseCode)
             val body = connection.inputStream.bufferedReader().readText()
             assertTrue(body.contains("gametranslator"))
+            assertTrue(body.contains("\"active\":false"))
+            server.active = true
+            assertTrue((URL("http://127.0.0.1:$port/hello").openConnection() as HttpURLConnection).inputStream.bufferedReader().readText().contains("\"active\":true"))
             assertEquals("*", connection.getHeaderField("Access-Control-Allow-Origin"))
             assertEquals(404, (URL("http://127.0.0.1:$port/nope").openConnection() as HttpURLConnection).responseCode)
         } finally {

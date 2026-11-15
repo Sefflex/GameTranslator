@@ -231,7 +231,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             text: 'Telefon, PS5 ve TV ile aynı Wi-Fi ağına bağlı olmalı.',
           ),
         ],
-        if (streaming && !tvOn && !tvStuck) ...[
+        if (streaming && !tvOn && !tvStuck && state.otherServer == null) ...[
           const SizedBox(height: 12),
           const Notice(
             icon: CupertinoIcons.tv,
@@ -240,7 +240,18 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             text: 'TV uygulaması telefonu ağda kendisi bulur; açtıktan sonra bağlanması birkaç saniye sürer.',
           ),
         ],
-        if (streaming && !tvOn && tvStuck) ...[
+        if (streaming && !tvOn && state.otherServer != null) ...[
+          const SizedBox(height: 12),
+          Notice(
+            icon: CupertinoIcons.exclamationmark_triangle_fill,
+            color: Tokens.warning,
+            title: 'Bilgisayardaki GameTranslator açık',
+            text: 'Aynı ağda başka bir GameTranslator çalışıyor (${state.otherServer}). TV ona bağlandığı için telefonun '
+                'çevirisi TV\'ye gitmiyor. Bilgisayardaki uygulamayı tamamen kapat (saat yanındaki simgeden "Çıkış"), '
+                'sonra TV\'de GameTranslator\'ı kapatıp yeniden aç.',
+          ),
+        ],
+        if (streaming && !tvOn && tvStuck && state.otherServer == null) ...[
           const SizedBox(height: 12),
           Notice(
             icon: CupertinoIcons.exclamationmark_triangle_fill,

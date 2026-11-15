@@ -186,6 +186,15 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
 
     public void Dispose() => Stop();
 
+    /// <summary>
+    /// Çeviri şu an çalışıyor mu. /hello yanıtında TV'ye bildirilir: ağda birden çok GameTranslator varsa (bilgisayar
+    /// açık dururken telefonla çeviri) TV uygulaması (1.0.6+) çeviri yapana bağlanır.
+    /// </summary>
+    public bool Active { get; set; }
+
+    internal static string HelloBody(bool active) =>
+        "{\"active\":" + (active ? "true" : "false") + ",\"app\":\"gametranslator\",\"name\":\"GameTranslator\",\"type\":\"gametrans\",\"legacy\":\"couchsubs\",\"product\":\"couchsubs\"}";
+
     /// <param name="paragraphs">true ise metin satır satır, sola yaslı gösterilir (görev paneli gibi başlık ve maddeli yazılar).</param>
     /// <param name="replaces">TV satırı öncekinin üstüne yığmaz, yerine koyar (<c>replace</c> alanı; eski TV uygulamaları yok sayar).</param>
     public void SendSubtitle(string text, int durationMs = 15000, TextBox? box = null, bool paragraphs = false, bool replaces = false)
@@ -328,7 +337,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 {
                     LastClientAddress = ip;
                 }
-                await RespondAndClose(tcp, "200 OK", "{\"app\":\"gametranslator\",\"name\":\"GameTranslator\",\"type\":\"gametrans\",\"legacy\":\"couchsubs\",\"product\":\"couchsubs\"}");
+                await RespondAndClose(tcp, "200 OK", HelloBody(Active));
             }
             else if (method == "GET" && FindFile(path) is { } file) await RespondAndClose(tcp, file.Data, file.Type);
             else await RespondAndClose(tcp, "404 Not Found");
