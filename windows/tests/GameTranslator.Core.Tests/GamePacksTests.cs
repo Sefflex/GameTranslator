@@ -144,7 +144,7 @@ public class GamePackTests
         watch.Stop();
         var memory = GC.GetTotalMemory(true) - before;
         Console.WriteLine($"paket yükleme: {watch.ElapsedMilliseconds} ms, bellek: {memory / 1024} KB, {all.Packs.Sum(p => p.Entries)} satır");
-        Assert.Equal(["assassins-creed-shadows", "call-of-duty-modern-warfare-2019", "death-stranding-2", "death-stranding-directors-cut", "elden-ring", "gta-v", "mafia-the-old-country", "marvels-spider-man-2", "red-dead-redemption-2"], ids);
+        Assert.Equal(["assassins-creed-shadows", "call-of-duty-modern-warfare-2019", "death-stranding-2", "death-stranding-directors-cut", "elden-ring", "gta-v", "mafia-the-old-country", "marvels-spider-man-2", "red-dead-redemption-2", "watch-dogs"], ids);
         Assert.All(all.Packs, pack => Assert.True(pack.BuiltIn));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
         GC.KeepAlive(all);
@@ -224,6 +224,7 @@ public class GamePackTests
     [InlineData("elden-ring", "Elden Ring + Shadow of the Erdtree", 37000)]
     [InlineData("death-stranding-directors-cut", "Death Stranding Director's Cut", 1200)]
     [InlineData("marvels-spider-man-2", "Marvel's Spider-Man 2", 2000)]
+    [InlineData("watch-dogs", "Watch Dogs", 25000)]
     public void MoreEmbeddedPacksLoad(string id, string title, int minimum)
     {
         var library = new GamePackLibrary(GamePackLibrary.EmbeddedPacks, null);
@@ -237,6 +238,7 @@ public class GamePackTests
     public void MoreEmbeddedPacksTranslate()
     {
         var library = new GamePackLibrary(GamePackLibrary.EmbeddedPacks, null);
+        Assert.Equal("Polis geliyor, kaçsan iyi olur!", library.Find("The cops are coming, man. You'd better go!"));
         Assert.Equal("Yagoro? Burada ne yapıyorsun?", library.Find("Yagoro? What are you doing here?"));
         // Sahne notu ("[laughs]") ekranda kalsa da kalmasa da aynı satır bulunur.
         const string gnats = "Her yerdeler, biliyorsun, sinekler gibi! Ne arıyorsan bulacaksın. Naoe'me her zaman güvenebilirim.";
