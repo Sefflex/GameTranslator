@@ -143,6 +143,9 @@ class _GuideChapterPageState extends State<GuideChapterPage> {
   }
 }
 
+/// "Xbox ile kullanım" bölümünün [guideChapters] içindeki sırası (kurulum ve ayarlar bu bölümü doğrudan açar).
+const xboxGuideChapter = 9;
+
 /// Bölümlerin içeriği. [address]: telefonun ağ adresi (OBS adresini tam yazmak için); bilinmiyorsa genel yazılır.
 List<GuideChapter> guideChapters(String? address) {
   final phone = address ?? 'telefonun adresi';
@@ -153,17 +156,17 @@ List<GuideChapter> guideChapters(String? address) {
       title: 'Nasıl çalışır?',
       subtitle: 'Bir bakışta bütün düzen',
       children: [
-        _P('GameTranslator üç cihazı birbirine bağlar. Oyun PS5\'te çalışır, sen TV\'de oynarsın; telefon arada çevirmenlik yapar:'),
+        _P('GameTranslator üç cihazı birbirine bağlar. Oyun konsolda (PS5 ya da Xbox) çalışır, sen TV\'de oynarsın; telefon arada çevirmenlik yapar:'),
         _Steps([
-          'Telefon, oyun görüntüsünü PS5\'ten Remote Play (Uzaktan Oynatma) ile alır. Kamera kullanılmaz.',
+          'Telefon, oyun görüntüsünü PS5\'ten Remote Play (Uzaktan Oynatma) ile, Xbox\'tan (Beta) ev yayınıyla alır. Kamera kullanılmaz.',
           'Görüntüde altyazının çıktığı bölgeyi okur ve yazıyı çevirir.',
           'Çeviriyi aynı Wi-Fi\'deki TV\'ye gönderir. TV\'deki GameTranslator uygulaması onu oyunun üstünde gösterir.',
         ]),
         _Sub('Neler gerekli?'),
         _Bullets([
-          'PS5 ve üzerinde ikinci bir kullanıcı (aşağıda anlatılıyor).',
+          'PS5 ve üzerinde ikinci bir kullanıcı (aşağıda anlatılıyor). Ya da bir Xbox ve Microsoft hesabın ("Xbox ile kullanım" bölümü).',
           'GameTranslator TV uygulamasının kurulu olduğu bir TV: LG, Samsung ya da Android TV / Google TV.',
-          'Telefon, PS5 ve TV\'nin bağlı olduğu tek bir ev ağı (Wi-Fi).',
+          'Telefon, konsol ve TV\'nin bağlı olduğu tek bir ev ağı (Wi-Fi).',
           'Çevrimiçi çeviri için internet. İnternetsiz çalışan bir çeviri seçeneği de var.',
         ]),
         _Tip('Kurulum bir kez yapılır. Sonrasında tek yapacağın: çeviriyi başlatmak ve TV\'de uygulamayı açmak.'),
@@ -373,6 +376,7 @@ List<GuideChapter> guideChapters(String? address) {
       title: 'Sorun giderme',
       subtitle: 'Sık karşılaşılan durumlar',
       children: [
+        _Tip('Xbox kullanıyorsan bağlantı sorunları için "Xbox ile kullanım" bölümünün sonuna bak.'),
         _Qa('Çeviri başlamıyor, "PS5\'e bağlanılıyor"da kalıyor', [
           'PS5 açık mı? Dinlenme modundaysa uyandırma ayarlarını "PS5\'i hazırla" bölümündeki gibi aç.',
           'Telefon Wi-Fi\'ye bağlı ve PS5 ile aynı ağda mı?',
@@ -394,7 +398,7 @@ List<GuideChapter> guideChapters(String? address) {
       _Sub('TV telefonu bulamıyorsa'),
       ...tvRecoverySteps,
       _Qa('TV\'de oyun görüntüsü yok, ekran siyah', [
-          'Tamam ile paneli aç ve sol/sağ ile PS5\'in bağlı olduğu HDMI girişini seç.',
+          'Tamam ile paneli aç ve sol/sağ ile konsolun bağlı olduğu HDMI girişini seç.',
           'Bazı Android TV\'ler HDMI görüntüsünü başka uygulamaya vermez; o TV\'lerde altyazı görünür ama arkası siyah kalır.',
         ]),
         _Qa('Altyazı hiç gelmiyor', [
@@ -409,7 +413,7 @@ List<GuideChapter> guideChapters(String? address) {
           'Çok süslü ya da çok küçük yazı tiplerinde okuma zorlaşır; oyunda altyazı boyutunu büyütmek ve arka plan eklemek yardımcı olur.',
         ]),
         _Qa('Çeviri geç geliyor', [
-          'Telefon ve PS5 mümkünse modeme yakın olsun; zayıf Wi-Fi görüntüyü geciktirir.',
+          'Telefon ve konsol mümkünse modeme yakın olsun; zayıf Wi-Fi görüntüyü geciktirir.',
           'Çevrimiçi motorlarda internet hızı da etkiler.',
         ]),
         _Qa('Ekranı kapatınca çeviri duruyor', [
@@ -419,28 +423,26 @@ List<GuideChapter> guideChapters(String? address) {
         _Tip('Çözemediğin bir sorun olursa Ayarlar › Hakkında › Günlük\'teki kayıtları kopyalayıp paylaşabilirsin.'),
       ],
     ),
-    // Sıra önemli: kurulumdaki yardım düğmesi bölümleri numarasıyla açar; yeni bölüm sona eklenir.
+    // Sıra önemli: kurulumdaki yardım düğmesi bölümleri numarasıyla açar; yeni bölüm sona eklenir. Bu bölümün numarası
+    // xboxGuideChapter'dır.
     const GuideChapter(
       icon: CupertinoIcons.gamecontroller,
       color: Tokens.success,
       title: 'Xbox ile kullanım',
-      subtitle: 'Deneysel: bilgisayardaki uygulamayla',
+      subtitle: 'Beta: Xbox ev yayınıyla',
       children: [
-        _Tip('Deneysel özellik. Yerel bir deneme sayfasıyla sınandı; gerçek bir Xbox ve Microsoft hesabıyla henüz '
-            'denenmedi. Bir şey çalışmazsa bilgisayardaki günlüğü (altyazi.log) paylaşman düzeltmemizi sağlar.'),
-        _Sub('Telefon Xbox\'ı okuyabilir mi?'),
-        _P('Hayır. Telefon oyun görüntüsünü yalnızca PS5\'ten Uzaktan Oynatma ile alır. Xbox\'ta çeviriyi bilgisayardaki '
-            'GameTranslator yapar (1.6.3 ve sonrası). Telefonun buradaki işi TV uygulamasını TV\'ye kurmaktır; '
-            'çeviri sırasında telefon gerekmez.'),
+        _Tip('Beta özellik. Gerçek Xbox\'larda yeni deneniyor; bir şey çalışmazsa Ayarlar › Hakkında › Günlük\'teki '
+            'kayıtları paylaşman düzeltmemizi sağlar.'),
         _Sub('Nasıl çalışır?'),
-        _P('PS5\'teki gibi: bir kez bağlanırsın, sonra yalnızca çeviriyi başlatırsın. Bilgisayardaki uygulama Xbox\'ın '
-            'uzaktan oynatma sayfasını kendi penceresinde, arka planda ve sessiz açar; oyun görüntüsünü oradan okur.'),
+        _P('PS5\'teki düzenin aynısı; yalnızca görüntünün geldiği yol değişir. Telefon, Xbox\'ın ev yayınını (uzaktan '
+            'oynatma) Microsoft hesabınla açar, görüntüde altyazıyı okur, çevirir ve TV\'ye gönderir. Oyunu TV\'de kendi '
+            'kumandanla oynamaya devam edersin; telefon yalnızca izler, kumanda girdisi göndermez.'),
         _Sub('Neler gerekli?'),
         _Bullets([
-          'Windows bilgisayar ve üzerinde GameTranslator 1.6.3 ya da sonrası.',
-          'Xbox Series X|S ya da Xbox One; konsol ve bilgisayar aynı ev ağında.',
-          'Bir Microsoft hesabı (konsoldaki hesabın).',
-          'TV\'de oynayacaksan GameTranslator TV uygulaması ("TV\'yi hazırla" bölümü).',
+          'Xbox Series X|S ya da Xbox One.',
+          'Xbox\'ta oturum açtığın Microsoft hesabı. PS5\'teki gibi ikinci bir hesap gerekmez.',
+          'Telefonda internet: giriş ve yayın oturumu Microsoft\'un sunucuları üzerinden açılır.',
+          'TV\'de GameTranslator TV uygulaması ("TV\'yi hazırla" bölümü); telefon ve TV aynı Wi-Fi\'de olmalı.',
         ]),
         _Sub('1. Xbox\'ı hazırla (bir kez)'),
         _Steps([
@@ -448,51 +450,54 @@ List<GuideChapter> guideChapters(String? address) {
           '"Uzak özellikleri etkinleştir"i işaretle.',
           'Güç seçeneklerinde "Uyku" modunu seç; "Kapat (enerji tasarrufu)" seçiliyken konsola uzaktan bağlanılamaz.',
         ]),
-        _Sub('2. Bilgisayarda Xbox\'a bağlan (bir kez)'),
+        _Sub('2. Telefonda Xbox\'ı bağla (bir kez)'),
         _Steps([
-          'Bilgisayardaki GameTranslator\'da Ayarlar (çark) › Bağlantı sekmesini aç.',
-          'Görüntü kaynağında "Xbox"ı seç ve "Xbox\'a bağlan"a bas.',
-          'Açılan pencerede Microsoft hesabınla giriş yap, konsolunu seç ve oynatmayı başlat.',
-          'Oyun görüntüsü gelince uygulama bu akışı hatırlar; pencereyi kapatabilirsin.',
+          'Kurulum ekranının başındaki "Konsolun" seçiminde Xbox\'a dokun. Kurulumu daha önce PS5 ile yaptıysan '
+              'Ayarlar › Konsol › "Konsol türü"nden Xbox\'a geç.',
+          '"Microsoft ile giriş yap"a dokun. Ekranda bir kod görünür.',
+          '"Kodu kopyala ve sayfayı aç"a dokun. Açılan Microsoft sayfasına (microsoft.com/link) kodu yapıştır ve '
+              'Xbox\'taki hesabınla giriş yap.',
+          'Uygulamaya dön. Giriş onaylanınca "Microsoft hesabı bağlandı" yazar ve hesabındaki Xbox\'lar listelenir.',
+          'Xbox\'ını seç ve "Bu Xbox\'ı kullan"a dokun.',
         ]),
-        _Tip('Parolan doğrudan Microsoft\'a gider; uygulama onu görmez. Oturum o bilgisayarda saklanır ve '
-            '"Hesabı ve akışı unut" ile silinir.'),
+        _Tip('Şifren doğrudan Microsoft\'a gider; uygulama onu görmez. Telefonda yalnızca giriş anahtarı şifreli saklanır '
+            've Ayarlar › Xbox › "Microsoft Hesabından Çık" ile silinir.'),
         _Sub('3. Her seferinde'),
         _Steps([
-          'Oyunda altyazıları aç.',
-          'Bilgisayarda ana ekrandan çeviriyi başlat. Xbox akışı arka planda kendiliğinden açılır; pencere görmezsin.',
+          'Xbox\'ı aç ve oyunda altyazıları aç.',
+          'Telefonda ana ekrandaki büyük düğmeyle çeviriyi başlat. Bağlantı yarım dakikayı bulabilir.',
           'TV\'de GameTranslator\'ı aç ve Xbox\'ın bağlı olduğu HDMI girişini seç.',
         ]),
-        _P('Akış 40 saniye içinde kendiliğinden başlamazsa (konsol kapalı, oturum düşmüş) Xbox penceresi bilgisayarda '
-            'kendisi öne gelir; orada oynatmayı başlatman yeter. Çeviriyi durdurunca akış kapanır ve konsol serbest kalır.'),
-        _Sub('Bilgisayarda oynuyorsan'),
-        _P('"Xbox penceresini göster" ile pencereyi öne al, "Ses" düğmesinden sesi aç ve Ayarlar › TV Görünümü\'nde '
-            '"PC Ekranında Altyazı"yı aç.'),
-        _Sub('Oyun paketleri'),
-        _P('Oyunun adı sayfa başlığında yazıyorsa okunur ve hazır Türkçe paketi kendiliğinden kullanılır. Yazmıyorsa '
-            'bilgisayarda ana ekrandaki "Oyun" satırından oyunu elle seç.'),
         _Sub('Bilmen gerekenler'),
         _Bullets([
-          'Bulut oyunları (Xbox Cloud Gaming) Türkiye\'de açık değil; bu yol kendi konsolundan uzaktan oynatmadır.',
-          'Bilgisayara gelen görüntü TV\'dekinden biraz geride olur; çeviri de o kadar geç gelir.',
-          'Uzaktan oynatma görüntüsü sıkıştırılmıştır; küçük altyazılı oyunlarda okuma PS5\'tekinden zayıf olabilir. Oyunda altyazı boyutunu büyüt.',
-          'Uzaktan oynatma sırasında TV\'deki kumandanın çalışmaya devam edip etmediğini henüz denemedik.',
-          'Yakalama kartın varsa Xbox\'ın HDMI\'ını ona bağlayıp kaynak olarak "Yakalama Kartı"nı seçmek daha temiz ve gecikmesizdir.',
+          'Bulut oyunları (Xbox Cloud Gaming) okunmaz; bu yol kendi konsolundan ev yayınıdır.',
+          'Xbox aynı anda tek bir uzaktan oynatma bağlantısı kabul eder. Çeviri açıkken Xbox uygulamasından ya da '
+              'bilgisayardan uzaktan oynatamazsın; bilgisayardaki GameTranslator\'ı da aynı anda Xbox\'a bağlama.',
+          'Xbox kapalıysa bağlantı kurulamayabilir; çeviriyi başlatmadan önce Xbox\'ı aç.',
+          'Yayın görüntüsü sıkıştırılmıştır; küçük altyazılı oyunlarda okuma zorlaşabilir. Oyunda altyazı boyutunu büyüt.',
+          'Hazır oyun paketleri Xbox\'ta da kullanılır; oyun, okunan satırlardan tanınır.',
+          'Telefon sürekli video çözer; uzun oturumlarda şarja takılı kullan.',
         ]),
         _Sub('Sorun olursa'),
-        _Qa('Xbox penceresi her seferinde öne geliyor', [
-          'Akış kendiliğinden başlamıyor demektir. Konsol "Uyku" modunda mı, uzak özellikler açık mı?',
-          'Pencerede oynatmayı bir kez daha elle başlat; uygulama yeni adresi kaydeder.',
+        _Qa('Xbox listede yok ya da "uzak özellikler kapalı" yazıyor', [
+          'Xbox\'ta, telefonda giriş yaptığın Microsoft hesabıyla oturum açtın mı?',
+          'Xbox\'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler\'de "Uzak özellikleri etkinleştir" işaretli mi? '
+              'İşaretledikten sonra telefonda "Yenile"ye dokun.',
         ]),
-        _Qa('Akış açık ama çeviri gelmiyor', [
-          'Oyunun kendi altyazıları açık mı?',
-          'Bilgisayarda Ayarlar › Okuma Alanı\'nda canlı görüntüye bak: altyazı mavi kutunun içinde mi?',
+        _Qa('"Xbox\'a ulaşılamadı" yazıyor', [
+          'Xbox açık ve internete bağlı mı? Güç seçeneği "Uyku" mu?',
+          'Uygulama birkaç saniyede bir kendiliğinden yeniden dener; Xbox\'ı açıp bekle.',
+          'Xbox\'taki Uzak özellikler sayfasında uzaktan oynatma testi, ağda bir engel olup olmadığını gösterir.',
         ]),
-        _Qa('Uygulamanın kendi penceresi çalışmıyor', [
-          'Bağlantı sekmesinde "Kendi açtığım pencereyi kullan"ı işaretle. Oyunu Xbox uygulamasında ya da tarayıcıda kendin açarsın; uygulama o pencereyi bulur (pencere görünür kalmalı).',
+        _Qa('"Xbox başka bir uzaktan oynatmada" yazıyor', [
+          'Xbox uygulamasında, tarayıcıda ya da bilgisayardaki GameTranslator\'da açık kalan uzaktan oynatmayı kapat.',
         ]),
-        _Qa('Yanlış oyunun çevirileri geliyor', [
-          'Bilgisayarda ana ekrandaki "Oyun" satırından doğru oyunu seç ya da "Otomatik"e al.',
+        _Qa('"Microsoft girişinin süresi doldu" yazıyor', [
+          'Ayarlar › Xbox › "Microsoft Hesabından Çık"a dokun ve yeniden giriş yap.',
+        ]),
+        _Qa('Bağlanıyor ama görüntü gelmiyor', [
+          'Telefon ve Xbox aynı ev ağında olsun; mobil veride ya da misafir ağında bağlantı kurulamayabilir.',
+          'Ayarlar › Hakkında › Günlük\'ü paylaş; "xbox:" ile başlayan satırlar bağlantının nerede takıldığını gösterir.',
         ]),
       ],
     ),

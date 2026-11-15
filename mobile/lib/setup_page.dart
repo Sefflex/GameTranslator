@@ -9,9 +9,13 @@ import 'bridge.dart';
 import 'guide_page.dart';
 import 'main.dart';
 import 'psn.dart';
+import 'tv_install.dart';
 import 'ui.dart';
 
-/// Kurulum: 1) PSN girişi (hesap kimliği), 2) PS5'i bul ve "Cihaz Eşleştir" koduyla eşleştir.
+part 'xbox_setup.dart';
+
+/// Kurulum. Önce konsol seçilir (PlayStation varsayılan, Xbox Beta). PlayStation: 1) PSN girişi (hesap kimliği),
+/// 2) PS5'i bul ve "Cihaz Eşleştir" koduyla eşleştir. Xbox: 1) Microsoft girişi, 2) Xbox seçimi (xbox_setup.dart).
 class SetupPage extends StatefulWidget {
   const SetupPage({super.key, required this.setup, required this.onChanged});
 
@@ -104,15 +108,24 @@ class _SetupPageState extends State<SetupPage> {
     if (result.ok) await widget.onChanged();
   }
 
-  /// Rehber, o an yapılan adımın bölümü açık gelir: PS5 hazırlığı ya da eşleştirme.
+  /// Rehber, o an yapılan adımın bölümü açık gelir: PS5 hazırlığı ya da eşleştirme; Xbox seçiliyse Xbox bölümü.
   void showGuide() {
-    Navigator.of(context).push(appleRoute<void>((_) => GuideChapterPage(index: widget.setup.hasAccount ? 2 : 1)));
+    final index = widget.setup.isXbox ? xboxGuideChapter : (widget.setup.hasAccount ? 2 : 1);
+    Navigator.of(context).push(appleRoute<void>((_) => GuideChapterPage(index: index)));
+  }
+
+  /// Konsol türü değişir; kayıtlar yeniden okununca o konsolun adımları görünür (kurulumu tamamsa ana ekran açılır).
+  Future<void> chooseConsole({required bool xbox}) async {
+    if (xbox == widget.setup.isXbox) return;
+    await Bridge.setConsoleKind(xbox: xbox);
+    await widget.onChanged();
   }
 
   @override
   Widget build(BuildContext context) {
     final hasAccount = widget.setup.hasAccount;
-    final host = hostController.text.trim();
+    final isXbox = widget.setup.isXbox;
+    final host =hostController.text.trim();
     // Elle yazılmış adres bulunan konsollardan biri değilse alan açık kalır; yoksa yazılan adres gizlenirdi.
     final typedHost = host.isNotEmpty && consoles.every((console) => console.host != host);
     final showHostField = manualHost || typedHost || (searched && !searching && consoles.isEmpty);
@@ -153,11 +166,17 @@ class _SetupPageState extends State<SetupPage> {
             const Text('Kurulum', textAlign: TextAlign.center, style: Txt.largeTitle),
             const SizedBox(height: 4),
             Text(
-              hasAccount ? 'PS5 ile bağlantıyı tamamla.' : 'Önce PlayStation hesabını bağla.',
+              isXbox
+                  ? (widget.setup.xboxSignedIn ? 'Xbox\'ını seç.' : 'Önce Microsoft hesabını bağla.')
+                  : (hasAccount ? 'PS5 ile bağlantıyı tamamla.' : 'Önce PlayStation hesabını bağla.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Tokens.textSecondary, fontSize: 16),
             ),
+            const SizedBox(height: 20),
+            _ConsoleChoice(xbox: isXbox, onChanged: (xbox) => chooseConsole(xbox: xbox)),
             const SizedBox(height: 22),
+            if (isXbox) _XboxSetup(setup: widget.setup, onChanged: widget.onChanged),
+            if (!isXbox) ...[
             _Stepper(step: hasAccount ? 2 : 1),
             const SizedBox(height: 22),
             _StepCard(
@@ -265,9 +284,80 @@ class _SetupPageState extends State<SetupPage> {
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Kurulumun başındaki konsol seçimi: PlayStation 5 (varsayılan) ya da Xbox (Beta).
+class _ConsoleChoice extends StatelessWidget {
+  const _ConsoleChoice({required this.xbox, required this.onChanged});
+
+  final bool xbox;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option({required bool value, required String title, required String detail, bool beta = false}) {
+      final selected = xbox == value;
+      return Expanded(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            color: selected ? Tokens.accentSoft : Tokens.inset,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? Tokens.accentText : Tokens.border, width: selected ? 1.8 : 1),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onChanged(value),
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        if (beta) ...[const SizedBox(width: 8), const Pill(text: 'Beta', color: Tokens.warning)],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(detail, style: const TextStyle(color: Tokens.textSecondary, fontSize: 12.5, height: 1.3)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 8),
+          child: Text('Konsolun', style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              option(value: false, title: 'PlayStation 5', detail: 'Remote Play ile, ikinci bir PSN hesabıyla.'),
+              const SizedBox(width: 10),
+              option(value: true, title: 'Xbox', detail: 'Ev yayınıyla, kendi Microsoft hesabınla.', beta: true),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -356,6 +446,7 @@ class _StepCard extends StatelessWidget {
     required this.state,
     required this.child,
     this.doneChild,
+    this.waitingText = 'Önce PSN girişini tamamla.',
   });
 
   final IconData icon;
@@ -366,6 +457,9 @@ class _StepCard extends StatelessWidget {
 
   /// Adım tamamlandığında içeriğin yerine görünen kısa özet.
   final Widget? doneChild;
+
+  /// Sıra bu adıma gelmemişken alt başlığın yerine yazılan.
+  final String waitingText;
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +500,7 @@ class _StepCard extends StatelessWidget {
                     children: [
                       Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
                       Text(
-                        waiting ? 'Önce PSN girişini tamamla.' : subtitle,
+                        waiting ? waitingText : subtitle,
                         style: const TextStyle(color: Tokens.textSecondary, fontSize: 13.5, height: 1.3),
                       ),
                     ],

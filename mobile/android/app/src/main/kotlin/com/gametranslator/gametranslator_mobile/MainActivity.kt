@@ -12,6 +12,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -117,6 +118,43 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "logs" -> result.success(Engine.logLines())
+            // --- Konsol türü ve Xbox (Beta) ---
+            "setConsoleKind" -> {
+                store.consoleKind = call.arguments as? String ?: Store.KIND_PS5
+                result.success(null)
+            }
+            "xboxStartSignIn" -> background.execute {
+                val outcome = XboxAccount.startSignIn(this)
+                runOnUiThread { result.success(outcome) }
+            }
+            "xboxAwaitSignIn" -> background.execute {
+                val outcome = XboxAccount.awaitSignIn(this)
+                runOnUiThread { result.success(outcome) }
+            }
+            "xboxCancelSignIn" -> {
+                XboxAccount.cancelSignIn()
+                result.success(null)
+            }
+            "xboxConsoles" -> background.execute {
+                val outcome = XboxAccount.consoles(this)
+                runOnUiThread { result.success(outcome) }
+            }
+            "xboxSelectConsole" -> {
+                val id = call.argument<String>("id") ?: ""
+                if (id.isBlank()) return result.error("bad_arguments", "Xbox kimliği gerekli", null)
+                XboxAccount.selectConsole(this, XboxConsole(id, call.argument<String>("name") ?: "", call.argument<String>("model") ?: "",
+                    call.argument<Boolean>("streamingEnabled") ?: true, call.argument<String>("powerState") ?: ""))
+                result.success(null)
+            }
+            "xboxForgetConsole" -> {
+                store.xboxConsole = null
+                result.success(null)
+            }
+            "xboxSignOut" -> background.execute {
+                // Keystore işlemi ana iş parçacığını bekletmesin.
+                XboxAccount.signOut(this)
+                runOnUiThread { result.success(null) }
+            }
             else -> result.notImplemented()
         }
     }
@@ -129,9 +167,19 @@ class MainActivity : FlutterActivity() {
             "consoleHost" to console?.host,
             "consoleName" to console?.name,
             "introSeen" to store.introSeen,
+            "consoleKind" to store.consoleKind,
+            "xboxSignedIn" to xboxSignedIn(store),
+            "xboxConsoleName" to store.xboxConsole?.let { it.name.ifEmpty { it.model.ifEmpty { "Xbox" } } },
             "version" to runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull(),
         )
     }
+
+    /**
+     * Microsoft girişi var mı? Jeton Keystore'dan yalnız Xbox seçiliyken (ya da daha önce okunduysa) okunur;
+     * PlayStation kullananlarda Keystore'a hiç dokunulmaz.
+     */
+    private fun xboxSignedIn(store: Store): Boolean =
+        store.consoleKind == Store.KIND_XBOX && runCatching { XboxAccount.auth(this).signedIn }.getOrDefault(false)
 
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

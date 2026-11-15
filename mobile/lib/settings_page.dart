@@ -6,13 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
+import 'guide_page.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
 import 'main.dart';
 import 'tv_install_page.dart';
 import 'ui.dart';
 
-/// Ayarlar sekmesi, iOS ayarları düzeninde: çeviri, altyazı bölgesi, TV'deki görünüm, PS5 ve hakkında.
+/// Ayarlar sekmesi, iOS ayarları düzeninde: çeviri, altyazı bölgesi, TV'deki görünüm, konsol (PS5 ya da Xbox) ve hakkında.
 class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key, required this.setup, required this.onSetupChanged, required this.active});
 
@@ -171,6 +172,41 @@ class _SettingsTabState extends State<SettingsTab> {
       await Bridge.forgetAccount();
     } else {
       await Bridge.forgetConsole();
+    }
+    await widget.onSetupChanged();
+  }
+
+  /// Konsol türü değişir: çeviri durur; öbür konsolun kurulumu yapılmamışsa kurulum ekranı açılır.
+  Future<void> pickConsoleKind() async {
+    final current = widget.setup.isXbox ? 'xbox' : 'ps5';
+    final picked = await showApplePicker(
+      context,
+      title: 'Konsol türü',
+      options: const {'ps5': 'PlayStation 5', 'xbox': 'Xbox (Beta)'},
+      selected: current,
+    );
+    if (picked == null || picked == current) return;
+    await Bridge.stop();
+    await Bridge.setConsoleKind(xbox: picked == 'xbox');
+    await widget.onSetupChanged();
+  }
+
+  Future<void> confirmForgetXbox({required bool account}) async {
+    final confirmed = await confirmApple(
+      context,
+      title: account ? 'Microsoft hesabından çıkılsın mı?' : 'Başka bir Xbox seçilsin mi?',
+      message: account
+          ? 'Giriş anahtarı bu telefondan silinir ve seçili Xbox unutulur; kurulumu baştan yaparsın.'
+          : 'Seçili Xbox unutulur; hesabındaki Xbox\'lardan yeniden seçersin.',
+      action: account ? 'Çık ve Devam Et' : 'Devam Et',
+      destructive: account,
+    );
+    if (!confirmed) return;
+    await Bridge.stop();
+    if (account) {
+      await Bridge.xboxSignOut();
+    } else {
+      await Bridge.xboxForgetConsole();
     }
     await widget.onSetupChanged();
   }
@@ -432,7 +468,57 @@ class _SettingsTabState extends State<SettingsTab> {
           ],
         ),
 
+        // ---------------------------------------------------------------- Konsol
+        const GroupHeader('KONSOL'),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              icon: CupertinoIcons.arrow_right_arrow_left,
+              iconColor: Tokens.indigo,
+              title: 'Konsol türü',
+              value: widget.setup.isXbox ? 'Xbox (Beta)' : 'PlayStation 5',
+              chevron: true,
+              onTap: pickConsoleKind,
+            ),
+          ],
+        ),
+        const GroupFooter('Oyun görüntüsünün alınacağı konsol. Değiştirince öbür konsolun kaydı silinmez.'),
+
+        // ---------------------------------------------------------------- Xbox (Beta)
+        if (widget.setup.isXbox) ...[
+          const GroupHeader('XBOX'),
+          Group(
+            inset: 60,
+            children: [
+              Cell(
+                icon: CupertinoIcons.gamecontroller_fill,
+                iconColor: Tokens.gray,
+                title: widget.setup.xboxConsoleName ?? 'Xbox',
+                subtitle: 'Ev yayınıyla, Microsoft hesabınla',
+                trailing: const Pill(text: 'Beta', color: Tokens.warning),
+              ),
+              Cell(
+                icon: CupertinoIcons.book_fill,
+                iconColor: Tokens.success,
+                title: 'Xbox rehberi',
+                chevron: true,
+                onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: xboxGuideChapter))),
+              ),
+            ],
+          ),
+          const GroupFooter('Xbox desteği Beta. Xbox kapalıysa bağlantı kurulamayabilir; çeviriyi başlatmadan önce Xbox\'ı aç.'),
+          const SizedBox(height: 14),
+          Group(
+            children: [
+              Cell(title: 'Başka Xbox Seç', titleColor: Tokens.accent, onTap: () => confirmForgetXbox(account: false)),
+              Cell(title: 'Microsoft Hesabından Çık', titleColor: Tokens.danger, onTap: () => confirmForgetXbox(account: true)),
+            ],
+          ),
+        ],
+
         // ---------------------------------------------------------------- PS5
+        if (!widget.setup.isXbox) ...[
         const GroupHeader('PS5'),
         Group(
           inset: 60,
@@ -464,6 +550,7 @@ class _SettingsTabState extends State<SettingsTab> {
             Cell(title: 'PSN Hesabını Değiştir', titleColor: Tokens.danger, onTap: () => confirmForget(account: true)),
           ],
         ),
+        ],
 
         // ---------------------------------------------------------------- Hakkında
         const GroupHeader('HAKKINDA'),
@@ -482,7 +569,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const GroupFooter(
           'Oyun görüntüsü ve hesap bilgilerin telefonda kalır. Çevrimiçi motor seçiliyse yalnızca okunan altyazı metni çeviri '
-          'servisine gönderilir.\n\nGameTranslator açık kaynaklıdır (AGPL-3.0). Sony ya da PlayStation ile bağlantılı değildir.',
+          'servisine gönderilir.\n\nGameTranslator açık kaynaklıdır (AGPL-3.0). Sony, PlayStation, Microsoft ya da Xbox ile bağlantılı değildir.',
         ),
       ],
     );

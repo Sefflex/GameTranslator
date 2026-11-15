@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Base64
 import com.gametranslator.gametranslator_mobile.core.Glossary
 import com.gametranslator.gametranslator_mobile.core.SubtitleStyle
+import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import org.json.JSONObject
 
 /** PS5'e kaydedilmiş bu telefonun bağlantı bilgileri. */
@@ -119,6 +120,16 @@ class Store(context: Context) {
                 .put("registKey", encode(value.registKey)).put("morning", encode(value.morning)).toString())
         }.apply()
 
+    /** Görüntünün alındığı konsol: [KIND_PS5] (varsayılan, Remote Play) ya da [KIND_XBOX] (Beta, ev yayını). */
+    var consoleKind: String
+        get() = if (prefs.getString("consoleKind", null) == KIND_XBOX) KIND_XBOX else KIND_PS5
+        set(value) = prefs.edit().putString("consoleKind", if (value == KIND_XBOX) KIND_XBOX else KIND_PS5).apply()
+
+    /** Seçilen Xbox (kimlik, ad). Microsoft giriş jetonu burada değil, [SecretStore]'da durur. */
+    var xboxConsole: XboxConsole?
+        get() = XboxConsole.fromJson(prefs.getString("xboxConsole", null))
+        set(value) = prefs.edit().apply { if (value == null) remove("xboxConsole") else putString("xboxConsole", value.toJson()) }.apply()
+
     /** Tanıtım ekranları bir kez gösterildi mi? */
     var introSeen: Boolean
         get() = prefs.getBoolean("introSeen", false)
@@ -129,6 +140,9 @@ class Store(context: Context) {
         set(value) = prefs.edit().putString("settings", value.toJson().toString()).apply()
 
     companion object {
+        const val KIND_PS5 = "ps5"
+        const val KIND_XBOX = "xbox"
+
         fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
         fun decode(text: String): ByteArray? = try { Base64.decode(text, Base64.DEFAULT) } catch (error: IllegalArgumentException) { null }
     }

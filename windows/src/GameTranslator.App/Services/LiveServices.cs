@@ -35,6 +35,9 @@ public sealed class LiveServices : IAppServices
     public IAudioOutput? Audio { get; } = new WindowsAudioOutput();
     public IUpdater? Updater { get; } = new Updater();
     public IFirewall? Firewall { get; } = new WindowsFirewall();
+    /// <summary>Xbox ev yayını (Beta): yardımcı program kurulumda varsa.</summary>
+    public IXboxService? Xbox { get; } = XboxBridge.Installed ? new XboxService() : null;
+
     public string? HistoryFile { get; } = Path.Combine(AppPaths.Data, "history.json");
     public LinePool? Pool { get; } = new(Path.Combine(AppPaths.Data, "pool.json"),
         "GameTranslator " + AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(LiveServices).Assembly));
@@ -139,17 +142,12 @@ public sealed class LiveServices : IAppServices
                         : $", oyun: {name}" + (pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")));
             }
 
-            if (settings.XboxExternalWindow)
-            {
-                // Kullanıcının kendi açtığı pencere (Xbox uygulaması ya da tarayıcı) bulunup yakalanır
-                var external = new DesktopCaptureStreamSession(XboxWindow.Target);
-                external.SourceTitleChanged += OnTitle;
-                return external;
-            }
-            // Varsayılan: akışı uygulama kendi penceresinde, arka planda açar
-            var xbox = new XboxWebStreamSession();
-            xbox.SourceTitleChanged += OnTitle;
-            return xbox;
+            // Buraya yalnız "kendi açtığım pencereyi kullan" yolu gelir: kullanıcının açtığı pencere (Xbox uygulaması ya
+            // da tarayıcı) bulunup yakalanır. Varsayılan yolda (Xbox ev yayını) oturumu AppController doğrudan
+            // <see cref="Xbox"/> servisinden açar.
+            var external = new DesktopCaptureStreamSession(XboxWindow.Target);
+            external.SourceTitleChanged += OnTitle;
+            return external;
         }
 
         if (settings?.VideoSource == VideoSourceType.DesktopScreen || settings?.VideoSource == VideoSourceType.CaptureCard)

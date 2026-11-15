@@ -48,6 +48,20 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | Microsoft.ML.Tokenizers | MIT | https://github.com/dotnet/machinelearning |
 | System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet/runtime |
 | Microsoft WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+| Greenlight protocol reference (Xbox home streaming, Beta) | MIT | https://github.com/unknownskl/greenlight |
+| Node.js 22.14.0 runtime (Xbox helper) | MIT and bundled third-party licenses | https://github.com/nodejs/node |
+| xal-node (Xbox Microsoft device-code authentication) | MIT | https://github.com/unknownskl/xal-node |
+| xbox-webapi (home console discovery) | MIT | https://github.com/unknownskl/xbox-webapi |
+| xbox-xcloud-player (WebRTC video reception) | MIT | https://github.com/unknownskl/xbox-xcloud-player |
+| ip-address (ICE/Teredo address handling) | MIT | https://github.com/beaugunderson/ip-address |
+| jose (Xbox token handling, bundled dependency) | MIT | https://github.com/panva/jose |
+| uuid (bundled dependency) | MIT | https://github.com/uuidjs/uuid |
+| uuid4 (bundled dependency) | ISC | https://www.npmjs.com/package/uuid4 |
+| events (bundled browser EventEmitter) | MIT | https://github.com/browserify/events |
+
+The Xbox helper (`windows/xbox-bridge/`, shipped as `xbox-bridge/` next to the app) and its Windows integration come
+from the CouchSubs Windows app (AGPL-3.0, see `NOTICE`). The full license texts of the bundled components are in
+`windows/xbox-bridge/licenses/` and are installed with the app.
 | SSH.NET (LG TV connection) | MIT | https://github.com/sshnet/SSH.NET |
 | BouncyCastle.Cryptography (used by SSH.NET) | MIT | https://github.com/bcgit/bc-csharp |
 | Microsoft.Extensions.Logging.Abstractions (used by SSH.NET) | MIT | https://github.com/dotnet/runtime |
@@ -101,7 +115,20 @@ synthetic and are not recordings of real people.
 
 Text recognition (Vision) and translation (Translation framework) are provided by macOS.
 
+## Phone app (Android): Xbox home streaming (Beta)
+
+| Component | License | Source |
+|---|---|---|
+| WebRTC for Android (`io.github.webrtc-sdk:android`, Google libwebrtc build) | BSD-3-Clause with WebRTC patent grant | https://github.com/webrtc-sdk/webrtc |
+| Protocol constants and sequence from xal-node, xbox-webapi, xbox-xcloud-player and Greenlight (ported to Kotlin) | MIT, Copyright (c) UnknownSKL (Jim Kroon) | https://github.com/unknownskl |
+
+The Android app does not bundle a Node.js helper or the JavaScript player. It sends the same requests itself
+(`mobile/android/app/src/main/kotlin/com/gametranslator/gametranslator_mobile/xbox/`) and opens WebRTC with the
+platform library; H.264 is decoded by the phone's hardware decoder. The Kotlin port comes from the CouchSubs Android
+app (AGPL-3.0, see `NOTICE`). The full MIT notices for the ported projects are in `windows/xbox-bridge/licenses/`.
+
 ## Trademarks
 
 GameTranslator is not affiliated with or endorsed by Sony Interactive Entertainment. "PlayStation" and "PS5"
 are trademarks of Sony Interactive Entertainment Inc. LG and webOS are trademarks of LG Electronics Inc.
+GameTranslator is not affiliated with or endorsed by Microsoft. "Xbox" is a trademark of the Microsoft group of companies.

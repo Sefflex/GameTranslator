@@ -20,6 +20,9 @@ import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
 import com.gametranslator.gametranslator_mobile.core.TextBox
 import com.gametranslator.gametranslator_mobile.core.TextTranslator
+import com.gametranslator.gametranslator_mobile.xbox.XboxError
+import com.gametranslator.gametranslator_mobile.xbox.XboxFrames
+import com.gametranslator.gametranslator_mobile.xbox.XboxStreamSession
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -209,8 +212,14 @@ object Engine : Native.SessionListener {
             val s = Store(app)
             store = s
             settings = s.settings
-            if (!Native.available) return@onControl setPhase("failed", "Yerel kütüphane yüklenemedi")
-            if (s.accountId == null || s.console == null) return@onControl setPhase("failed", "Önce PSN girişi ve PS5 eşleştirmesi gerekli")
+            if (s.consoleKind == Store.KIND_XBOX) {
+                // Xbox (Beta): Microsoft girişi ve seçili Xbox yeter; PSN, eşleştirme ve libchiaki gerekmez.
+                if (s.xboxConsole == null || !XboxAccount.auth(app).signedIn)
+                    return@onControl setPhase("failed", "Önce Microsoft hesabınla giriş yapıp Xbox'ını seç")
+            } else {
+                if (!Native.available) return@onControl setPhase("failed", "Yerel kütüphane yüklenemedi")
+                if (s.accountId == null || s.console == null) return@onControl setPhase("failed", "Önce PSN girişi ve PS5 eşleştirmesi gerekli")
+            }
             running = true
             frameCount = 0
             translatedCount = 0
@@ -233,9 +242,9 @@ object Engine : Native.SessionListener {
     fun stop() {
         stopRequested = true
         // Oturumun kapanması birkaç saniye sürer (iş parçacıkları beklenir); arayüz bu sırada "durduruluyor" gösterir.
-        if (running || session != 0L) setPhase("stopping")
+        if (running || session != 0L || xbox != null) setPhase("stopping")
         onControl {
-            if (!running && session == 0L) return@onControl setPhase("idle")
+            if (!running && session == 0L && xbox == null) return@onControl setPhase("idle")
             running = false
             retry?.cancel(false)
             retry = null
@@ -384,6 +393,7 @@ object Engine : Native.SessionListener {
     private fun connect(relocated: Boolean = false) {
         if (!running) return
         val s = store ?: return
+        if (s.consoleKind == Store.KIND_XBOX) return connectXbox(s)
         val console = s.console ?: return setPhase("failed", "PS5 eşleştirmesi yok")
         val account = s.accountId ?: return setPhase("failed", "PSN hesabı yok")
         setPhase("connecting", console.host)
@@ -455,6 +465,7 @@ object Engine : Native.SessionListener {
         val handle = session
         session = 0
         if (handle != 0L) Native.sessionStop(handle)
+        closeXbox()
     }
 
     private fun scheduleRetry(seconds: Long) {
@@ -514,6 +525,91 @@ object Engine : Native.SessionListener {
             }
             buffer.rewind()
             target.copyPixelsFromBuffer(buffer)
+        }
+        frameCount++
+        if (frameCount % MAX_FPS == 1L) notifyChanged()
+        // Önceki kare hâlâ okunuyorsa bu kare atlanır; okuma kareleri biriktirmez.
+        if (pipeline == null || !reading.compareAndSet(false, true)) return
+        reader.execute { readFrame() }
+    }
+
+    // --- Xbox oturumu (Beta) ---
+
+    /** Açık Xbox ev yayını oturumu; PlayStation seçiliyken hep null. */
+    @Volatile private var xbox: XboxStreamSession? = null
+    private var xboxPixels: IntArray? = null
+
+    /**
+     * Xbox ev yayınını açar: görüntü WebRTC ile gelir ve PS5 kareleriyle aynı okuma hattına girer. Uyandırma, ağda arama
+     * ve PSN yoktur; oturum koparsa kendisi yeniden dener (5 sn), yeniden giriş gerektiren hatada durur.
+     */
+    private fun connectXbox(s: Store) {
+        val app = appContext ?: return
+        val console = s.xboxConsole ?: return setPhase("failed", "Xbox seçilmemiş")
+        closeXbox()
+        setPhase("connecting", console.name)
+        log(2, "Xbox oturumu: ${console.name} ${console.model}")
+        lateinit var created: XboxStreamSession
+        created = XboxStreamSession(app, XboxAccount.auth(app), console, object : XboxStreamSession.Listener {
+            // Kapatılmış (eski) oturumun geç gelen çağrıları yok sayılır.
+            private val current: Boolean get() = xbox === created && running
+
+            override fun onLog(level: Int, text: String) = log(level, "xbox: $text")
+
+            override fun onConnecting() {
+                if (current && phase != "connecting") setPhase("connecting", console.name)
+            }
+
+            override fun onStreaming() {
+                if (current) setPhase("streaming")
+            }
+
+            override fun onFailed(kind: XboxError, detail: String?, willRetry: Boolean) {
+                if (!current) return
+                val text = XboxAccount.describeStream(kind)
+                if (willRetry) return setPhase(if (kind == XboxError.NETWORK) "reconnecting" else "failed", text)
+                onControl {
+                    if (xbox !== created) return@onControl
+                    closeXbox()
+                    running = false
+                    setPhase("failed", text)
+                }
+            }
+
+            override fun onFrame(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, strideY: Int, strideU: Int, strideV: Int, width: Int, height: Int) {
+                if (current) onXboxFrame(y, u, v, strideY, strideU, strideV, width, height)
+            }
+        }, 1000L / MAX_FPS)
+        xbox = created
+        created.start()
+    }
+
+    private fun closeXbox() {
+        val open = xbox
+        xbox = null
+        open?.dispose()
+    }
+
+    /** WebRTC'nin çözücü iş parçacığından çağrılır; kare PS5'teki gibi [frame]'e yazılır ve okumaya verilir. */
+    private fun onXboxFrame(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, strideY: Int, strideU: Int, strideV: Int, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        var pixels = xboxPixels
+        if (pixels == null || pixels.size != width * height) {
+            pixels = IntArray(width * height)
+            xboxPixels = pixels
+        }
+        XboxFrames.i420ToArgb(y, u, v, strideY, strideU, strideV, width, height, pixels)
+        synchronized(frameLock) {
+            // Durdurma bu kare çevrilirken geldiyse kare saklanmaz (durdurunca önizleme boşalır).
+            if (!running) return
+            var target = frame
+            if (target == null || target.width != width || target.height != height) {
+                target = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                frame = target
+                frameWidth = width
+                frameHeight = height
+            }
+            target.setPixels(pixels, 0, width, 0, 0, width, height)
         }
         frameCount++
         if (frameCount % MAX_FPS == 1L) notifyChanged()

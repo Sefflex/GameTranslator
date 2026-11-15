@@ -25,3 +25,7 @@
 -dontwarn com.sun.jna.**
 -dontwarn org.apache.logging.**
 -dontwarn org.slf4j.**
+
+# WebRTC (Xbox ev yayını): libjingle_peerconnection_so.so Java sınıflarını ve yöntemlerini adlarıyla (JNI) çağırır.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

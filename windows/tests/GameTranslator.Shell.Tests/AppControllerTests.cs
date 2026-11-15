@@ -92,6 +92,8 @@ internal sealed class FakeServices : IAppServices
     public Exception? RegisterError { get; set; }
     public string? LaunchedServer { get; private set; }
     public List<FakeStream> Streams { get; } = [];
+    /// <summary>Xbox ev yayını; verilmezse (null) bu derlemede yok sayılır.</summary>
+    public IXboxService? Xbox { get; set; }
     public List<FakeKeeper> Keepers { get; } = [];
     public List<string> ReaderLanguages { get; } = [];
     /// <summary>Okuyucunun her karede bulduğu satırlar (verilmezse karede yazı yoktur).</summary>

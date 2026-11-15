@@ -69,9 +69,19 @@ class EngineState {
       );
 }
 
-/// Kayıtlı PSN hesabı ve eşleştirilmiş PS5.
+/// Kurulum durumu: seçili konsol türü; PlayStation için PSN hesabı ve eşleştirilmiş PS5, Xbox (Beta) için Microsoft
+/// girişi ve seçili Xbox.
 class SetupInfo {
-  const SetupInfo({this.hasAccount = false, this.consoleHost, this.consoleName, this.introSeen = false, this.version = ''});
+  const SetupInfo({
+    this.hasAccount = false,
+    this.consoleHost,
+    this.consoleName,
+    this.introSeen = false,
+    this.version = '',
+    this.isXbox = false,
+    this.xboxSignedIn = false,
+    this.xboxConsoleName,
+  });
 
   final bool hasAccount;
   final String? consoleHost;
@@ -79,8 +89,54 @@ class SetupInfo {
   final bool introSeen;
   final String version;
 
+  /// Görüntü Xbox'tan mı alınıyor (Beta)? Değilse PlayStation (varsayılan).
+  final bool isXbox;
+  final bool xboxSignedIn;
+  final String? xboxConsoleName;
+
   bool get hasConsole => consoleHost != null && consoleHost!.isNotEmpty;
-  bool get ready => hasAccount && hasConsole;
+  bool get hasXboxConsole => xboxConsoleName != null;
+  bool get ready => isXbox ? xboxSignedIn && hasXboxConsole : hasAccount && hasConsole;
+
+  /// Arayüzde konsolun kısa adı.
+  String get consoleLabel => isXbox ? 'Xbox' : 'PS5';
+}
+
+/// Microsoft cihaz kodu: kullanıcı [verificationUri] sayfasında [userCode]'u yazar.
+class XboxSignInCode {
+  const XboxSignInCode(this.userCode, this.verificationUri);
+
+  final String userCode;
+  final String verificationUri;
+}
+
+/// Hesaptaki bir Xbox. Yalnız [streamingEnabled] olanlar seçilebilir (konsolda uzak özellikler açık).
+class XboxConsoleInfo {
+  const XboxConsoleInfo({required this.id, required this.name, required this.model, required this.streamingEnabled, required this.powerState});
+
+  final String id;
+  final String name;
+  final String model;
+  final bool streamingEnabled;
+  final String powerState;
+
+  String get label => name.isNotEmpty ? name : (model.isNotEmpty ? model : 'Xbox');
+}
+
+/// Xbox listesi ya da neden alınamadığı.
+class XboxConsolesResult {
+  const XboxConsolesResult(this.consoles, this.error, this.needsSignIn);
+
+  final List<XboxConsoleInfo> consoles;
+  final String? error;
+  final bool needsSignIn;
+}
+
+/// Köprüdeki Xbox çağrısı başarısız olunca: [message] kullanıcıya gösterilecek metin.
+class XboxFailure implements Exception {
+  const XboxFailure(this.message);
+
+  final String message;
 }
 
 class FoundConsole {
@@ -139,8 +195,66 @@ class Bridge {
       consoleName: map['consoleName'] as String?,
       introSeen: map['introSeen'] as bool? ?? false,
       version: map['version'] as String? ?? '',
+      isXbox: map['consoleKind'] == 'xbox',
+      xboxSignedIn: map['xboxSignedIn'] as bool? ?? false,
+      xboxConsoleName: map['xboxConsoleName'] as String?,
     );
   }
+
+  // --- Konsol türü ve Xbox (Beta) ---
+
+  /// Görüntünün alınacağı konsol: PlayStation (varsayılan) ya da Xbox.
+  static Future<void> setConsoleKind({required bool xbox}) => _channel.invokeMethod('setConsoleKind', xbox ? 'xbox' : 'ps5');
+
+  /// Microsoft girişini başlatır; başarısızsa [XboxFailure] atar.
+  static Future<XboxSignInCode> xboxStartSignIn() async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxStartSignIn'))!;
+    if (map['ok'] != true) throw XboxFailure(map['error'] as String? ?? 'Giriş başlatılamadı.');
+    return XboxSignInCode(map['userCode'] as String, map['verificationUri'] as String? ?? 'https://www.microsoft.com/link');
+  }
+
+  /// Kod Microsoft'un sayfasında onaylanana kadar bekler. true: giriş tamam; false: iptal edildi.
+  /// Kodun süresi dolarsa ya da giriş reddedilirse [XboxFailure] atar.
+  static Future<bool> xboxAwaitSignIn() async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxAwaitSignIn'))!;
+    if (map['ok'] == true) return true;
+    if (map['cancelled'] == true) return false;
+    throw XboxFailure(map['error'] as String? ?? 'Giriş tamamlanamadı.');
+  }
+
+  static Future<void> xboxCancelSignIn() => _channel.invokeMethod('xboxCancelSignIn');
+
+  static Future<XboxConsolesResult> xboxConsoles() async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxConsoles'))!;
+    if (map['ok'] != true) {
+      return XboxConsolesResult(const [], map['error'] as String? ?? 'Xbox listesi alınamadı.', map['needsSignIn'] as bool? ?? false);
+    }
+    final list = (map['consoles'] as List<Object?>? ?? const []).map((item) {
+      final console = item as Map<Object?, Object?>;
+      return XboxConsoleInfo(
+        id: console['id'] as String,
+        name: console['name'] as String? ?? '',
+        model: console['model'] as String? ?? '',
+        streamingEnabled: console['streamingEnabled'] as bool? ?? false,
+        powerState: console['powerState'] as String? ?? '',
+      );
+    }).toList();
+    return XboxConsolesResult(list, null, false);
+  }
+
+  static Future<void> xboxSelectConsole(XboxConsoleInfo console) => _channel.invokeMethod('xboxSelectConsole', {
+        'id': console.id,
+        'name': console.name,
+        'model': console.model,
+        'streamingEnabled': console.streamingEnabled,
+        'powerState': console.powerState,
+      });
+
+  /// Seçili Xbox'ı unutur (giriş kalır); kurulum Xbox seçimine döner.
+  static Future<void> xboxForgetConsole() => _channel.invokeMethod('xboxForgetConsole');
+
+  /// Microsoft hesabından çıkar: giriş anahtarı telefondan silinir, seçili Xbox unutulur.
+  static Future<void> xboxSignOut() => _channel.invokeMethod('xboxSignOut');
 
   static Future<AppSettings> settings() async =>
       AppSettings(jsonDecode((await _channel.invokeMethod<String>('getSettings'))!) as Map<String, dynamic>);

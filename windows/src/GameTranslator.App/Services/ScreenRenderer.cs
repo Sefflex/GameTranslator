@@ -44,6 +44,15 @@ public static class ScreenRenderer
             Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}.png"));
+            // Giriş yapılmış hâli: konsol listesi
+            Save(() =>
+            {
+                var controller = Demo(OnboardingStep.Done);
+                controller.CompleteXboxLoginAsync().GetAwaiter().GetResult();
+                var v = new MainView(controller);
+                v.ShowXboxSourceTab();
+                return v;
+            }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-giris-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}.png"));
             // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
             Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
@@ -112,8 +121,23 @@ public static class ScreenRenderer
         window.Close();
     }
 
+    /// <summary>Xbox kartı çizilebilsin diye: giriş kodu ve iki konsol döndüren, hiçbir yere bağlanmayan servis.</summary>
+    private sealed class DemoXbox : IXboxService
+    {
+#pragma warning disable CS0067
+        public event Action<string>? TokenUpdated;
+#pragma warning restore CS0067
+        public void Clear() { }
+        public Task<XboxLoginChallenge> BeginLoginAsync() => Task.FromResult(new XboxLoginChallenge("ABCD1234", new Uri("https://www.microsoft.com/link"), 900));
+        public Task<string> CompleteLoginAsync() => Task.FromResult("{}");
+        public Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token) => Task.FromResult<IReadOnlyList<XboxConsole>>(
+            [new("1", "Salon Xbox", "Xbox Series X", true), new("2", "Oda Xbox", "Xbox One", false)]);
+        public IStreamSession MakeStream(XboxConsole console, string token) => throw new NotSupportedException();
+    }
+
     private sealed class DemoServices : IAppServices
     {
+        public IXboxService? Xbox { get; } = new DemoXbox();
         public ITranslationModel Translation { get; } = new DemoTranslation();
         public Task<IReadOnlyList<ConsoleInfo>> DiscoverConsolesAsync() => Task.FromResult<IReadOnlyList<ConsoleInfo>>([new("192.168.1.20", "PS5-123", true)]);
         public Task<byte[]> AccountIdFromRedirectAsync(Uri redirect) => Task.FromResult(new byte[8]);

@@ -76,20 +76,11 @@ public partial class MainView : UserControl
         };
         CommunityPatchManager.Shared.PatchesUpdated += patchUpdatedHandler;
 
-        // Xbox penceresi açıldı, kapandı, giriş bitti, oyun değişti: karttaki durum güncellenir
-        Action xboxChangedHandler = () =>
-        {
-            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
-            Dispatcher.BeginInvoke(UpdateXboxStatus);
-        };
-        XboxStreamWindow.Changed += xboxChangedHandler;
-
         Unloaded += (_, _) =>
         {
             controller.PropertyChanged -= OnChanged;
             connectionWatch.Stop();
             CommunityPatchManager.Shared.PatchesUpdated -= patchUpdatedHandler;
-            XboxStreamWindow.Changed -= xboxChangedHandler;
         };
 
         Refresh();
@@ -223,6 +214,11 @@ public partial class MainView : UserControl
         {
             Refresh();
         }
+
+        // Xbox: giriş bitti, konsol seçildi, bağlantı durumu değişti → karttaki durum güncellenir
+        if (e.PropertyName is nameof(AppController.HasXboxAccount) or nameof(AppController.SelectedXboxConsole) or nameof(AppController.XboxReady)
+            or nameof(AppController.IsRunning) or nameof(AppController.Ps5StatusText))
+            UpdateXboxStatus();
 
         if (e.PropertyName == nameof(AppController.LastFrame))
         {
@@ -1332,14 +1328,20 @@ public partial class MainView : UserControl
         XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
     }
 
-    /// <summary>Xbox kartının durumu: kendi penceremiz (varsayılan) ya da kullanıcının açtığı pencere.</summary>
+    private XboxLoginChallenge? xboxLogin;
+    private bool xboxLoggingIn, xboxLoadingConsoles, xboxConsolesLoaded;
+    private string? xboxError;
+
+    /// <summary>Xbox kartının durumu: Xbox ev yayını (varsayılan: giriş + konsol) ya da kullanıcının açtığı pencere.</summary>
     private void UpdateXboxStatus()
     {
         if (XboxWindowStatus == null || XboxExternalCheck == null) return;
-        var external = controller.Settings.XboxExternalWindow;
+        var external = controller.Settings.XboxExternalWindow || !controller.XboxAvailable;
         var was = loading;
         loading = true;
         XboxExternalCheck.IsChecked = external;
+        // Xbox bileşeni bu kurulumda yoksa (kaynak koddan derlenen kopya) yalnız pencere yolu kalır
+        XboxExternalCheck.IsEnabled = controller.XboxAvailable;
         loading = was;
         XboxBuiltInPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
         XboxExternalPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
@@ -1353,47 +1355,131 @@ public partial class MainView : UserControl
             return;
         }
 
-        var open = XboxStreamWindow.IsOpen;
-        var saved = XboxStreamWindow.SavedUrl is not null;
-        var game = XboxWindow.GameName(XboxStreamWindow.PageTitle);
-        if (open && !XboxStreamWindow.Streaming) SetXboxStatus("Xbox penceresinde giriş yap ve konsolunu (ya da oyununu) başlat", "warningBrush");
-        else if (open) SetXboxStatus(game is null ? "Xbox akışı açık" : $"Xbox akışı açık: {game}", "successBrush");
-        else if (saved) SetXboxStatus("Hazır: çeviriyi başlatınca Xbox akışı kendiliğinden açılır", "successBrush");
-        else SetXboxStatus("Xbox henüz bağlanmadı", "textSecondaryBrush");
+        var signedIn = controller.HasXboxAccount;
+        var console = controller.SelectedXboxConsole;
+        if (xboxError is not null) SetXboxStatus(xboxError, "dangerBrush");
+        else if (xboxLoggingIn) SetXboxStatus("Microsoft girişi bekleniyor", "warningBrush");
+        else if (!signedIn) SetXboxStatus("Xbox bağlanmadı", "textSecondaryBrush");
+        else if (console is null) SetXboxStatus(xboxLoadingConsoles ? "Konsollar aranıyor…" : "Xbox'ını seç", "warningBrush");
+        else SetXboxStatus(controller.IsRunning ? $"{console.Name}: {controller.Ps5StatusText}" : $"Hazır: {console.Name}. Çeviriyi başlatınca bağlanır.", "successBrush");
 
-        XboxOpenButton.Content = open ? "Xbox penceresini göster" : saved ? "Xbox penceresini aç" : "Xbox'a bağlan";
-        XboxHideButton.Visibility = open && !XboxStreamWindow.InBackground ? Visibility.Visible : Visibility.Collapsed;
-        XboxMuteButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        XboxMuteButton.Content = XboxStreamWindow.Muted ? "Ses: kapalı" : "Ses: açık";
-        XboxForgetButton.Visibility = saved || open ? Visibility.Visible : Visibility.Collapsed;
-        XboxSteps.Text = saved
-            ? "Kurulu. Yalnızca çeviriyi başlat: akış arka planda ve sessiz açılır, oyun bitince kapanır. Başka bir oyuna ya da konsola geçmek için pencereyi açıp orada başlatman yeter; uygulama son akışı hatırlar."
-            : "Bir kez: aşağıdaki düğmeyle Xbox penceresini aç, Microsoft hesabınla gir ve konsolunu (ya da bulut oyununu) başlat. Uygulama bu akışı hatırlar; sonraki seferlerde yalnızca çeviriyi başlatırsın, akış arka planda ve sessiz açılır.";
+        XboxLoginPanel.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
+        XboxLoginButton.IsEnabled = !xboxLoggingIn;
+        XboxLoginButton.Content = xboxLoggingIn ? "Giriş bekleniyor…" : "Microsoft hesabıyla giriş yap";
+        XboxCodePanel.Visibility = xboxLoggingIn && xboxLogin is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (xboxLogin is not null) XboxCodeText.Text = xboxLogin.Code;
+        XboxConsolePanel.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
+        XboxSteps.Text = signedIn && console is not null
+            ? "Kurulu. Yalnızca çeviriyi başlat: uygulama konsola kendisi bağlanır, pencere açılmaz. Konsol \"Uyku\" modunda ve uzak özellikler açık olmalı."
+            : "Bir kez: Microsoft hesabınla giriş yap ve Xbox'ını seç. Sonraki seferlerde yalnızca çeviriyi başlatırsın; uygulama konsola kendisi bağlanır, pencere açılmaz.";
+        if (signedIn && !xboxConsolesLoaded && !xboxLoadingConsoles) _ = LoadXboxConsolesAsync();
     }
 
-    private void OnXboxOpen(object sender, RoutedEventArgs e)
+    private async void OnXboxLogin(object sender, RoutedEventArgs e)
     {
-        XboxStreamWindow.ShowForUser();
+        if (xboxLoggingIn) return;
+        xboxLoggingIn = true;
+        xboxError = null;
+        xboxLogin = null;
         UpdateXboxStatus();
+        try
+        {
+            xboxLogin = await controller.BeginXboxLoginAsync();
+            UpdateXboxStatus();
+            await controller.CompleteXboxLoginAsync();
+            xboxConsolesLoaded = false;
+        }
+        catch (Exception error)
+        {
+            xboxError = "Microsoft girişi tamamlanamadı: " + error.Message;
+        }
+        finally
+        {
+            xboxLoggingIn = false;
+            xboxLogin = null;
+            UpdateXboxStatus();
+        }
     }
 
-    private void OnXboxHide(object sender, RoutedEventArgs e)
+    private void OnXboxCopyCode(object sender, RoutedEventArgs e)
     {
-        XboxStreamWindow.SendToBackground();
+        if (xboxLogin is null) return;
+        try { Clipboard.SetText(xboxLogin.Code); XboxCodeHint.Text = "Kod kopyalandı. Onayın bekleniyor…"; }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+
+    private void OnXboxOpenLoginPage(object sender, RoutedEventArgs e)
+    {
+        if (xboxLogin is not null) controller.OpenInBrowser(xboxLogin.Url);
+    }
+
+    private void OnXboxRefreshConsoles(object sender, RoutedEventArgs e)
+    {
+        xboxError = null;
+        _ = LoadXboxConsolesAsync();
+    }
+
+    /// <summary>Hesaptaki konsolları listeler; tek uygun konsol varsa kendiliğinden seçilir.</summary>
+    private async Task LoadXboxConsolesAsync()
+    {
+        if (xboxLoadingConsoles || !controller.HasXboxAccount) return;
+        xboxLoadingConsoles = true;
         UpdateXboxStatus();
+        try
+        {
+            var consoles = await controller.DiscoverXboxConsolesAsync();
+            xboxConsolesLoaded = true;
+            var usable = consoles.Where(c => c.StreamingEnabled).ToList();
+            if (controller.SelectedXboxConsole is null && usable.Count == 1) controller.SelectXboxConsole(usable[0]);
+            var was = loading;
+            loading = true;
+            XboxConsoleBox.Items.Clear();
+            foreach (var item in consoles)
+            {
+                var entry = new ComboBoxItem
+                {
+                    Content = item.StreamingEnabled ? $"{item.Name} ({item.Model})" : $"{item.Name} ({item.Model}) · uzak özellikler kapalı",
+                    Tag = item, IsEnabled = item.StreamingEnabled,
+                };
+                XboxConsoleBox.Items.Add(entry);
+                if (item.Id == controller.SelectedXboxConsole?.Id) XboxConsoleBox.SelectedItem = entry;
+            }
+            loading = was;
+            XboxConsoleHint.Text = consoles.Count == 0
+                ? "Bu hesapta Xbox bulunamadı. Konsolda aynı Microsoft hesabıyla oturum açtığından emin ol, sonra \"Konsolları yenile\"ye bas."
+                : usable.Count < consoles.Count
+                    ? "Soluk görünen konsolda uzak özellikler kapalı: Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › \"Uzak özellikleri etkinleştir\"."
+                    : "";
+            XboxConsoleHint.Visibility = XboxConsoleHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception error)
+        {
+            xboxConsolesLoaded = true;   // hata her güncellemede yeniden denenmesin; kullanıcı "yenile"ye basar
+            xboxError = "Konsollar alınamadı: " + error.Message;
+        }
+        finally
+        {
+            xboxLoadingConsoles = false;
+            UpdateXboxStatus();
+        }
     }
 
-    private void OnXboxMute(object sender, RoutedEventArgs e)
+    private void OnXboxConsoleSelected(object sender, SelectionChangedEventArgs e)
     {
-        XboxStreamWindow.Muted = !XboxStreamWindow.Muted;
+        if (loading || XboxConsoleBox.SelectedItem is not ComboBoxItem { Tag: XboxConsole selected }) return;
+        xboxError = null;
+        controller.SelectXboxConsole(selected);
         UpdateXboxStatus();
     }
 
     private void OnXboxForget(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Kayıtlı Xbox akışı ve Microsoft oturumu silinsin mi? Yeniden bağlanırken giriş yapman gerekir.", "Xbox",
+        if (MessageBox.Show("Microsoft oturumu ve seçili Xbox bu bilgisayardan silinsin mi? Yeniden bağlanırken giriş yapman gerekir.", "Xbox",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        XboxStreamWindow.Forget();
+        controller.ForgetXbox();
+        xboxError = null;
+        xboxConsolesLoaded = false;
+        XboxConsoleBox.Items.Clear();
         UpdateXboxStatus();
     }
 
@@ -1403,7 +1489,6 @@ public partial class MainView : UserControl
         controller.Settings = controller.Settings with { XboxExternalWindow = XboxExternalCheck.IsChecked == true };
         UpdateXboxStatus();
     }
-
     private bool populatingSourceWindows;
     private void PopulateSourceWindows()
     {

@@ -108,13 +108,19 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     toast(context, state.tvClients > 0 ? 'Deneme altyazısı TV\'ye gönderildi.' : 'TV bağlı değil. Önce TV\'de GameTranslator\'ı aç.');
   }
 
+  /// Görüntü Xbox'tan mı alınıyor (Beta)? Değilse PS5.
+  bool get xbox => widget.setup.isXbox;
+
   (String, String, Color) get headline => switch (state.phase) {
         'streaming' => ('Çeviri açık', 'Ekranı kapatabilirsin; çeviri arka planda sürer.', Tokens.success),
         'starting' => ('Başlatılıyor…', 'Birkaç saniye sürer.', Tokens.warning),
+        'connecting' when xbox => ('Xbox\'a bağlanılıyor…', 'Xbox açık olmalı. Yarım dakikayı bulabilir.', Tokens.warning),
         'connecting' => ('PS5\'e bağlanılıyor…', 'PS5 açık ve aynı Wi-Fi\'de olmalı.', Tokens.warning),
         'waking' => ('PS5 uyandırılıyor…', 'Dinlenme modundan çıkması bir dakikayı bulabilir.', Tokens.warning),
         'reconnecting' => ('Yeniden bağlanılıyor…', 'Bağlantı koptu, tekrar deneniyor.', Tokens.warning),
         'stopping' => ('Durduruluyor…', '', Tokens.textSecondary),
+        // Xbox oturumu çoğu hatada kendisi yeniden dener; çeviri açık kalır.
+        'failed' when xbox && state.running => ('Xbox\'a bağlanılamadı', 'Yeniden deneniyor…', Tokens.danger),
         'failed' => ('Başlatılamadı', 'Yeniden denemek için dokun.', Tokens.danger),
         _ => ('Çeviri kapalı', 'Başlatmak için dokun.', Tokens.textSecondary),
       };
@@ -126,13 +132,13 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     return [
       FlowNode(
         icon: CupertinoIcons.gamecontroller_fill,
-        label: 'PS5',
+        label: widget.setup.consoleLabel,
         detail: streaming
             ? 'Bağlı'
             : switch (state.phase) {
                 'waking' => 'Uyanıyor',
                 'starting' || 'connecting' || 'reconnecting' => 'Bağlanıyor',
-                _ => 'Eşleşti',
+                _ => xbox ? 'Seçildi' : 'Eşleşti',
               },
         color: streaming ? Tokens.success : (connecting ? Tokens.warning : Tokens.textSecondary),
         busy: connecting,
@@ -200,7 +206,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             active: active,
             color: color,
             pulse: pulse,
-            onTap: state.nativeAvailable && state.phase != 'stopping' ? toggle : null,
+            // Xbox yayını Remote Play kütüphanesini kullanmaz.
+            onTap: (state.nativeAvailable || xbox) && state.phase != 'stopping' ? toggle : null,
           ),
         ),
         const SizedBox(height: 22),
@@ -211,9 +218,13 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           textAlign: TextAlign.center,
           style: Txt.subhead.copyWith(color: failed ? Tokens.danger : Tokens.textSecondary),
         ),
+        if (xbox) ...[
+          const SizedBox(height: 10),
+          const Center(child: Pill(text: 'Xbox · Beta', color: Tokens.warning)),
+        ],
         const SizedBox(height: 26),
         FlowRow(nodes: nodes),
-        if (!state.nativeAvailable) ...[
+        if (!state.nativeAvailable && !xbox) ...[
           const SizedBox(height: 12),
           const Notice(
             icon: CupertinoIcons.exclamationmark_circle_fill,
@@ -224,11 +235,11 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         ],
         if (state.localAddress == null) ...[
           const SizedBox(height: 12),
-          const Notice(
+          Notice(
             icon: CupertinoIcons.wifi_slash,
             color: Tokens.danger,
             title: 'Wi-Fi bağlantısı yok',
-            text: 'Telefon, PS5 ve TV ile aynı Wi-Fi ağına bağlı olmalı.',
+            text: 'Telefon, ${widget.setup.consoleLabel} ve TV ile aynı Wi-Fi ağına bağlı olmalı.',
           ),
         ],
         if (streaming && !tvOn && !tvStuck && state.otherServer == null) ...[
@@ -268,7 +279,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         ],
         if (active) ...[
           const GroupHeader('CANLI'),
-          _LiveCard(state: state, preview: streaming ? preview : null, settings: settings),
+          _LiveCard(state: state, preview: streaming ? preview : null, settings: settings, console: widget.setup.consoleLabel),
           const SizedBox(height: 12),
           Group(
             inset: 60,
@@ -417,11 +428,14 @@ class _HowStep extends StatelessWidget {
 
 /// Çeviri açıkken: oyun görüntüsü, altyazı bölgesi ve son çeviri.
 class _LiveCard extends StatelessWidget {
-  const _LiveCard({required this.state, required this.preview, required this.settings});
+  const _LiveCard({required this.state, required this.preview, required this.settings, required this.console});
 
   final EngineState state;
   final Uint8List? preview;
   final AppSettings? settings;
+
+  /// Görüntünün geldiği konsolun kısa adı (PS5 ya da Xbox).
+  final String console;
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +459,7 @@ class _LiveCard extends StatelessWidget {
                   children: [
                     const CupertinoActivityIndicator(radius: 12),
                     const SizedBox(height: 12),
-                    Text(streaming ? 'Önizleme hazırlanıyor…' : 'PS5 görüntüsü bekleniyor…', style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
+                    Text(streaming ? 'Önizleme hazırlanıyor…' : '$console görüntüsü bekleniyor…', style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
                   ],
                 ),
               ),

@@ -9,6 +9,10 @@ namespace GameTranslator.Shell;
 
 public static class StoreKeys
 {
+    /// <summary>Microsoft (Xbox) oturum jetonu; şifreli depoda durur, parola hiç görülmez.</summary>
+    public const string XboxToken = "xboxToken";
+    /// <summary>Seçilen Xbox konsolu.</summary>
+    public const string XboxConsole = "xboxConsole";
     public const string AccountId = "accountId";
     public const string Console = "console";
     public const string Tv = "tv";
@@ -195,8 +199,33 @@ public interface ITranslationModel
 }
 
 /// <summary>Dış dünyayla (PS5, PSN, TV, OCR, çeviri) konuşan her şey; testlerde sahtesi kullanılır.</summary>
+/// <summary>Microsoft hesabındaki bir Xbox konsolu. <paramref name="StreamingEnabled"/>: konsolda uzak özellikler açık mı.</summary>
+public sealed record XboxConsole(string Id, string Name, string Model, bool StreamingEnabled);
+
+/// <summary>Cihaz koduyla Microsoft girişi: kullanıcı <paramref name="Url"/> adresinde <paramref name="Code"/> kodunu girer.</summary>
+public sealed record XboxLoginChallenge(string Code, Uri Url, int ExpiresIn);
+
+/// <summary>
+/// Xbox ev yayını (konsoldan uzaktan oynatma) arka ucu: Microsoft girişi, konsol listesi, görüntü oturumu.
+/// CouchSubs'tan (Xbox desteği, Beta) alındı; Windows'ta gömülü yardımcı programla çalışır.
+/// </summary>
+public interface IXboxService
+{
+    /// <summary>Jeton yenilendi; yenisi kaydedilmelidir.</summary>
+    event Action<string>? TokenUpdated;
+    /// <summary>Oturumu ve yardımcı programı kapatır (hesap unutulurken).</summary>
+    void Clear();
+    Task<XboxLoginChallenge> BeginLoginAsync();
+    /// <summary>Kullanıcı kodu girene kadar bekler; oturum jetonunu döndürür.</summary>
+    Task<string> CompleteLoginAsync();
+    Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token);
+    IStreamSession MakeStream(XboxConsole console, string token);
+}
+
 public interface IAppServices
 {
+    /// <summary>Xbox ev yayını; bu derlemede yoksa null.</summary>
+    IXboxService? Xbox => null;
     Task<IReadOnlyList<ConsoleInfo>> DiscoverConsolesAsync();
     Task<byte[]> AccountIdFromRedirectAsync(Uri redirect);
     Task<RegisteredConsole> RegisterAsync(string host, byte[] accountId, uint pin);

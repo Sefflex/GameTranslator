@@ -21,6 +21,19 @@ GameTranslator aynı anda çalışmamalıdır; PS5 tek Remote Play bağlantısı
 Ana ekrandaki "Bölgede okunan" satırı ve önizlemedeki mavi çerçeve, altyazı bölgesinin doğru yerde olup olmadığını
 gösterir; Ayarlar'dan değiştirilir.
 
+### Xbox (Beta)
+
+Kurulumun başında konsol seçilir: PlayStation 5 (varsayılan) ya da Xbox. Xbox'ta görüntü Remote Play yerine Xbox ev
+yayınından (xHome, WebRTC) alınır; okuma, paketler, çeviri ve TV sunucusu aynıdır. Akış: Microsoft hesabıyla giriş
+(cihaz kodu; parola Microsoft'un sayfasına yazılır, uygulama görmez) → hesaptaki Xbox'lardan birini seç → çeviriyi
+başlat. PSN, ikinci kullanıcı, eşleştirme kodu ve uyandırma adımları Xbox'ta yoktur. Microsoft giriş jetonu Android
+Keystore ile şifrelenip telefonda saklanır (`SecretStore.kt`); başka yere gönderilmez.
+
+Kod `android/.../xbox/` altındadır (CouchSubs'ın Android uygulamasından taşındı): `XboxAuth` (giriş ve jeton zinciri),
+`XboxHome` (konsol listesi, yayın uçları), `XboxSessionMachine`, `XboxChannels`, `Teredo`, `XboxStreamSession`
+(libwebrtc; kareler `Engine.onXboxFrame` ile PS5 kareleriyle aynı okuma hattına girer). Arayüz `lib/xbox_setup.dart`.
+Gerçek bir Xbox ve Microsoft hesabıyla henüz uçtan uca denenmedi; protokol parçaları birim testlidir.
+
 ### TV'ler ve tarayıcı
 
 Telefon, bilgisayardakiyle aynı altyazı sunucusunu çalıştırır; LG (webOS), Samsung (Tizen) ve Android TV uygulamaları

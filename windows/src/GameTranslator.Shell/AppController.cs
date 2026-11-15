@@ -33,6 +33,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private OnboardingStep step;
     private byte[]? accountId;
     private RegisteredConsole? console;
+    private string? xboxToken;
+    private XboxConsole? xboxConsole;
+    /// <summary>Hesap unutulunca artar; eski oturumdan geç gelen jeton yenilemesi yeni kaydın üstüne yazmasın.</summary>
+    private int xboxGeneration;
     private LgTv? tv;
     private TvAppState tvApp = TvAppState.Unknown;
     /// <summary>Son eşleşmede TV uygulaması açılamadı.</summary>
@@ -89,6 +93,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         this.post = post;
         accountId = store.Load<byte[]>(StoreKeys.AccountId);
         console = store.Load<RegisteredConsole>(StoreKeys.Console);
+        if (services.Xbox is { } xbox) xbox.TokenUpdated += OnXboxTokenUpdated;
+        xboxToken = store.Load<string>(StoreKeys.XboxToken);
+        xboxConsole = store.Load<XboxConsole>(StoreKeys.XboxConsole);
         tv = store.Load<LgTv>(StoreKeys.Tv);
         settings = settingsStore.Load();
         history = services.HistoryFile is { } historyFile ? SubtitleHistory.Load(historyFile) : new SubtitleHistory();
@@ -184,6 +191,90 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public byte[]? AccountId => accountId;
     public string? AccountIdBase64 => accountId != null && accountId.Length > 0 ? Convert.ToBase64String(accountId) : null;
     public RegisteredConsole? Console => console;
+
+    // --- Xbox (ev yayını, Beta; CouchSubs'tan) ---
+
+    /// <summary>Görüntü kaynağı Xbox ve akışı uygulama kendisi açıyor (kullanıcının açtığı pencere değil).</summary>
+    public bool UsesXboxStream => settings.VideoSource == VideoSourceType.Xbox && !settings.XboxExternalWindow;
+    /// <summary>Bu derlemede Xbox ev yayını var mı (yardımcı program paketlenmiş mi).</summary>
+    public bool XboxAvailable => services.Xbox is not null;
+    public bool HasXboxAccount => xboxToken is not null;
+    public XboxConsole? SelectedXboxConsole => xboxConsole;
+    /// <summary>Xbox ile çeviri başlatılabilir mi: Microsoft girişi yapılmış ve konsol seçilmiş.</summary>
+    public bool XboxReady => xboxToken is not null && xboxConsole is not null;
+
+    private IXboxService XboxOrThrow() => services.Xbox ?? throw new InvalidOperationException("Xbox yayını bu sürümde kullanılamıyor.");
+
+    /// <summary>Cihaz koduyla Microsoft girişini başlatır ve giriş sayfasını tarayıcıda açar; kod kullanıcıya gösterilir.</summary>
+    public async Task<XboxLoginChallenge> BeginXboxLoginAsync()
+    {
+        var login = await XboxOrThrow().BeginLoginAsync();
+        OpenInBrowser(login.Url);
+        return login;
+    }
+
+    /// <summary>Kullanıcı kodu girene kadar bekler; jeton şifreli depoya kaydedilir.</summary>
+    public async Task CompleteXboxLoginAsync()
+    {
+        var generation = xboxGeneration;
+        var token = await XboxOrThrow().CompleteLoginAsync();
+        if (generation != xboxGeneration) return;
+        xboxToken = token;
+        store.Save(StoreKeys.XboxToken, token);
+        Changed(nameof(HasXboxAccount), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+    }
+
+    private void OnXboxTokenUpdated(string token)
+    {
+        var generation = xboxGeneration;
+        post(() =>
+        {
+            if (generation != xboxGeneration || xboxToken is null || token == xboxToken) return;
+            xboxToken = token;
+            store.Save(StoreKeys.XboxToken, token);
+        });
+    }
+
+    /// <summary>Hesaptaki Xbox konsolları.</summary>
+    public Task<IReadOnlyList<XboxConsole>> DiscoverXboxConsolesAsync() =>
+        XboxOrThrow().DiscoverAsync(xboxToken ?? throw new InvalidOperationException("Microsoft girişi tamamlanmadı."));
+
+    public void SelectXboxConsole(XboxConsole selected)
+    {
+        if (!selected.StreamingEnabled || selected == xboxConsole) return;
+        xboxConsole = selected;
+        store.Save(StoreKeys.XboxConsole, selected);
+        Changed(nameof(SelectedXboxConsole), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+        if (isRunning && UsesXboxStream) RestartStream();
+    }
+
+    /// <summary>Microsoft oturumunu ve seçili konsolu siler (başka hesap ya da konsol için).</summary>
+    public void ForgetXbox()
+    {
+        if (isRunning && UsesXboxStream) Stop();
+        xboxGeneration++;
+        services.Xbox?.Clear();
+        store.Remove(StoreKeys.XboxToken);
+        store.Remove(StoreKeys.XboxConsole);
+        xboxToken = null;
+        xboxConsole = null;
+        Changed(nameof(HasXboxAccount), nameof(SelectedXboxConsole), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+    }
+
+    private string XboxStatusText() => sessionState.Phase switch
+    {
+        _ when !isRunning => xboxConsole is null ? (xboxToken is null ? "Xbox bağlanmadı" : "Konsol seçilmedi") : $"{xboxConsole.Name} hazır",
+        SessionPhase.Streaming => "Bağlı",
+        SessionPhase.Connecting => "Bağlanıyor…",
+        _ when !string.IsNullOrWhiteSpace(sessionState.Reason?.Detail) => $"Yeniden deneniyor: {sessionState.Reason.Detail}",
+        _ => "Yeniden deneniyor…",
+    };
+
+    /// <summary>Seçili kaynağa göre görüntü oturumu: Xbox ev yayını ya da PS5 / pencere / yakalama kartı.</summary>
+    private IStreamSession MakeSessionStream() =>
+        UsesXboxStream && services.Xbox is { } xbox && xboxConsole is not null && xboxToken is not null
+            ? xbox.MakeStream(xboxConsole, xboxToken)
+            : services.MakeStream(console, accountId, settings);
     public SubtitleServer Server => server;
     public CommunityPatchManager PatchManager => CommunityPatchManager.Shared;
 
@@ -201,12 +292,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         get
         {
+            if (UsesXboxStream) return XboxStatusText();
             if (isRunning) return StatusText(sessionState, isRunning, text);
             if (console is not null) return $"Eşleşti ({console.Host})";
             return "Eşleşmedi";
         }
     }
-    public StatusTone Ps5Tone => isRunning ? Ps5ToneFor(sessionState, isRunning) : (console is not null ? StatusTone.Good : StatusTone.Idle);
+    public StatusTone Ps5Tone => isRunning ? Ps5ToneFor(sessionState, isRunning)
+        : ((UsesXboxStream ? XboxReady : console is not null) ? StatusTone.Good : StatusTone.Idle);
     public int TvClients { get => tvClients; private set => Set(ref tvClients, value, [nameof(TvTone), nameof(TvStatusText), nameof(ConnectedTvIp)]); }
     public string? ConnectedTvIp => server.LastClientAddress;
     public StatusTone TvTone => tvClients > 0 ? StatusTone.Good : (tv is not null ? StatusTone.Warning : StatusTone.Idle);
@@ -902,14 +995,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public void ResetSetup()
     {
         Stop();
-        foreach (var key in new[] { StoreKeys.AccountId, StoreKeys.Console, StoreKeys.Tv, StoreKeys.TvKey, StoreKeys.TvDevKey, StoreKeys.TvAppVersion }) store.Remove(key);
+        xboxGeneration++;
+        services.Xbox?.Clear();
+        foreach (var key in new[] { StoreKeys.AccountId, StoreKeys.Console, StoreKeys.XboxToken, StoreKeys.XboxConsole, StoreKeys.Tv, StoreKeys.TvKey, StoreKeys.TvDevKey, StoreKeys.TvAppVersion }) store.Remove(key);
         accountId = null;
         console = null;
+        xboxToken = null;
+        xboxConsole = null;
         tv = null;
         tvAppMissing = false;
         TvApp = TvAppState.Unknown;
         Step = OnboardingStep.Welcome;
-        Changed(nameof(HasAccount), nameof(Console), nameof(Tv));
+        Changed(nameof(HasAccount), nameof(Console), nameof(Tv), nameof(HasXboxAccount), nameof(SelectedXboxConsole), nameof(XboxReady));
     }
 
     /// <summary>Tüm kullanıcı ayarlarını varsayılana sıfırlar.</summary>
@@ -925,6 +1022,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Düğmeye iki kez basılması ya da beklerken tekrar çağrılması ikinci bir oturum açmaz.
         if (isRunning || isStarting) return;
         if (settings.VideoSource == VideoSourceType.RemotePlay && (console is null || accountId is null)) return;
+        // Xbox ev yayını: Microsoft girişi ve konsol seçimi olmadan başlamaz (arayüz kullanıcıyı oraya yönlendirir)
+        if (UsesXboxStream && (services.Xbox is null || !XboxReady)) return;
         IsStarting = true;
         try
         {
@@ -942,7 +1041,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 CommunityPatchManager.Shared.SetRunningGame(null);
             }
 
-            var stream = services.MakeStream(console, accountId, settings);
+            var stream = MakeSessionStream();
             stream.StateChanged += state => post(() => SessionStateChanged(state));
             stream.ConsoleMoved += moved => post(() => ConsoleMoved(moved));
             stream.FrameReceived += HandleFrame;
@@ -1046,7 +1145,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         session = null;
         LastFrame = null;
 
-        var stream = services.MakeStream(console, accountId, settings);
+        var stream = MakeSessionStream();
         stream.StateChanged += state => post(() => SessionStateChanged(state));
         stream.ConsoleMoved += moved => post(() => ConsoleMoved(moved));
         stream.FrameReceived += HandleFrame;
@@ -1091,7 +1190,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        if (services.Xbox is { } xbox) xbox.TokenUpdated -= OnXboxTokenUpdated;
         Stop();
+        if (services.Xbox is IDisposable disposableXbox) disposableXbox.Dispose();
         server.Dispose();
         poolTimer?.Dispose();
         // Kapanırken kuyruk bir kez daha gönderilir; en çok birkaç saniye beklenir.

@@ -92,6 +92,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // LG TV'ye geliştirici modu SSH'ı ile kurulum (BSD lisanslı JSch çatalı).
     implementation("com.github.mwiede:jsch:0.2.20")
+    // Xbox ev yayını (Beta): Google libwebrtc'nin Android derlemesi (webrtc-sdk, BSD-3). Görüntü donanım çözücüsüyle
+    // alınır, kareler PS5 kareleriyle aynı okuma hattına gider (xbox/XboxStreamSession.kt).
+    implementation("io.github.webrtc-sdk:android:144.7559.15")
     testImplementation("junit:junit:4.13.2")
     // android.jar'daki org.json yalnız iskelettir; JVM testleri gerçeğini kullanır.
     testImplementation("org.json:json:20240303")

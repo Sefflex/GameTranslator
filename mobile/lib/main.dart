@@ -195,7 +195,8 @@ class _AppleScroll extends MaterialScrollBehavior {
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
-/// İlk açılışta tanıtım, sonra kurulum (PSN girişi ve PS5 eşleştirmesi), hepsi tamamsa ana ekran.
+/// İlk açılışta tanıtım, sonra kurulum (PSN girişi ve PS5 eşleştirmesi; Xbox seçildiyse Microsoft girişi ve Xbox
+/// seçimi), hepsi tamamsa ana ekran.
 class RootPage extends StatefulWidget {
   const RootPage({super.key});
 
