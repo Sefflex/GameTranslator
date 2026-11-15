@@ -556,11 +556,13 @@
                                             <Slider x:Name="PcBarCornerSlider" Minimum="0" Maximum="30" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
                                         </StackPanel>
                                     </Grid>
+                                    <TextBlock x:Name="PcBarBoxHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="İpucu: &quot;Altyazıyı Konumlandır&quot;a basıp kutuyu kenarından tutarak istediğin boyuta çekebilir, ortasından tutup istediğin yere taşıyabilirsin." />
                                 </StackPanel>
                             </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                 <Button Content="Ekrana &amp; TV'ye Test Gönder" Click="OnTestSubtitle" Style="{StaticResource TintButton}" Margin="0,0,8,0" />
-                                <Button Content="Altyazıyı Konumlandır" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="3 monitörlü veya özel kurulumlarda altyazıyı istediğiniz ekrana sürükleyin" />
+                                <Button Content="Altyazıyı Konumlandır" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="Ekranda bir kutu açılır: kenarından ya da köşesinden tutup çekerek boyutunu, ortasından tutup sürükleyerek yerini ver; çift tıklayınca kaydedilir. Kutu açıkken yukarıdaki kaydırıcılar da işler." />
                             </StackPanel>
 
                             <!-- CANLI TV ÖNİZLEME (16:9 Ekran Çerçevesi) -->

@@ -75,12 +75,15 @@ public partial class MainView : UserControl
             Dispatcher.BeginInvoke(UpdatePatchUi);
         };
         CommunityPatchManager.Shared.PatchesUpdated += patchUpdatedHandler;
+        // Altyazı kutusu fareyle yeniden çizilince (çift tık) ayar kaydedilir
+        DesktopSubtitleOverlay.BarEdited += OnOverlayBarEdited;
 
         Unloaded += (_, _) =>
         {
             controller.PropertyChanged -= OnChanged;
             connectionWatch.Stop();
             CommunityPatchManager.Shared.PatchesUpdated -= patchUpdatedHandler;
+            DesktopSubtitleOverlay.BarEdited -= OnOverlayBarEdited;
         };
 
         Refresh();
@@ -912,8 +915,9 @@ public partial class MainView : UserControl
         var was = loading;
         loading = true;
         PcBarOpacitySlider.Value = bar.Opacity;
-        // En sol (kaydırıcının alt sınırı) "Otomatik" demektir
-        PcBarWidthSlider.Value = bar.WidthPercent <= 0 ? PcBarWidthSlider.Minimum : bar.WidthPercent;
+        // En sol (kaydırıcının alt sınırı) "Otomatik" demektir. Kutu fareyle çizildiyse kaydırıcı onun genişliğini gösterir.
+        var width = bar.Box is { } box ? (int)Math.Round(box.Width * 100) : bar.WidthPercent;
+        PcBarWidthSlider.Value = width <= 0 ? PcBarWidthSlider.Minimum : Math.Clamp(width, PcBarWidthSlider.Minimum, PcBarWidthSlider.Maximum);
         PcBarPaddingSlider.Value = bar.Padding;
         PcBarCornerSlider.Value = bar.Corner;
         PcBarBorderCheck.IsChecked = bar.Border;
@@ -924,20 +928,41 @@ public partial class MainView : UserControl
     private void UpdatePcBarLabels(PcBarSettings bar)
     {
         PcBarOpacityLabel.Text = bar.Opacity == 0 ? "Yok" : $"%{bar.Opacity}";
-        PcBarWidthLabel.Text = bar.WidthPercent <= 0 ? "Otomatik" : $"%{bar.WidthPercent}";
+        PcBarWidthLabel.Text = bar.Box is { } box ? $"Elle · %{Math.Round(box.Width * 100)}" : bar.WidthPercent <= 0 ? "Otomatik" : $"%{bar.WidthPercent}";
         PcBarPaddingLabel.Text = $"{bar.Padding} px";
         PcBarCornerLabel.Text = $"{bar.Corner} px";
+        if (PcBarBoxHint != null)
+        {
+            PcBarBoxHint.Text = bar.Box is null
+                ? "İpucu: \"Altyazıyı Konumlandır\"a basıp kutuyu kenarından tutarak istediğin boyuta çekebilir, ortasından tutup istediğin yere taşıyabilirsin."
+                : "Barın yeri ve boyutu elle verildi: her satır tam o kutuda çıkar. Değiştirmek için \"Altyazıyı Konumlandır\", kendiliğinden yerleşime dönmek için \"Sıfırla\".";
+        }
     }
 
     private PcBarSettings ReadPcBar()
     {
+        var current = (controller.Settings.PcBar ?? new()).Normalized();
         var width = (int)Math.Round(PcBarWidthSlider.Value);
+        var box = current.Box;
+        var widthPercent = width < PcBarSettings.MinWidthPercent ? 0 : width;
+        if (box is not null)
+        {
+            // Kutu fareyle çizilmişken genişlik kaydırıcısı kutuyu ortasından genişletir ya da daraltır; yeri ve yüksekliği kalır.
+            // En sola ("Otomatik") çekilirse kutu bırakılır.
+            if (widthPercent == 0) box = null;
+            else if (Math.Abs(widthPercent - Math.Round(box.Width * 100)) >= 1)
+            {
+                var newWidth = widthPercent / 100.0;
+                box = box with { Left = box.Left + (box.Width - newWidth) / 2, Width = newWidth };
+            }
+        }
         return new PcBarSettings(
             Opacity: (int)Math.Round(PcBarOpacitySlider.Value),
-            WidthPercent: width < PcBarSettings.MinWidthPercent ? 0 : width,
+            WidthPercent: box is null ? widthPercent : current.WidthPercent,
             Padding: (int)Math.Round(PcBarPaddingSlider.Value),
             Corner: (int)Math.Round(PcBarCornerSlider.Value),
-            Border: PcBarBorderCheck.IsChecked == true).Normalized();
+            Border: PcBarBorderCheck.IsChecked == true,
+            Box: box).Normalized();
     }
 
     private void OnPcBar(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplyPcBar();
@@ -946,8 +971,12 @@ public partial class MainView : UserControl
 
     private void OnPcBarReset(object sender, RoutedEventArgs e)
     {
-        ShowPcBar(new PcBarSettings());
-        ApplyPcBar();
+        // Konumlandırma kutusu açıksa önce kapanır (kaydedeceği kutu hemen ardından silinir)
+        if (DesktopSubtitleOverlay.IsPositioning) DesktopSubtitleOverlay.FinishPositioning();
+        var defaults = new PcBarSettings();
+        controller.Settings = controller.Settings with { PcBar = defaults };
+        DesktopSubtitleOverlay.Bar = defaults;
+        ShowPcBar(defaults);
     }
 
     private void ApplyPcBar()
@@ -958,9 +987,19 @@ public partial class MainView : UserControl
         if (bar == controller.Settings.PcBar) return;
         controller.Settings = controller.Settings with { PcBar = bar };
         DesktopSubtitleOverlay.Bar = bar;
-        // Ayar değişirken sonucu görmek için ekranda kısa bir örnek satır (katman açıksa)
-        if (DesktopSubtitleOverlay.IsOverlayEnabled)
+        // Ayar değişirken sonucu görmek için ekranda kısa bir örnek satır (katman açıksa; konumlandırma kutusu açıkken
+        // değişiklik zaten kutunun kendisinde görünür)
+        if (DesktopSubtitleOverlay.IsOverlayEnabled && !DesktopSubtitleOverlay.IsPositioning)
             DesktopSubtitleOverlay.Display("Örnek altyazı: bar böyle görünecek.", 2500, controller.Settings.Style, controller.LastSubtitleBox);
+    }
+
+    /// <summary>Kullanıcı kutuyu fareyle çizip çift tıkladı: yeni yer ve boyut kaydedilir, kaydırıcılar ona göre gösterilir.</summary>
+    private void OnOverlayBarEdited(PcBarSettings bar)
+    {
+        controller.Settings = controller.Settings with { PcBar = bar };
+        ShowPcBar(bar);
+        if (DesktopSubtitleOverlay.IsOverlayEnabled)
+            DesktopSubtitleOverlay.Display("Örnek altyazı: bar bundan sonra burada çıkacak.", 3000, controller.Settings.Style, controller.LastSubtitleBox);
     }
 
     private void OnDragOverlayPosition(object sender, RoutedEventArgs e)

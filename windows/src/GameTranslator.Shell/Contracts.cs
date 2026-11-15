@@ -127,7 +127,12 @@ public sealed record UserSettings
 /// <param name="Padding">Yazının üstünde ve altında kalan boşluk, piksel; barın yüksekliğini belirler.</param>
 /// <param name="Corner">Köşe yuvarlaklığı, piksel.</param>
 /// <param name="Border">Barın çevresindeki ince mavi çizgi.</param>
-public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int Padding = 12, int Corner = 12, bool Border = true)
+/// <param name="Box">
+/// Kullanıcının fareyle çizdiği yer ve boyut ("Altyazıyı Konumlandır"da kenarlardan çekerek). Doluysa şeffaf katmandaki
+/// bar her satırda tam bu alanda çıkar (yazı içine sığmazsa aşağı yukarı eşit büyür); <paramref name="WidthPercent"/>
+/// ve yerleşim ayarı o zaman kullanılmaz. Null: yer ve boyut kendiliğinden.
+/// </param>
+public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int Padding = 12, int Corner = 12, bool Border = true, PcBarBox? Box = null)
 {
     public const int MinWidthPercent = 20;
 
@@ -138,7 +143,25 @@ public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int P
         WidthPercent = WidthPercent <= 0 ? 0 : Math.Clamp(WidthPercent, MinWidthPercent, 100),
         Padding = Math.Clamp(Padding, 0, 60),
         Corner = Math.Clamp(Corner, 0, 30),
+        Box = Box?.Normalized(),
     };
+}
+
+/// <summary>
+/// Barın elle verilen yeri ve boyutu, hedef ekranın çalışma alanına oranla (0–1; ikinci monitöre taşınmışsa aralığın
+/// dışına çıkabilir). Oran olarak saklanır ki çözünürlük değişince bar aynı yerde kalsın.
+/// </summary>
+public sealed record PcBarBox(double Left, double Top, double Width, double Height)
+{
+    public const double MinWidth = 0.06, MinHeight = 0.025;
+
+    /// <summary>Sayı olmayan ya da anlamsız değerler atılır (null döner); boyut alt ve üst sınıra çekilir.</summary>
+    public PcBarBox? Normalized()
+    {
+        if (!double.IsFinite(Left) || !double.IsFinite(Top) || !double.IsFinite(Width) || !double.IsFinite(Height)) return null;
+        if (Width <= 0 || Height <= 0 || Math.Abs(Left) > 8 || Math.Abs(Top) > 8) return null;
+        return this with { Width = Math.Clamp(Width, MinWidth, 1.5), Height = Math.Clamp(Height, MinHeight, 1.0) };
+    }
 }
 
 /// <summary>Tek seferlik çevirinin sonucunun gösterileceği yer.</summary>

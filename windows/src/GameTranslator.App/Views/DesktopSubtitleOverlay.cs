@@ -39,8 +39,6 @@ public sealed class DesktopSubtitleOverlay : Window
 
     private static DesktopSubtitleOverlay? _instance;
     private static bool _enabled = false; // Varsayılan olarak kapalı (kullanıcı isterse açar)
-    private static double? _customLeft;
-    private static double? _customTop;
     private static Rect? _targetMonitorRect;
     private static bool _isPositioningMode;
     private static GameTranslator.Shell.PcBarSettings _bar = new();
@@ -55,12 +53,72 @@ public sealed class DesktopSubtitleOverlay : Window
             if (Application.Current == null) return;
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
-                if (_instance is not { } w || _isPositioningMode) return;
+                if (_instance is not { } w) return;
                 w.ApplyBar();
-                if (w.Visibility == Visibility.Visible) w.UpdatePosition(w._lastStyle, w._lastBox);
+                // Konumlandırma kutusu açıkken de kaydırıcılar işler: görünüm hemen değişir, genişlik kutuyu yeniden boyutlar
+                if (_isPositioningMode) w.ApplyBarWhilePositioning();
+                else if (w.Visibility == Visibility.Visible) w.UpdatePosition(w._lastStyle, w._lastBox);
             });
         }
     }
+
+    /// <summary>
+    /// Kullanıcı konumlandırmayı bitirdi (çift tık): barın yeni yeri ve boyutu ayarlara yazılmalıdır. Arayüz iş
+    /// parçacığında çağrılır.
+    /// </summary>
+    public static event Action<GameTranslator.Shell.PcBarSettings>? BarEdited;
+
+    /// <summary>Konumlandırma kutusu açık mı.</summary>
+    public static bool IsPositioning => _isPositioningMode;
+
+    /// <summary>Konumlandırmayı bitirir ve kaydeder (çift tıkla aynı).</summary>
+    public static void FinishPositioning()
+    {
+        if (Application.Current == null) return;
+        Application.Current.Dispatcher.Invoke(() => _instance?.DisableDragMode());
+    }
+
+    /// <summary>Barın hangi kenarından ya da köşesinden tutulduğu.</summary>
+    [Flags]
+    public enum Grip { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, Move = 16 }
+
+    /// <summary>Farenin kutudaki yerine göre tutamaç: kenara <paramref name="edge"/> pikselden yakınsa o kenar(lar), değilse taşıma.</summary>
+    public static Grip GripAt(Point point, Size size, double edge = 14)
+    {
+        // Küçük kutuda kenar şeritleri ortayı yutmasın: orta üçte bir her zaman taşıma kalır
+        double ex = Math.Min(edge, size.Width / 3), ey = Math.Min(edge, size.Height / 3);
+        var grip = Grip.None;
+        if (point.X <= ex) grip |= Grip.Left; else if (point.X >= size.Width - ex) grip |= Grip.Right;
+        if (point.Y <= ey) grip |= Grip.Top; else if (point.Y >= size.Height - ey) grip |= Grip.Bottom;
+        return grip == Grip.None ? Grip.Move : grip;
+    }
+
+    /// <summary>
+    /// Sürükleme sonucu yeni dikdörtgen: tutulan kenar fareyle gider, karşı kenar yerinde kalır; taşımada boyut değişmez.
+    /// En küçük boyutun altına inilmez (kenar, karşı kenara <paramref name="min"/> kadar yaklaşınca durur).
+    /// </summary>
+    public static Rect Resize(Rect start, Grip grip, Vector delta, Size min)
+    {
+        if (grip.HasFlag(Grip.Move)) return new Rect(start.X + delta.X, start.Y + delta.Y, start.Width, start.Height);
+        double left = start.Left, top = start.Top, right = start.Right, bottom = start.Bottom;
+        if (grip.HasFlag(Grip.Left)) left = Math.Min(left + delta.X, right - min.Width);
+        if (grip.HasFlag(Grip.Right)) right = Math.Max(right + delta.X, left + min.Width);
+        if (grip.HasFlag(Grip.Top)) top = Math.Min(top + delta.Y, bottom - min.Height);
+        if (grip.HasFlag(Grip.Bottom)) bottom = Math.Max(bottom + delta.Y, top + min.Height);
+        return new Rect(left, top, right - left, bottom - top);
+    }
+
+    private static Cursor CursorFor(Grip grip) => grip switch
+    {
+        Grip.Left or Grip.Right => Cursors.SizeWE,
+        Grip.Top or Grip.Bottom => Cursors.SizeNS,
+        Grip.Left | Grip.Top or Grip.Right | Grip.Bottom => Cursors.SizeNWSE,
+        Grip.Right | Grip.Top or Grip.Left | Grip.Bottom => Cursors.SizeNESW,
+        _ => Cursors.SizeAll,
+    };
+
+    private static Rect WorkArea() => _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
+        SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
 
     public static void SetTargetMonitor(int left, int top, int width, int height)
     {
@@ -127,15 +185,14 @@ public sealed class DesktopSubtitleOverlay : Window
         });
     }
 
+    /// <summary>Elle verilen yer ve boyutu siler; bar yeniden kendiliğinden yerleşir.</summary>
     public static void ResetPosition()
     {
-        _customLeft = null;
-        _customTop = null;
+        if (_bar.Box is null) return;
+        var cleared = _bar with { Box = null };
+        Bar = cleared;
         if (Application.Current == null) return;
-        Application.Current.Dispatcher.Invoke(() =>
-        {
-            _instance?.UpdatePosition();
-        });
+        Application.Current.Dispatcher.Invoke(() => BarEdited?.Invoke(cleared));
     }
 
     public static void Clear()
@@ -173,6 +230,7 @@ public sealed class DesktopSubtitleOverlay : Window
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
             LineHeight = 36,
             Effect = new DropShadowEffect
             {
@@ -205,6 +263,9 @@ public sealed class DesktopSubtitleOverlay : Window
         };
 
         MouseDown += OnWindowMouseDown;
+        MouseMove += OnWindowMouseMove;
+        MouseUp += OnWindowMouseUp;
+        LostMouseCapture += (_, _) => _grip = Grip.None;
 
         SourceInitialized += (_, _) =>
         {
@@ -235,29 +296,79 @@ public sealed class DesktopSubtitleOverlay : Window
         catch { }
     }
 
+    private static readonly Size MinBox = new(160, 44);
+    private Grip _grip;
+    private Point _gripStart;
+    private Rect _gripRect;
+
     private void EnableDragMode()
     {
+        if (_isPositioningMode) return;
         _isPositioningMode = true;
         _timer.Stop();
         ApplyClickThrough(false);
 
-        Cursor = Cursors.SizeAll;
-        _container.BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)); // Parlak Neon Mavi
-        _container.BorderThickness = new Thickness(2.5);
         _subtitleText.Foreground = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
-        _subtitleText.Text = "📍 GameTranslator: Altyazıyı istediğiniz ekrana/yere sürükleyin\n(Sabitlemek için buraya çift tıklayın)";
+        _subtitleText.Text = "Kenarından ya da köşesinden tutup çek: boyut · ortasından tutup sürükle: yer\nKaydetmek için çift tıkla";
+        ApplyBar();
+        ApplyPositioningLook();
 
-        UpdatePosition();
+        // Kutu pencerenin tamamını doldurur; pencere boyutu fareyle verilir
+        _container.Width = double.NaN;
+        _container.MinWidth = 0;
+        _container.MinHeight = 0;
+        var work = WorkArea();
+        if (_bar.Box is { } saved)
+        {
+            Width = Math.Max(MinBox.Width, saved.Width * work.Width);
+            Height = Math.Max(MinBox.Height, saved.Height * work.Height);
+            Left = work.Left + saved.Left * work.Width;
+            Top = work.Top + saved.Top * work.Height;
+        }
+        else
+        {
+            // İlk kez: yazının sığacağı, rahat tutulur bir kutu; alt ortada (ya da kaydırıcıdaki genişlikte)
+            Width = _bar.WidthPercent > 0 ? work.Width * _bar.WidthPercent / 100.0 : Math.Min(work.Width * 0.6, 900);
+            Height = Math.Max(96, _bar.Padding * 2 + 70);
+            Left = work.Left + (work.Width - Width) / 2;
+            Top = work.Bottom - Height - Math.Max(40, work.Height * 0.07);
+        }
         Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Konumlandırma kutusunun belirgin çerçevesi (kullanıcının çerçeve ayarı ne olursa olsun görünür).</summary>
+    private void ApplyPositioningLook()
+    {
+        _container.BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+        _container.BorderThickness = new Thickness(2.5);
+        // Zemin tamamen saydamsa kutu fareyle tutulamaz: en az hafif bir zemin
+        if (_container.Background is SolidColorBrush { Color.A: < 40 } faint)
+            _container.Background = new SolidColorBrush(Color.FromArgb(40, faint.Color.R, faint.Color.G, faint.Color.B));
+    }
+
+    /// <summary>Konumlandırma açıkken kaydırıcı oynadı: görünüm zaten uygulandı; genişlik kaydırıcısı kutuyu ortasından yeniden boyutlar.</summary>
+    private void ApplyBarWhilePositioning()
+    {
+        ApplyPositioningLook();
+        if (_bar.WidthPercent <= 0 || _grip != Grip.None) return;
+        var work = WorkArea();
+        var width = Math.Max(MinBox.Width, work.Width * _bar.WidthPercent / 100.0);
+        if (Math.Abs(width - Width) < 1) return;
+        Left += (Width - width) / 2;
+        Width = width;
     }
 
     private void DisableDragMode()
     {
         if (!_isPositioningMode) return;
         _isPositioningMode = false;
+        _grip = Grip.None;
+        if (IsMouseCaptured) ReleaseMouseCapture();
 
-        _customLeft = Left;
-        _customTop = Top;
+        // Kutunun yeri ve boyutu, ekranın çalışma alanına oranla ayarlara yazılır
+        var work = WorkArea();
+        var box = new GameTranslator.Shell.PcBarBox((Left - work.Left) / work.Width, (Top - work.Top) / work.Height, Width / work.Width, Height / work.Height).Normalized();
+        _bar = (_bar with { Box = box }).Normalized();
 
         Cursor = Cursors.Arrow;
         ApplyBar();
@@ -265,11 +376,12 @@ public sealed class DesktopSubtitleOverlay : Window
 
         ApplyClickThrough(true);
         HideText();
+        BarEdited?.Invoke(_bar);
     }
 
     private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!_isPositioningMode) return;
+        if (!_isPositioningMode || e.ChangedButton != MouseButton.Left) return;
 
         if (e.ClickCount == 2)
         {
@@ -277,16 +389,42 @@ public sealed class DesktopSubtitleOverlay : Window
             return;
         }
 
-        if (e.ChangedButton == MouseButton.Left)
+        var point = e.GetPosition(this);
+        _grip = GripAt(point, new Size(ActualWidth, ActualHeight));
+        // Pencere sürüklerken yer değiştirdiği için fare konumu ekran koordinatında tutulur
+        _gripStart = new Point(Left + point.X, Top + point.Y);
+        _gripRect = new Rect(Left, Top, Width, Height);
+        CaptureMouse();
+    }
+
+    private void OnWindowMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isPositioningMode) return;
+        var point = e.GetPosition(this);
+        if (_grip == Grip.None)
         {
-            try
-            {
-                DragMove();
-                _customLeft = Left;
-                _customTop = Top;
-            }
-            catch { }
+            Cursor = CursorFor(GripAt(point, new Size(ActualWidth, ActualHeight)));
+            return;
         }
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _grip = Grip.None;
+            ReleaseMouseCapture();
+            return;
+        }
+        var now = new Point(Left + point.X, Top + point.Y);
+        var rect = Resize(_gripRect, _grip, now - _gripStart, MinBox);
+        Left = rect.Left;
+        Top = rect.Top;
+        Width = rect.Width;
+        Height = rect.Height;
+    }
+
+    private void OnWindowMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || _grip == Grip.None) return;
+        _grip = Grip.None;
+        ReleaseMouseCapture();
     }
 
     private void ShowText(string text, int durationMs, SubtitleStyle? style, GameTranslator.Core.TextBox? box)
@@ -348,14 +486,36 @@ public sealed class DesktopSubtitleOverlay : Window
 
     private void UpdatePosition(SubtitleStyle? style = null, GameTranslator.Core.TextBox? box = null)
     {
-        Rect work = _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+        // Konumlandırma kutusu açıkken boyut ve yer fareyle verilir
+        if (_isPositioningMode) return;
+        Rect work = WorkArea();
+
+        // Kullanıcı kutuyu fareyle çizdiyse bar her satırda tam orada ve o boyutta çıkar
+        if (_bar.Box is { } manual)
+        {
+            double boxWidth = Math.Max(MinBox.Width, manual.Width * work.Width), boxHeight = Math.Max(MinBox.Height, manual.Height * work.Height);
+            _container.Width = boxWidth;
+            _container.MinWidth = 0;
+            _container.MinHeight = boxHeight;
+            _subtitleText.InvalidateMeasure();
+            _container.InvalidateMeasure();
+            _container.Measure(new Size(boxWidth, double.PositiveInfinity));
+            // Yazı kutuya sığmıyorsa (çok satır) bar kutunun ortasından yukarı ve aşağı eşit büyür
+            var neededHeight = Math.Max(boxHeight, Math.Ceiling(_container.DesiredSize.Height));
+            Width = boxWidth;
+            Height = neededHeight;
+            Left = work.Left + manual.Left * work.Width;
+            Top = work.Top + manual.Top * work.Height - (neededHeight - boxHeight) / 2;
+            return;
+        }
+        _container.MinHeight = 0;
 
         // Genişlik elle verildiyse bar o kadar olur; yoksa yazıya (örtmede İngilizce satıra) göre
-        bool fixedWidth = _bar.WidthPercent > 0 && !_isPositioningMode;
+        bool fixedWidth = _bar.WidthPercent > 0;
         double maxWidth = fixedWidth ? work.Width : Math.Max(1200, work.Width * 0.85);
         _container.Width = fixedWidth ? Math.Min(work.Width, work.Width * _bar.WidthPercent / 100.0) : double.NaN;
         // Örtmede bar en az İngilizce satır kadar geniştir (genişlik elle verilmediyse)
-        bool cover = !fixedWidth && !_isPositioningMode && box.HasValue && style?.Placement == SubtitlePlacement.Cover;
+        bool cover = !fixedWidth && box.HasValue && style?.Placement == SubtitlePlacement.Cover;
         _container.MinWidth = cover ? Math.Min(maxWidth, Math.Max(420, (box!.Value.Right - box.Value.Left) * work.Width + 40)) : 0;
 
         // Pencere boyutu barın ölçüsünden ELLE verilir. İçeriğe göre kendiliğinden boyutlanma (SizeToContent) gizliyken
@@ -367,13 +527,6 @@ public sealed class DesktopSubtitleOverlay : Window
         var desiredHeight = Math.Ceiling(_container.DesiredSize.Height);
         Width = Math.Max(1, desiredWidth);
         Height = Math.Max(1, desiredHeight);
-
-        if (_customLeft.HasValue && _customTop.HasValue)
-        {
-            Left = _customLeft.Value;
-            Top = _customTop.Value;
-            return;
-        }
 
         if (box.HasValue)
         {
