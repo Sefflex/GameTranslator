@@ -129,6 +129,29 @@ public class SubtitleServerTests
         Assert.Contains("event: subtitle", await ReadLines(reader, "event: clear"));
     }
 
+    /// TV ile OBS katmanı birbirinin yerine geçmez: ikisi de bağlıyken aynı altyazı ikisine de gider (yayıncı hem TV'de
+    /// oynar hem yayına altyazı koyar). Kurulumda hangisinin seçildiği gönderimi değiştirmez.
+    [Fact]
+    public async Task TvAndObsBothGetTheSameSubtitle()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        using var tv = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var obs = await Http.GetAsync($"http://127.0.0.1:{port}/events?viewer=obs", HttpCompletionOption.ResponseHeadersRead);
+        using var secondObs = await Http.GetAsync($"http://127.0.0.1:{port}/events?viewer=obs", HttpCompletionOption.ResponseHeadersRead);
+        await WaitUntil(() => server.ConnectedClients == 1);
+        await Task.Delay(200);
+        server.SendSubtitle("Merhaba", 4000, new TextBox(0.3, 0.8, 0.7, 0.86));
+        server.Clear();
+
+        foreach (var stream in new[] { tv, obs, secondObs })
+        {
+            using var reader = new StreamReader(await stream.Content.ReadAsStreamAsync());
+            var lines = await ReadLines(reader, "event: clear");
+            Assert.Contains(lines, l => l.StartsWith("data:") && l.Contains("\"text\":\"Merhaba\""));
+        }
+    }
+
     /// Altyazı yalnız bilgisayar ekranındayken TV'ye altyazı gitmez; OBS katmanı ve dublaj sesi gitmeye devam eder.
     [Fact]
     public async Task SubtitlesSkipTvsWhenTvOutputIsOff()

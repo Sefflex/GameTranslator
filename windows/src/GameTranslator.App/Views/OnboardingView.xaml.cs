@@ -535,8 +535,11 @@ public partial class OnboardingView : UserControl
 
     private void OnCopyObsUrl(object sender, RoutedEventArgs e)
     {
-        Clipboard.SetText("http://localhost:8787/obs");
-        MessageBox.Show("OBS URL adresi panoya kopyalandı:\nhttp://localhost:8787/obs", "Kopyalandı", MessageBoxButton.OK, MessageBoxImage.Information);
+        // 8787 başka bir programdaysa sunucu başka porttadır; gösterilen ve kopyalanan adres gerçek port olmalı
+        var url = $"http://localhost:{controller.ServerPort}/obs";
+        ObsUrlText.Text = url;
+        Clipboard.SetText(url);
+        MessageBox.Show("OBS URL adresi panoya kopyalandı:\n" + url, "Kopyalandı", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private async void OnSaveSamsung(object sender, RoutedEventArgs e)

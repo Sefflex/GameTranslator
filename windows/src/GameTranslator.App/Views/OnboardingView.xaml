@@ -399,7 +399,7 @@
                                 <TextBlock Text="Bilgisayar ekranı seçildi" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource successBrush}" Margin="0,0,0,4" />
                                 <TextBlock Text="TV kurman gerekmez. OBS kullanıyorsan şu adresi tarayıcı kaynağı olarak ekle:" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,8" />
                                 <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="http://localhost:8787/obs" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="ObsUrlText" Text="http://localhost:8787/obs" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                   <Button Content="Adresi kopyala" HorizontalAlignment="Right" Click="OnCopyObsUrl" Style="{StaticResource PillButton}" />
                                 </Grid>
                             </StackPanel>
