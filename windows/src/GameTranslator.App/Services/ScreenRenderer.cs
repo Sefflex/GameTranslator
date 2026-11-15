@@ -42,6 +42,7 @@ public static class ScreenRenderer
                 Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}.png"));
             }
             Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
+            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}.png"));
             // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
             Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
             Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}.png"));

@@ -506,6 +506,58 @@
                                     <CheckBox x:Name="MutePcCheck" Content="PC Sesini Kapat" Checked="OnMutePc" Unchecked="OnMutePc" Margin="0,5,22,5" IsChecked="True" />
                                 </WrapPanel>
                             </Border>
+                            <!-- PC altyazı barı (yalnız bilgisayar ekranındaki altyazı; TV'ye gitmez) -->
+                            <Border Style="{StaticResource Glass}" Padding="16,10,16,12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock Text="PC altyazı barı" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" ToolTip="Bilgisayar ekranında gösterilen altyazının arkasındaki zemin. TV'deki altyazıyı etkilemez." />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <CheckBox x:Name="PcBarBorderCheck" Content="Çerçeve" Checked="OnPcBarToggle" Unchecked="OnPcBarToggle" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                            <Button Content="Sıfırla" Click="OnPcBarReset" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Grid.Column="0" Grid.Row="0">
+                                            <Grid Margin="0,0,0,2">
+                                                <TextBlock Text="Opaklık" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarOpacityLabel" Text="%90" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider x:Name="PcBarOpacitySlider" Minimum="0" Maximum="100" Value="90" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="0: bar yok, yalnız gölgeli yazı" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Grid.Row="0">
+                                            <Grid Margin="0,0,0,2">
+                                                <TextBlock Text="Genişlik" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarWidthLabel" Text="Otomatik" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider x:Name="PcBarWidthSlider" Minimum="15" Maximum="100" Value="15" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="En solda: yazıya göre kendiliğinden. Sağa çektikçe ekranın yüzdesi kadar sabit genişlik." />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="0" Grid.Row="2">
+                                            <Grid Margin="0,0,0,2">
+                                                <TextBlock Text="Yükseklik (boşluk)" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarPaddingLabel" Text="12 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider x:Name="PcBarPaddingSlider" Minimum="0" Maximum="60" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Grid.Row="2">
+                                            <Grid Margin="0,0,0,2">
+                                                <TextBlock Text="Köşe yuvarlaklığı" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarCornerLabel" Text="12 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider x:Name="PcBarCornerSlider" Minimum="0" Maximum="30" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                 <Button Content="Ekrana &amp; TV'ye Test Gönder" Click="OnTestSubtitle" Style="{StaticResource TintButton}" Margin="0,0,8,0" />
                                 <Button Content="Altyazıyı Konumlandır" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="3 monitörlü veya özel kurulumlarda altyazıyı istediğiniz ekrana sürükleyin" />

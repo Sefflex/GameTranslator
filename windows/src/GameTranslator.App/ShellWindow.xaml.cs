@@ -40,6 +40,7 @@ public partial class ShellWindow : Window
         Action<string, int, GameTranslator.Core.TextBox?> overlayHandler = (text, ms, box) => DesktopSubtitleOverlay.Display(text, ms, controller.Settings.Style, box);
         controller.LiveSubtitleShown += overlayHandler;
         controller.SubtitlesCleared += DesktopSubtitleOverlay.Clear;
+        DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
         DesktopSubtitleOverlay.Initialize();
         Closed += (_, _) =>
         {

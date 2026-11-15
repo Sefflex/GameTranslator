@@ -43,6 +43,24 @@ public sealed class DesktopSubtitleOverlay : Window
     private static double? _customTop;
     private static Rect? _targetMonitorRect;
     private static bool _isPositioningMode;
+    private static GameTranslator.Shell.PcBarSettings _bar = new();
+
+    /// <summary>Barın görünümü (opaklık, genişlik, yükseklik, köşe, çerçeve); değişince açık altyazıya hemen uygulanır.</summary>
+    public static GameTranslator.Shell.PcBarSettings Bar
+    {
+        get => _bar;
+        set
+        {
+            _bar = (value ?? new()).Normalized();
+            if (Application.Current == null) return;
+            Application.Current.Dispatcher.BeginInvoke(() =>
+            {
+                if (_instance is not { } w || _isPositioningMode) return;
+                w.ApplyBar();
+                if (w.Visibility == Visibility.Visible) w.UpdatePosition(w._lastStyle, w._lastBox);
+            });
+        }
+    }
 
     public static void SetTargetMonitor(int left, int top, int width, int height)
     {
@@ -52,6 +70,8 @@ public sealed class DesktopSubtitleOverlay : Window
     private readonly TextBlock _subtitleText;
     private readonly Border _container;
     private readonly DispatcherTimer _timer;
+    private SubtitleStyle? _lastStyle;
+    private GameTranslator.Core.TextBox? _lastBox;
 
     public static bool IsOverlayEnabled
     {
@@ -175,6 +195,7 @@ public sealed class DesktopSubtitleOverlay : Window
         };
 
         Content = _container;
+        ApplyBar();
         Visibility = Visibility.Collapsed;
 
         _timer = new DispatcherTimer();
@@ -239,8 +260,7 @@ public sealed class DesktopSubtitleOverlay : Window
         _customTop = Top;
 
         Cursor = Cursors.Arrow;
-        _container.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x38, 0x75, 0xE8));
-        _container.BorderThickness = new Thickness(1.5);
+        ApplyBar();
         _subtitleText.Foreground = Brushes.White;
 
         ApplyClickThrough(true);
@@ -273,7 +293,10 @@ public sealed class DesktopSubtitleOverlay : Window
     {
         if (_isPositioningMode) return;
 
+        _lastStyle = style;
+        _lastBox = box;
         ApplyStyle(style);
+        ApplyBar();
         _subtitleText.Text = text;
 
         UpdatePosition(style, box);
@@ -301,11 +324,18 @@ public sealed class DesktopSubtitleOverlay : Window
         _subtitleText.FontSize = targetSize;
         _subtitleText.LineHeight = targetSize * 1.3;
         _subtitleText.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
+    }
 
-        // Arka plan opaklığı (Cover seçildiyse İngilizce altyazıyı tamamen örtmek için en az %90 opaklık)
-        int minAlpha = style.Placement == SubtitlePlacement.Cover ? 230 : 40;
-        byte alpha = (byte)Math.Clamp(Math.Max(minAlpha, (style.Background * 255) / 100), 40, 255);
+    /// <summary>Barın opaklığı, yüksekliği, köşesi ve çerçevesi; genişlik <see cref="UpdatePosition"/> içinde verilir.</summary>
+    private void ApplyBar()
+    {
+        var bar = _bar;
+        byte alpha = (byte)Math.Round(bar.Opacity * 255 / 100.0);
         _container.Background = new SolidColorBrush(Color.FromArgb(alpha, 0x0A, 0x0E, 0x17));
+        _container.CornerRadius = new CornerRadius(bar.Corner);
+        _container.Padding = new Thickness(24, bar.Padding, 24, bar.Padding + 2);
+        _container.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x38, 0x75, 0xE8));
+        _container.BorderThickness = new Thickness(bar.Border ? 1.5 : 0);
     }
 
     private void HideText()
@@ -316,8 +346,16 @@ public sealed class DesktopSubtitleOverlay : Window
 
     private void UpdatePosition(SubtitleStyle? style = null, GameTranslator.Core.TextBox? box = null)
     {
+        Rect work = _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+
+        // Genişlik elle verildiyse bar o kadar olur; yoksa yazıya (örtmede İngilizce satıra) göre
+        bool fixedWidth = _bar.WidthPercent > 0 && !_isPositioningMode;
+        MaxWidth = fixedWidth ? Math.Max(MaxWidth, work.Width) : Math.Max(1200, work.Width * 0.85);
+        _container.Width = fixedWidth ? work.Width * _bar.WidthPercent / 100.0 : double.NaN;
+        if (fixedWidth) _container.MinWidth = 0;
+
         Measure(new Size(MaxWidth, double.PositiveInfinity));
-        var desiredWidth = Math.Max(ActualWidth, DesiredSize.Width);
+        var desiredWidth = fixedWidth ? DesiredSize.Width : Math.Max(ActualWidth, DesiredSize.Width);
         var desiredHeight = Math.Max(ActualHeight, DesiredSize.Height);
 
         if (_customLeft.HasValue && _customTop.HasValue)
@@ -326,8 +364,6 @@ public sealed class DesktopSubtitleOverlay : Window
             Top = _customTop.Value;
             return;
         }
-
-        Rect work = _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
 
         if (box.HasValue)
         {
@@ -341,7 +377,7 @@ public sealed class DesktopSubtitleOverlay : Window
                 // Orijinal altyazının tam üstüne oturup onu tamamen kapatır (MORT gibi)
                 double originalCenterY = work.Top + (((b.Top + b.Bottom) / 2.0) * work.Height);
                 Top = Math.Clamp(originalCenterY - (desiredHeight / 2.0), work.Top, Math.Max(work.Top, work.Bottom - desiredHeight));
-                _container.MinWidth = Math.Max(420, (b.Right - b.Left) * work.Width + 40);
+                if (!fixedWidth) _container.MinWidth = Math.Max(420, (b.Right - b.Left) * work.Width + 40);
                 return;
             }
             else if (style?.Placement == SubtitlePlacement.Above)

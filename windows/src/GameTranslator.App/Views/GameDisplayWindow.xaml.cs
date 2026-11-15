@@ -191,10 +191,14 @@ public sealed partial class GameDisplayWindow : Window
         SubtitleTextBlock.LineHeight = targetSize * 1.35;
         SubtitleTextBlock.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
 
-        // Orijinal altyazının üstünü tamamen örtmek için en az %96 opak siyah zemin
-        int minAlpha = style.Placement == SubtitlePlacement.Cover ? 248 : 40;
-        byte alpha = (byte)Math.Clamp(Math.Max(minAlpha, (style.Background * 255) / 100), 40, 255);
+        // Bar: kullanıcının "PC altyazı barı" ayarları (yerleşim ne olursa olsun)
+        var bar = (controller.Settings.PcBar ?? new()).Normalized();
+        byte alpha = (byte)Math.Round(bar.Opacity * 255 / 100.0);
         SubtitleContainer.Background = new SolidColorBrush(Color.FromArgb(alpha, 0x04, 0x06, 0x0B));
+        SubtitleContainer.CornerRadius = new CornerRadius(bar.Corner);
+        SubtitleContainer.BorderThickness = new Thickness(bar.Border ? 1 : 0);
+        SubtitleContainer.Padding = new Thickness(20, Math.Max(0, bar.Padding - 4), 20, Math.Max(0, bar.Padding - 2));
+        double extraHeight = (bar.Padding - 12) * 2;
 
         var targetBox = box ?? (controller.Settings.Region is { } r
             ? new TextBox(r.Left, r.Top, r.Right, r.Bottom)
@@ -217,8 +221,11 @@ public sealed partial class GameDisplayWindow : Window
 
                 // Genişlik ve yatay konum: orijinal altyazının merkezine tam oturacak şekilde
                 double targetCenterX = renderedX + (((targetBox.Left + targetBox.Right) / 2.0) * renderedW);
-                double boxWidth = Math.Max(560, (targetBox.Right - targetBox.Left) * renderedW + 60);
+                double boxWidth = bar.WidthPercent > 0
+                    ? renderedW * bar.WidthPercent / 100.0
+                    : Math.Max(560, (targetBox.Right - targetBox.Left) * renderedW + 60);
                 boxWidth = Math.Min(winW - 20, boxWidth);
+                SubtitleContainer.MaxWidth = double.PositiveInfinity;
                 SubtitleContainer.Width = boxWidth;
                 SubtitleContainer.HorizontalAlignment = HorizontalAlignment.Left;
                 double leftMargin = Math.Clamp(targetCenterX - (boxWidth / 2.0), renderedX, Math.Max(renderedX, renderedX + renderedW - boxWidth));
@@ -229,7 +236,8 @@ public sealed partial class GameDisplayWindow : Window
                     SubtitleContainer.VerticalAlignment = VerticalAlignment.Top;
                     double originalCenterY = renderedY + (((targetBox.Top + targetBox.Bottom) / 2.0) * renderedH);
                     double origHeight = (targetBox.Bottom - targetBox.Top) * renderedH;
-                    double boxHeight = Math.Max(Math.Max(70, origHeight + 20), targetSize * 2.2);
+                    double boxHeight = Math.Max(Math.Max(Math.Max(70, origHeight + 20), targetSize * 2.2) + extraHeight, targetSize * 1.5);
+                    boxHeight = Math.Min(boxHeight, winH - 20);
                     SubtitleContainer.Height = boxHeight;
                     double topMargin = Math.Clamp(originalCenterY - (boxHeight / 2.0), 10, winH - boxHeight - 10);
                     SubtitleContainer.Margin = new Thickness(leftMargin, topMargin, 0, 0);
@@ -263,8 +271,8 @@ public sealed partial class GameDisplayWindow : Window
         SubtitleContainer.Height = double.NaN;
         int bottomMargin = Math.Max(30, (int)(winH * (style.BottomPercent / 100.0)));
         SubtitleContainer.Margin = new Thickness(0, 0, 0, bottomMargin);
-        SubtitleContainer.Width = double.NaN;
-        SubtitleContainer.MaxWidth = Math.Max(600, winW * 0.85);
+        SubtitleContainer.Width = bar.WidthPercent > 0 && winW > 100 ? Math.Min(winW - 20, winW * bar.WidthPercent / 100.0) : double.NaN;
+        SubtitleContainer.MaxWidth = bar.WidthPercent > 0 ? double.PositiveInfinity : Math.Max(600, winW * 0.85);
     }
 
     private void OnSubtitlesCleared()

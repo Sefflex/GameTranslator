@@ -60,6 +60,8 @@ public sealed record UserSettings
     /// <summary>Serbest alan çevirisinin (Num 5) sonucu nerede gösterilir.</summary>
     public ResultTarget FreeAreaTarget { get; init; } = ResultTarget.Tv;
     public SubtitleStyle Style { get; init; } = new();
+    /// <summary>Bilgisayar ekranında gösterilen altyazının arkasındaki barın görünümü (TV'ye gitmez).</summary>
+    public PcBarSettings PcBar { get; init; } = new();
     public string SourceLanguage { get; init; } = "en";
     public string TargetLanguage { get; init; } = "tr";
     public DubbingSettings Dubbing { get; init; } = new();
@@ -104,6 +106,29 @@ public sealed record UserSettings
         2 => this with { ExtraTarget2 = target },
         3 => this with { ExtraTarget3 = target },
         _ => this,
+    };
+}
+
+/// <summary>
+/// Bilgisayarda (şeffaf katman ve oyun penceresi) altyazının arkasındaki bar. Yerleşim ne olursa olsun buradaki
+/// değerler geçerlidir; "İngilizcenin üstünü örtsün" seçiliyken de opaklık kullanıcının verdiği kadardır.
+/// </summary>
+/// <param name="Opacity">Barın koyuluğu, yüzde (0: bar yok, yalnız gölgeli yazı).</param>
+/// <param name="WidthPercent">Barın genişliği, ekranın yüzdesi; 0 ise yazıya (örtmede İngilizce satıra) göre kendiliğinden.</param>
+/// <param name="Padding">Yazının üstünde ve altında kalan boşluk, piksel; barın yüksekliğini belirler.</param>
+/// <param name="Corner">Köşe yuvarlaklığı, piksel.</param>
+/// <param name="Border">Barın çevresindeki ince mavi çizgi.</param>
+public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int Padding = 12, int Corner = 12, bool Border = true)
+{
+    public const int MinWidthPercent = 20;
+
+    /// <summary>Elle düzenlenmiş ya da bozuk ayar dosyasındaki değerleri kullanılabilir aralığa çeker.</summary>
+    public PcBarSettings Normalized() => this with
+    {
+        Opacity = Math.Clamp(Opacity, 0, 100),
+        WidthPercent = WidthPercent <= 0 ? 0 : Math.Clamp(WidthPercent, MinWidthPercent, 100),
+        Padding = Math.Clamp(Padding, 0, 60),
+        Corner = Math.Clamp(Corner, 0, 30),
     };
 }
 

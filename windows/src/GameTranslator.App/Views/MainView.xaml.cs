@@ -104,6 +104,8 @@ public partial class MainView : UserControl
         BottomPercentSlider.Value = Math.Clamp(s.Style.BottomPercent, BottomPercentSlider.Minimum, BottomPercentSlider.Maximum);
         BottomPercentLabel.Text = $"%{Math.Round(BottomPercentSlider.Value)}";
 
+        ShowPcBar((s.PcBar ?? new()).Normalized());
+
         // Renk
         selectedColor = s.Style.TextColor == SubtitleTextColor.Yellow ? "#FFE600" : "#FFFFFF";
         UpdateColorSelection();
@@ -476,6 +478,14 @@ public partial class MainView : UserControl
         SettingsLayer.Visibility = Visibility.Visible;
         if (tab == TabOcrArea) UpdateOcrBox();
         if (tab == TabDisplay) UpdateTvPreview();
+    }
+
+    /// <summary>Ekran görüntüsü aracı (--render-screens) "TV Görünümü" sekmesini çizebilsin diye.</summary>
+    public void ShowDisplayTab()
+    {
+        ShowSettings(TabDisplay);
+        foreach (var panel in new[] { PanelOcrArea, PanelModels, PanelSystem, PanelGuide }) panel.Visibility = Visibility.Collapsed;
+        PanelDisplay.Visibility = Visibility.Visible;
     }
 
     private void OnBackHome(object sender, RoutedEventArgs e)
@@ -876,6 +886,65 @@ public partial class MainView : UserControl
     }
 
     private void OnTestSubtitle(object sender, RoutedEventArgs e) => controller.SendTestSubtitle();
+
+    // --- PC altyazı barı ---
+
+    /// <summary>Kaydırıcıları ve etiketleri verilen bar ayarına getirir (olay tetiklemeden).</summary>
+    private void ShowPcBar(PcBarSettings bar)
+    {
+        var was = loading;
+        loading = true;
+        PcBarOpacitySlider.Value = bar.Opacity;
+        // En sol (kaydırıcının alt sınırı) "Otomatik" demektir
+        PcBarWidthSlider.Value = bar.WidthPercent <= 0 ? PcBarWidthSlider.Minimum : bar.WidthPercent;
+        PcBarPaddingSlider.Value = bar.Padding;
+        PcBarCornerSlider.Value = bar.Corner;
+        PcBarBorderCheck.IsChecked = bar.Border;
+        loading = was;
+        UpdatePcBarLabels(bar);
+    }
+
+    private void UpdatePcBarLabels(PcBarSettings bar)
+    {
+        PcBarOpacityLabel.Text = bar.Opacity == 0 ? "Yok" : $"%{bar.Opacity}";
+        PcBarWidthLabel.Text = bar.WidthPercent <= 0 ? "Otomatik" : $"%{bar.WidthPercent}";
+        PcBarPaddingLabel.Text = $"{bar.Padding} px";
+        PcBarCornerLabel.Text = $"{bar.Corner} px";
+    }
+
+    private PcBarSettings ReadPcBar()
+    {
+        var width = (int)Math.Round(PcBarWidthSlider.Value);
+        return new PcBarSettings(
+            Opacity: (int)Math.Round(PcBarOpacitySlider.Value),
+            WidthPercent: width < PcBarSettings.MinWidthPercent ? 0 : width,
+            Padding: (int)Math.Round(PcBarPaddingSlider.Value),
+            Corner: (int)Math.Round(PcBarCornerSlider.Value),
+            Border: PcBarBorderCheck.IsChecked == true).Normalized();
+    }
+
+    private void OnPcBar(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplyPcBar();
+
+    private void OnPcBarToggle(object sender, RoutedEventArgs e) => ApplyPcBar();
+
+    private void OnPcBarReset(object sender, RoutedEventArgs e)
+    {
+        ShowPcBar(new PcBarSettings());
+        ApplyPcBar();
+    }
+
+    private void ApplyPcBar()
+    {
+        if (loading || PcBarCornerSlider == null || PcBarBorderCheck == null) return;
+        var bar = ReadPcBar();
+        UpdatePcBarLabels(bar);
+        if (bar == controller.Settings.PcBar) return;
+        controller.Settings = controller.Settings with { PcBar = bar };
+        DesktopSubtitleOverlay.Bar = bar;
+        // Ayar değişirken sonucu görmek için ekranda kısa bir örnek satır (katman açıksa)
+        if (DesktopSubtitleOverlay.IsOverlayEnabled)
+            DesktopSubtitleOverlay.Display("Örnek altyazı: bar böyle görünecek.", 2500, controller.Settings.Style, controller.LastSubtitleBox);
+    }
 
     private void OnDragOverlayPosition(object sender, RoutedEventArgs e)
     {
