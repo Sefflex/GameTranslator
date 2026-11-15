@@ -260,7 +260,7 @@ class SubtitleServerTest {
         assertEquals("1", SubtitleServer.number(1.4))
         assertEquals("0", SubtitleServer.number(-0.2))
         assertEquals(
-            "event: subtitle\ndata: {\"at\":5,\"box\":{\"bottom\":0.9,\"left\":0.2,\"right\":0.8,\"top\":0.8},\"duration\":15000,\"replace\":true,\"text\":\"Çok \\\"iyi\\\"\\nşey\"}\n\n",
+            "event: subtitle\ndata: {\"at\":5,\"box\":{\"bottom\":0.9,\"left\":0.2,\"right\":0.8,\"top\":0.8},\"duration\":15000,\"replace\":true,\"source\":{\"bottom\":0.9,\"left\":0.2,\"right\":0.8,\"top\":0.8},\"text\":\"Çok \\\"iyi\\\"\\nşey\"}\n\n",
             SubtitleServer.subtitleFrame("Çok \"iyi\"\nşey", 15000, TextBox(0.2, 0.8, 0.8, 0.9), true, 5))
         assertEquals(
             "event: style\ndata: {\"background\":72,\"bold\":false,\"bottomPercent\":7,\"displayMode\":\"inApp\",\"fontSize\":46,\"placement\":\"cover\",\"stackPrevious\":true,\"textColor\":\"white\"}\n\n",

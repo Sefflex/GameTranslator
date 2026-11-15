@@ -75,6 +75,9 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             if (box != null) json.append(",\"box\":").append(boxJson(box))
             json.append(",\"duration\":").append(durationMs)
             if (replaces) json.append(",\"replace\":true")
+            // Oyunun altyazısının gerçek yeri: TV (1.0.5+) örtme yerleşiminde çeviriyi bu alana sığdırır, kara zemin
+            // İngilizce kadar kalır. Eski TV uygulamaları bu alanı yok sayar.
+            if (box != null) json.append(",\"source\":").append(boxJson(box))
             json.append(",\"text\":").append(jsonString(text)).append('}')
             return frame("subtitle", json.toString())
         }
