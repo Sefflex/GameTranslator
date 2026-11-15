@@ -446,6 +446,11 @@ class _LiveCard extends StatelessWidget {
                   Text(state.lastTranslation, style: Txt.title3.copyWith(fontWeight: FontWeight.w500)),
                   const SizedBox(height: 4),
                   Text(state.lastSource.replaceAll('\n', ' '), style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
+                  if (state.packHits > 0 && state.packGame.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('${state.packGame} paketi kullanılıyor · ${state.packHits} satır paketten',
+                        style: Txt.footnote.copyWith(color: Tokens.success)),
+                  ],
                 ] else
                   Text('Oyunda altyazı çıkınca çevirisi burada ve TV\'de görünür.', style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
                 if (streaming) ...[
