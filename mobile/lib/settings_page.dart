@@ -9,6 +9,7 @@ import 'bridge.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
 import 'main.dart';
+import 'tv_install_page.dart';
 import 'ui.dart';
 
 /// Ayarlar sekmesi, iOS ayarları düzeninde: çeviri, altyazı bölgesi, TV'deki görünüm, PS5 ve hakkında.
@@ -412,6 +413,22 @@ class _SettingsTabState extends State<SettingsTab> {
               trailing: CupertinoSwitch(value: style['bold'] as bool, activeTrackColor: Tokens.success, onChanged: (value) => setStyle('bold', value)),
             ),
             Cell(title: 'TV\'ye Deneme Altyazısı Gönder', titleColor: Tokens.accent, onTap: sendTest),
+          ],
+        ),
+
+        // ---------------------------------------------------------------- TV uygulaması
+        const GroupHeader('TV UYGULAMASI'),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              icon: CupertinoIcons.tv_fill,
+              iconColor: Tokens.purple,
+              title: 'TV Uygulamasını Kur',
+              subtitle: 'LG ve Android TV\'ye telefondan; güncellemek için de',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const TvInstallPage())),
+            ),
           ],
         ),
 
