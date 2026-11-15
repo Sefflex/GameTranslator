@@ -82,6 +82,11 @@ public sealed record UserSettings
     public string? CaptureCardDeviceName { get; init; }
     public string? DesktopWindowName { get; init; }
     public int ScreenIndex { get; init; } = 0;
+    /// <summary>
+    /// Xbox kaynağında görüntü uygulamanın kendi Xbox penceresinden değil, kullanıcının açtığı pencereden (Xbox
+    /// uygulaması ya da tarayıcı) alınır. Varsayılan kapalı: uygulama akışı kendisi açar (PS5'teki gibi).
+    /// </summary>
+    public bool XboxExternalWindow { get; init; }
 
     /// <summary>Ek bölgenin sayısı; <see cref="ExtraRegion"/> 1..ExtraRegionCount arasında çalışır.</summary>
     public const int ExtraRegionCount = 3;

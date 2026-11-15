@@ -76,11 +76,20 @@ public partial class MainView : UserControl
         };
         CommunityPatchManager.Shared.PatchesUpdated += patchUpdatedHandler;
 
+        // Xbox penceresi açıldı, kapandı, giriş bitti, oyun değişti: karttaki durum güncellenir
+        Action xboxChangedHandler = () =>
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            Dispatcher.BeginInvoke(UpdateXboxStatus);
+        };
+        XboxStreamWindow.Changed += xboxChangedHandler;
+
         Unloaded += (_, _) =>
         {
             controller.PropertyChanged -= OnChanged;
             connectionWatch.Stop();
             CommunityPatchManager.Shared.PatchesUpdated -= patchUpdatedHandler;
+            XboxStreamWindow.Changed -= xboxChangedHandler;
         };
 
         Refresh();
@@ -1317,19 +1326,82 @@ public partial class MainView : UserControl
         ShowXboxSource();
     }
 
+    private void SetXboxStatus(string text, string brush)
+    {
+        XboxWindowStatus.Text = text;
+        XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
+    }
+
+    /// <summary>Xbox kartının durumu: kendi penceremiz (varsayılan) ya da kullanıcının açtığı pencere.</summary>
     private void UpdateXboxStatus()
     {
-        if (XboxWindowStatus == null) return;
-        var found = WindowCaptureService.FindXboxWindow(out var title) != IntPtr.Zero;
-        if (!found)
+        if (XboxWindowStatus == null || XboxExternalCheck == null) return;
+        var external = controller.Settings.XboxExternalWindow;
+        var was = loading;
+        loading = true;
+        XboxExternalCheck.IsChecked = external;
+        loading = was;
+        XboxBuiltInPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
+        XboxExternalPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
+
+        if (external)
         {
-            XboxWindowStatus.Text = "Xbox penceresi bulunamadı (oyunu Xbox uygulamasında ya da xbox.com/play'de aç)";
-            XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, "warningBrush");
+            if (WindowCaptureService.FindXboxWindow(out var title) == IntPtr.Zero)
+                SetXboxStatus("Xbox penceresi bulunamadı (oyunu Xbox uygulamasında ya da xbox.com/play'de aç)", "warningBrush");
+            else
+                SetXboxStatus(XboxWindow.GameName(title) is { } found ? $"Bulundu: {found}" : $"Bulundu: {title}", "successBrush");
             return;
         }
-        var game = XboxWindow.GameName(title);
-        XboxWindowStatus.Text = game is null ? $"Bulundu: {title}" : $"Bulundu: {game}";
-        XboxWindowStatus.SetResourceReference(TextBlock.ForegroundProperty, "successBrush");
+
+        var open = XboxStreamWindow.IsOpen;
+        var saved = XboxStreamWindow.SavedUrl is not null;
+        var game = XboxWindow.GameName(XboxStreamWindow.PageTitle);
+        if (open && !XboxStreamWindow.Streaming) SetXboxStatus("Xbox penceresinde giriş yap ve konsolunu (ya da oyununu) başlat", "warningBrush");
+        else if (open) SetXboxStatus(game is null ? "Xbox akışı açık" : $"Xbox akışı açık: {game}", "successBrush");
+        else if (saved) SetXboxStatus("Hazır: çeviriyi başlatınca Xbox akışı kendiliğinden açılır", "successBrush");
+        else SetXboxStatus("Xbox henüz bağlanmadı", "textSecondaryBrush");
+
+        XboxOpenButton.Content = open ? "Xbox penceresini göster" : saved ? "Xbox penceresini aç" : "Xbox'a bağlan";
+        XboxHideButton.Visibility = open && !XboxStreamWindow.InBackground ? Visibility.Visible : Visibility.Collapsed;
+        XboxMuteButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        XboxMuteButton.Content = XboxStreamWindow.Muted ? "Ses: kapalı" : "Ses: açık";
+        XboxForgetButton.Visibility = saved || open ? Visibility.Visible : Visibility.Collapsed;
+        XboxSteps.Text = saved
+            ? "Kurulu. Yalnızca çeviriyi başlat: akış arka planda ve sessiz açılır, oyun bitince kapanır. Başka bir oyuna ya da konsola geçmek için pencereyi açıp orada başlatman yeter; uygulama son akışı hatırlar."
+            : "Bir kez: aşağıdaki düğmeyle Xbox penceresini aç, Microsoft hesabınla gir ve konsolunu (ya da bulut oyununu) başlat. Uygulama bu akışı hatırlar; sonraki seferlerde yalnızca çeviriyi başlatırsın, akış arka planda ve sessiz açılır.";
+    }
+
+    private void OnXboxOpen(object sender, RoutedEventArgs e)
+    {
+        XboxStreamWindow.ShowForUser();
+        UpdateXboxStatus();
+    }
+
+    private void OnXboxHide(object sender, RoutedEventArgs e)
+    {
+        XboxStreamWindow.SendToBackground();
+        UpdateXboxStatus();
+    }
+
+    private void OnXboxMute(object sender, RoutedEventArgs e)
+    {
+        XboxStreamWindow.Muted = !XboxStreamWindow.Muted;
+        UpdateXboxStatus();
+    }
+
+    private void OnXboxForget(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show("Kayıtlı Xbox akışı ve Microsoft oturumu silinsin mi? Yeniden bağlanırken giriş yapman gerekir.", "Xbox",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        XboxStreamWindow.Forget();
+        UpdateXboxStatus();
+    }
+
+    private void OnXboxExternal(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        controller.Settings = controller.Settings with { XboxExternalWindow = XboxExternalCheck.IsChecked == true };
+        UpdateXboxStatus();
     }
 
     private bool populatingSourceWindows;

@@ -256,7 +256,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 RefreshTranslatorStatus();
                 MakePipeline();
             }
-            if (isRunning && (old.VideoSource != value.VideoSource || old.DesktopWindowName != value.DesktopWindowName || old.ScreenIndex != value.ScreenIndex))
+            if (isRunning && (old.VideoSource != value.VideoSource || old.DesktopWindowName != value.DesktopWindowName || old.ScreenIndex != value.ScreenIndex
+                              || old.XboxExternalWindow != value.XboxExternalWindow))
             {
                 RestartStream();
             }

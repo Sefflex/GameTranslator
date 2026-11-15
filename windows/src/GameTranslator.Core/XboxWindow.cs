@@ -33,7 +33,8 @@ public static partial class XboxWindow
         if (name.Length == 0) return 0;
         if (Excluded.Any(name.Contains) || program.Contains("gamebar", StringComparison.Ordinal)) return 0;
 
-        var stream = StreamWords.Any(name.Contains);
+        // "Play XBOX": uzaktan oynatma sayfasının (play.xbox.com) başlığı; yalnız başta sayılır ("how to play xbox…" değil)
+        var stream = StreamWords.Any(name.Contains) || name == "play xbox" || name.StartsWith("play xbox ", StringComparison.Ordinal) && name.Length < 40;
         if (Browsers.Contains(program)) return stream ? 80 : 0;
         if (Apps.Contains(program)) return stream ? 90 : 60;
         // Başka bir program (ör. tarayıcıdan "uygulama olarak yüklenen" sayfa) ama başlık akışı gösteriyor
@@ -53,6 +54,8 @@ public static partial class XboxWindow
         // Oyun adı ilk parçadadır; gerisi site ve hizmet adı
         var first = text.Split(" | ", 2, StringSplitOptions.TrimEntries)[0];
         first = ServiceTail().Replace(first, "").Trim();
+        // Sitenin kendi sayfaları ("Xbox.com'da Xbox Cloud Gaming", çevrilmiş başlıklar): hizmet adları çıkınca oyun kalmaz
+        first = string.Join(' ', ServiceWords().Replace(first, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (first.StartsWith("Play ", StringComparison.OrdinalIgnoreCase)) first = first[5..].Trim();
         first = first.Trim(' ', '-', '–', '—', '|', ':');
         if (first.Length < 2) return null;
@@ -84,6 +87,9 @@ public static partial class XboxWindow
     [GeneratedRegex(@"\s*(?:[-–—:]\s*)?(?:Xbox Cloud Gaming|Xbox Remote Play)(?:\s*\(Beta\))?(?:\s+on\s+Xbox\.com)?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex ServiceTail();
 
-    [GeneratedRegex(@"^(?:xbox|xbox app|xbox pc|xbox cloud gaming(?: \(beta\))?|xbox remote play|cloud gaming|remote play|xcloud|home|ana sayfa|new tab|yeni sekme|greenlight|xstreaming)(?: on xbox\.com)?$")]
+    [GeneratedRegex(@"Xbox\.com\S*|Xbox Cloud Gaming|Xbox Remote Play|\(Beta\)", RegexOptions.IgnoreCase)]
+    private static partial Regex ServiceWords();
+
+    [GeneratedRegex(@"^(?:xbox|xbox app|xbox pc|xbox cloud gaming(?: \(beta\))?|xbox remote play|cloud gaming|remote play|xcloud|play xbox|home|ana sayfa|new tab|yeni sekme|greenlight|xstreaming)(?: on xbox\.com)?$")]
     private static partial Regex Generic();
 }

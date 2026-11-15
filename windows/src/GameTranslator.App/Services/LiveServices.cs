@@ -127,18 +127,28 @@ public sealed class LiveServices : IAppServices
 
         if (settings?.VideoSource == VideoSourceType.Xbox)
         {
-            var xbox = new DesktopCaptureStreamSession(XboxWindow.Target);
             // Oyunun adı pencere başlığından okunur (PS5'teki "çalışan oyun" sorusunun karşılığı): paketi varsa kullanılır
-            xbox.SourceTitleChanged += title =>
+            void OnTitle(string? title)
             {
                 var name = XboxWindow.GameName(title);
                 var pm = CommunityPatchManager.Shared;
                 pm.SetWindowGame(name);
                 SubtitleLog.Write(title is null
-                    ? "Xbox: pencere bulunamadı (Xbox uygulamasında ya da tarayıcıda xbox.com/play'de oyunu aç)"
+                    ? "Xbox: akış yok (pencere açık değil, giriş ya da konsol seçimi bekleniyor)"
                     : $"Xbox penceresi: \"{title}\"" + (name is null ? ", oyun adı başlıkta yok"
                         : $", oyun: {name}" + (pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")));
-            };
+            }
+
+            if (settings.XboxExternalWindow)
+            {
+                // Kullanıcının kendi açtığı pencere (Xbox uygulaması ya da tarayıcı) bulunup yakalanır
+                var external = new DesktopCaptureStreamSession(XboxWindow.Target);
+                external.SourceTitleChanged += OnTitle;
+                return external;
+            }
+            // Varsayılan: akışı uygulama kendi penceresinde, arka planda açar
+            var xbox = new XboxWebStreamSession();
+            xbox.SourceTitleChanged += OnTitle;
             return xbox;
         }
 

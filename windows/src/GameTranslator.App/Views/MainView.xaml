@@ -751,20 +751,33 @@
                                         <RadioButton x:Name="SourceRadioXbox" Content="Xbox" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Cursor="Hand" />
                                     </StackPanel>
 
-                                    <!-- Xbox: eşleştirme yok; akış penceresi kendiliğinden bulunur -->
+                                    <!-- Xbox: akışı uygulama kendi penceresinde açar (bir kez giriş + konsol seçimi) -->
                                     <Border x:Name="SourceXboxCard" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">
                                         <StackPanel>
-                                            <Grid Margin="0,0,0,6">
-                                                <TextBlock x:Name="XboxWindowStatus" Text="Xbox penceresi aranıyor…" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,170,0" />
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                    <Button Content="Rehber" Click="OnOpenXboxGuide" Style="{StaticResource PillButton}" Margin="0,0,6,0" />
-                                                    <Button Content="Yeniden ara" Click="OnRefreshXbox" Style="{StaticResource PillButton}" />
-                                                </StackPanel>
+                                            <Grid Margin="0,0,0,8">
+                                                <TextBlock x:Name="XboxWindowStatus" Text="Xbox kurulmadı" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,80,0" />
+                                                <Button Content="Rehber" Click="OnOpenXboxGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
                                             </Grid>
-                                            <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                                       Text="1) Oyunu bu bilgisayarda aç: Xbox uygulamasında konsoldan uzaktan oynatma ya da bulut, ya da tarayıcıda xbox.com/play.  2) Oyunda altyazıları aç.  3) Çeviriyi başlat. Pencere kendiliğinden bulunur; simge durumuna küçültme (başka pencerenin arkasında kalabilir). Eşleştirme gerekmez." />
-                                            <TextBlock FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                       Text="Oyun tarayıcıda oynanırken adı sekme başlığından okunur ve paketi varsa kendiliğinden seçilir; Xbox uygulamasında oyunu ana ekrandaki 'Oyun' satırından elle seç." />
+
+                                            <!-- Varsayılan yol: uygulamanın kendi Xbox penceresi -->
+                                            <StackPanel x:Name="XboxBuiltInPanel">
+                                                <TextBlock x:Name="XboxSteps" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                                           Text="Bir kez: aşağıdaki düğmeyle Xbox penceresini aç, Microsoft hesabınla gir ve konsolunu (ya da bulut oyununu) başlat. Uygulama bu akışı hatırlar; sonraki seferlerde yalnızca çeviriyi başlatırsın, akış arka planda ve sessiz açılır." />
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <Button x:Name="XboxOpenButton" Content="Xbox'a bağlan" Click="OnXboxOpen" Style="{StaticResource TintButton}" Margin="0,0,8,6" />
+                                                    <Button x:Name="XboxHideButton" Content="Pencereyi arka plana al" Click="OnXboxHide" Style="{StaticResource PillButton}" Margin="0,0,8,6" Visibility="Collapsed" ToolTip="TV'de oynuyorsan pencereyi görmen gerekmez; akış arkada sürer." />
+                                                    <Button x:Name="XboxMuteButton" Content="Ses: kapalı" Click="OnXboxMute" Style="{StaticResource PillButton}" Margin="0,0,8,6" Visibility="Collapsed" ToolTip="Bilgisayarda oynuyorsan sesi aç; TV'de oynuyorsan kapalı kalsın (ses iki yerden gelmesin)." />
+                                                    <Button x:Name="XboxForgetButton" Content="Hesabı ve akışı unut" Click="OnXboxForget" Style="{StaticResource PillButton}" Margin="0,0,8,6" Visibility="Collapsed" ToolTip="Başka bir Microsoft hesabı ya da konsol kullanacaksan." />
+                                                </WrapPanel>
+                                            </StackPanel>
+
+                                            <!-- İkinci yol: kullanıcının kendi açtığı pencere -->
+                                            <CheckBox x:Name="XboxExternalCheck" Content="Kendi açtığım pencereyi kullan (Xbox uygulaması ya da tarayıcı)" Checked="OnXboxExternal" Unchecked="OnXboxExternal" Margin="0,6,0,0" FontSize="12" />
+                                            <StackPanel x:Name="XboxExternalPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                                           Text="Oyunu Xbox uygulamasında ya da tarayıcıda (xbox.com/play) kendin açarsın; uygulama o pencereyi bulup okur. Pencereyi simge durumuna küçültme ve başka pencerenin arkasında bırakma: tarayıcılar görünmeyen pencereyi çizmeyi bırakabilir." />
+                                                <Button Content="Yeniden ara" Click="OnRefreshXbox" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
 
@@ -930,34 +943,34 @@
                                 </Border>
                             </Grid>
                             <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="Xbox'ta PS5'teki gibi eşleştirme yok: oyunu bu bilgisayarda bir pencerede açarsın, uygulama o pencereyi kendisi bulup okur. Sahte bir pencereyle sınandı, gerçek bir Xbox'ta henüz denenmedi; çalışmayan bir şey olursa altyazi.log dosyasını paylaş." />
+                                       Text="PS5'teki gibi: bir kez bağlanırsın, sonra yalnızca çeviriyi başlatırsın. Uygulama Xbox'ın uzaktan oynatma sayfasını kendi penceresinde açar ve oyun görüntüsünü oradan okur. Yerel bir deneme sayfasıyla sınandı, gerçek bir Xbox ve Microsoft hesabıyla henüz denenmedi; çalışmayan bir şey olursa altyazi.log dosyasını paylaş." />
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="1 · Xbox'ı hazırla" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="1 · Xbox'ı hazırla (bir kez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › &quot;Uzak özellikleri etkinleştir&quot;i aç. Güç seçeneklerinde &quot;Uyku&quot; modunu seç (&quot;Kapat (enerji tasarrufu)&quot; seçiliyken uzaktan bağlanılamaz). Konsol ve bilgisayar aynı ağda olsun. Konsolun yoksa bu adımı atla: bulut oyunları (Game Pass) da çalışır." />
+                                               Text="Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › &quot;Uzak özellikleri etkinleştir&quot;i aç. Güç seçeneklerinde &quot;Uyku&quot; modunu seç (&quot;Kapat (enerji tasarrufu)&quot; seçiliyken uzaktan bağlanılamaz). Konsol ve bilgisayar aynı ağda olsun." />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="2 · Oyunu bu bilgisayarda aç" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="2 · Xbox'a bağlan (bir kez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Önerilen: tarayıcıda (Edge ya da Chrome) xbox.com/play adresini aç, Microsoft hesabınla gir, konsolunu ya da bulut oyununu seç. Oyunun adı sekme başlığından okunur ve hazır Türkçe paketi varsa kendiliğinden seçilir." />
+                                               Text="Bağlantı sekmesinde görüntü kaynağı olarak &quot;Xbox&quot;ı seç ve &quot;Xbox'a bağlan&quot;a bas. Açılan pencerede Microsoft hesabınla giriş yap ve konsolunu seçip oynatmayı başlat. Oyun görüntüsü gelince uygulama bu akışı hatırlar; pencereyi kapatabilirsin." />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Öbür yol: Xbox uygulamasında konsolunu seçip &quot;Uzaktan oynat&quot;. Çalışır, ama başlıkta oyun adı olmadığı için oyunu ana ekrandaki &quot;Oyun&quot; satırından elle seçersin." />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Pencereyi simge durumuna küçültme (başka pencerenin arkasında kalabilir). Tam ekran (F11) yaparsan sekme çubuğu görüntüye girmez. Oyunun ayarlarından altyazıları aç." />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="3 · Kaynağı Xbox yap ve başlat" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Bağlantı sekmesinde görüntü kaynağı olarak &quot;Xbox&quot;ı seç. Altında &quot;Bulundu: …&quot; yazmalı; &quot;bulunamadı&quot; yazıyorsa oyunu açıp &quot;Yeniden ara&quot;ya bas. Sonra ana ekrandan çeviriyi başlat. Kod, hesap girişi ya da eşleştirme istenmez." />
+                                               Text="Parolan doğrudan Microsoft'a gider; uygulama onu görmez. Oturum bu bilgisayarda saklanır, &quot;Hesabı ve akışı unut&quot; ile silinir." />
                                     <Button Content="Bağlantı sekmesini aç" Click="OnOpenXboxSource" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="3 · Her seferinde: yalnızca çeviriyi başlat" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="Oyunda altyazıları aç ve ana ekrandan çeviriyi başlat. Xbox akışı arka planda, sesi kapalı açılır; pencere görmezsin. Çeviriyi durdurunca akış da kapanır ve konsol serbest kalır." />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Akış 40 saniye içinde kendiliğinden başlamazsa (konsol kapalı, oturum düşmüş, konsol seçimi gerekiyor) Xbox penceresi kendisi öne gelir; orada oynatmayı başlatman yeter." />
                                 </StackPanel>
                             </Border>
 
@@ -965,9 +978,9 @@
                                 <StackPanel>
                                     <TextBlock Text="4 · Altyazıyı nerede göreceksin?" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Bilgisayarda oynuyorsan: TV Görünümü sekmesinde &quot;PC Ekranında Altyazı&quot;yı aç; görünümünü aynı sekmedeki &quot;PC altyazı barı&quot;ndan ayarla. Bulut oyunlarında tek seçenek budur." />
+                                               Text="TV'de oynuyorsan: Xbox TV'ye bağlı kalır, TV'de GameTranslator'ı açıp Xbox'ın HDMI girişini seçersin. Bilgisayardaki akış yalnızca okumak içindir; görmen gerekmez." />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="TV'de oynuyorsan: Xbox TV'ye bağlı kalır, TV'de GameTranslator'ı açıp Xbox'ın HDMI girişini seçersin. Bilgisayardaki oyun penceresi arkada açık kalır (o yalnızca okumak için); sesini kapat, yoksa ses iki yerden ve biri gecikmeli gelir." />
+                                               Text="Bilgisayarda oynuyorsan: &quot;Xbox penceresini göster&quot; ile pencereyi öne al, &quot;Ses&quot; düğmesinden sesi aç ve TV Görünümü sekmesinde &quot;PC Ekranında Altyazı&quot;yı aç." />
                                 </StackPanel>
                             </Border>
 
@@ -975,7 +988,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Bilmen gerekenler" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="• Bilgisayara gelen görüntü TV'dekinden biraz geride olur; çeviri de o kadar geç gelir.&#x0a;• Uzaktan oynatma görüntüsü sıkıştırılmıştır; küçük altyazıda okuma PS5'tekinden zayıf olabilir. Oyunda altyazı boyutunu büyüt.&#x0a;• Uzaktan oynatma sırasında TV'deki kumandanın çalışmaya devam edip etmediğini henüz denemedik.&#x0a;• Yakalama kartın varsa Xbox'ın HDMI'ını ona bağlayıp kaynak olarak &quot;Yakalama Kartı&quot;nı seçmek daha temiz ve gecikmesizdir.&#x0a;• Telefon uygulaması Xbox'ı okuyamaz (yalnız PS5); telefondan TV uygulamasını kurabilirsin." />
+                                               Text="• Bulut oyunları (Xbox Cloud Gaming) Türkiye'de açık değil; burada anlatılan yol kendi konsolundan uzaktan oynatmadır.&#x0a;• Oyunun adı sayfa başlığında yazıyorsa okunur ve hazır Türkçe paketi kendiliğinden seçilir; yazmıyorsa oyunu ana ekrandaki &quot;Oyun&quot; satırından elle seç.&#x0a;• Bilgisayara gelen görüntü TV'dekinden biraz geride olur; çeviri de o kadar geç gelir.&#x0a;• Uzaktan oynatma görüntüsü sıkıştırılmıştır; küçük altyazıda okuma PS5'tekinden zayıf olabilir. Oyunda altyazı boyutunu büyüt.&#x0a;• Uzaktan oynatma sırasında TV'deki kumandanın çalışmaya devam edip etmediğini henüz denemedik.&#x0a;• Yakalama kartın varsa Xbox'ın HDMI'ını ona bağlayıp kaynak olarak &quot;Yakalama Kartı&quot;nı seçmek daha temiz ve gecikmesizdir.&#x0a;• Telefon uygulaması Xbox'ı okuyamaz (yalnız PS5); telefondan TV uygulamasını kurabilirsin." />
                                 </StackPanel>
                             </Border>
 
@@ -983,9 +996,11 @@
                                 <StackPanel>
                                     <TextBlock Text="Sorun olursa" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="&quot;Xbox penceresi bulunamadı&quot;: oyun penceresi açık ve küçültülmemiş mi? Tarayıcıda Xbox sekmesi öndeki sekme mi (başka sekmeye geçince pencerenin başlığı değişir)? Olmuyorsa kaynak olarak &quot;Masaüstü / OBS&quot;yi seçip pencereyi listeden elle göster." />
+                                               Text="Xbox penceresi her seferinde öne geliyor: akış kendiliğinden başlamıyor demektir. Konsol &quot;Uyku&quot; modunda mı, uzak özellikler açık mı? Pencerede oynatmayı bir kez daha elle başlat; uygulama yeni adresi kaydeder." />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Pencere bulundu ama çeviri yok: oyunun altyazıları açık mı? Okuma Alanı sekmesindeki canlı görüntüde altyazı mavi kutunun içinde mi? Görüntü siyahsa tarayıcıda donanım hızlandırmayı kapatıp yeniden dene." />
+                                               Text="Akış açık ama çeviri yok: oyunun altyazıları açık mı? Okuma Alanı sekmesindeki canlı görüntüde altyazı mavi kutunun içinde mi?" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Uygulamanın kendi penceresi sende çalışmıyorsa: Bağlantı sekmesinde &quot;Kendi açtığım pencereyi kullan&quot;ı işaretle; oyunu Xbox uygulamasında ya da tarayıcıda kendin açarsın, uygulama o pencereyi bulur (pencere görünür kalmalı)." />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
                                                Text="Yanlış oyunun çevirileri geliyor: ana ekrandaki &quot;Oyun&quot; satırından doğru oyunu seç ya da &quot;Otomatik&quot;e al." />
                                 </StackPanel>

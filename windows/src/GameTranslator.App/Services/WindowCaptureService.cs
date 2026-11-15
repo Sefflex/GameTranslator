@@ -459,6 +459,54 @@ public static class WindowCaptureService
         }
     }
 
+    private const uint PW_CLIENTONLY = 0x00000001;
+
+    /// <summary>
+    /// Pencerenin yalnız iç alanını (başlık çubuğu ve kenarlık olmadan) yakalar; pencere ekranın dışında ya da başka
+    /// pencerenin arkasında olsa da çalışır (uygulamanın kendi Xbox penceresi için). Simge durumundaysa null.
+    /// Kara kare de döner: akış yüklenirken ekran gerçekten karadır.
+    /// </summary>
+    public static Frame? CaptureClient(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero || IsIconic(hWnd)) return null;
+        try
+        {
+            if (!GetClientRect(hWnd, out var rect) || rect.Width < 100 || rect.Height < 100) return null;
+            int width = rect.Width, height = rect.Height;
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            if (screenDc == IntPtr.Zero) return null;
+            IntPtr memDc = CreateCompatibleDC(screenDc);
+            IntPtr hBitmap = CreateCompatibleBitmap(screenDc, width, height);
+            IntPtr oldBmp = SelectObject(memDc, hBitmap);
+            var bi = new BITMAPINFO
+            {
+                bmiHeader = new BITMAPINFOHEADER
+                {
+                    biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(), biWidth = width, biHeight = -height, biPlanes = 1, biBitCount = 32, biCompression = BI_RGB,
+                }
+            };
+            var pixels = new byte[width * height * 4];
+            bool ok = false;
+            try
+            {
+                ok = PrintWindow(hWnd, memDc, PW_CLIENTONLY | PW_RENDERFULLCONTENT)
+                     && GetDIBits(memDc, hBitmap, 0, (uint)height, pixels, ref bi, DIB_RGB_COLORS) != 0;
+            }
+            finally
+            {
+                SelectObject(memDc, oldBmp);
+                DeleteObject(hBitmap);
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
+            }
+            return ok ? new Frame(pixels, width, height, width * 4) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static bool IsFrameBlack(byte[] pixels, int width, int height)
     {
         if (pixels == null || pixels.Length < 16) return true;

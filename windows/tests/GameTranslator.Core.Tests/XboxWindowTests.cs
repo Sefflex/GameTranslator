@@ -15,6 +15,8 @@ public class XboxWindowTests
     // Sayfa "uygulama olarak" yüklenmiş ya da açık kaynak istemci
     [InlineData("Xbox Cloud Gaming", "ApplicationFrameHost", true)]
     [InlineData("Greenlight", "greenlight", true)]
+    [InlineData("Play  XBOX - Microsoft Edge", "msedge", true)]
+    [InlineData("How to play Xbox games on PC - YouTube - Google Chrome", "chrome", false)]
     // Xbox akışı olmayanlar
     [InlineData("Xbox Series X fiyatları - Haber - Google Chrome", "chrome", false)]
     [InlineData("YouTube - Microsoft Edge", "msedge", false)]
@@ -48,6 +50,12 @@ public class XboxWindowTests
     [InlineData("Xbox Cloud Gaming (Beta) on Xbox.com - Microsoft Edge")]
     [InlineData("Home | Xbox Cloud Gaming (Beta) on Xbox.com - Microsoft Edge")]
     [InlineData("Greenlight")]
+    // Sitenin Türkçe ana sayfası (uygulamanın kendi Xbox penceresinde görülen gerçek başlık)
+    [InlineData("Xbox.com’da Xbox Cloud  Gaming")]
+    [InlineData("Xbox Cloud Gaming (Beta) on Xbox.com")]
+    // Uzaktan oynatma sayfası (play.xbox.com) ve sitenin genel başlığı
+    [InlineData("Play  XBOX")]
+    [InlineData("Play XBOX - Microsoft Edge")]
     [InlineData("")]
     [InlineData(null)]
     public void TitleWithoutAGameGivesNothing(string? title) => Assert.Null(XboxWindow.GameName(title));
