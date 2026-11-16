@@ -17610,6 +17610,118 @@
           }
         }
       }
+    },
+    "Extra reading areas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra reading areas"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ek okuma bölgeleri"
+          }
+        }
+      }
+    },
+    "For text outside the subtitles, such as a quest panel or an info box. You can draw up to three areas. Each one is translated when you press its key while playing (Num 1, 2 or 3), or by itself if you turn on continuous reading.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For text outside the subtitles, such as a quest panel or an info box. You can draw up to three areas. Each one is translated when you press its key while playing (Num 1, 2 or 3), or by itself if you turn on continuous reading."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altyazı dışındaki yazılar için: görev paneli, bilgi kutusu gibi. En çok üç bölge çizebilirsin. Her biri oynarken tuşuna basınca (Num 1, 2 ya da 3) çevrilir; sürekli okumayı açarsan kendiliğinden çevrilir."
+          }
+        }
+      }
+    },
+    "Read this area continuously (no key needed)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read this area continuously (no key needed)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bölgeyi sürekli oku (tuşa basmadan)"
+          }
+        }
+      }
+    },
+    "Warning: every area that is read continuously is one more text recognition pass. Subtitles may come a little later, more so on a slow computer. If you only look at the area now and then, leave this off and use its Num key.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning: every area that is read continuously is one more text recognition pass. Subtitles may come a little later, more so on a slow computer. If you only look at the area now and then, leave this off and use its Num key."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uyarı: sürekli okunan her bölge ek bir yazı tanıma turudur. Altyazılar biraz geç gelebilir; yavaş bilgisayarda daha çok. Bölgeye yalnız ara sıra bakıyorsan bunu kapalı bırak ve Num tuşunu kullan."
+          }
+        }
+      }
+    },
+    "%lld extra areas are read continuously now; translation may slow down.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld extra areas are read continuously now; translation may slow down."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an %lld ek bölge sürekli okunuyor; çeviri yavaşlayabilir."
+          }
+        }
+      }
+    },
+    "1 extra area is read continuously now; translation may slow down.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 extra area is read continuously now; translation may slow down."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an 1 ek bölge sürekli okunuyor; çeviri yavaşlayabilir."
+          }
+        }
+      }
+    },
+    "Drag on the picture to draw the area. Drag the edges to resize it, or the inside to move it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag on the picture to draw the area. Drag the edges to resize it, or the inside to move it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bölgeyi çizmek için görüntünün üstünde sürükle. Boyutu için kenarlarından, taşımak için içinden sürükle."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
