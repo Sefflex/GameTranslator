@@ -496,6 +496,24 @@
                                 </StackPanel>
                             </Grid>
 
+                            <!-- Çeviri dili & uygulama dili -->
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Çeviri dili:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="TargetLanguageBox" SelectionChanged="OnTargetLanguage" HorizontalAlignment="Stretch" MaxDropDownHeight="420" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Uygulama dili:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="UiLanguageBox" SelectionChanged="OnUiLanguage" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="TargetLanguageNote" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+
                             <!-- Anahtarlar ve deneme düğmeleri -->
                             <Border Style="{StaticResource Glass}" Padding="16,9" Margin="0,0,0,10">
                                 <WrapPanel>

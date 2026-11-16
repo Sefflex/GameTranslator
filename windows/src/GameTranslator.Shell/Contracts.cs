@@ -67,7 +67,10 @@ public sealed record UserSettings
     /// <summary>Bilgisayar ekranında gösterilen altyazının arkasındaki barın görünümü (TV'ye gitmez).</summary>
     public PcBarSettings PcBar { get; init; } = new();
     public string SourceLanguage { get; init; } = "en";
+    /// <summary>Çeviri dili (<see cref="Languages.Targets"/>). Yeni kurulumda sistem diline göre seçilir; eski ayar dosyası Türkçe kalır.</summary>
     public string TargetLanguage { get; init; } = "tr";
+    /// <summary>Uygulamanın arayüz dili: "auto" (Windows'un diline göre), "tr" ya da "en". Değişiklik yeniden açılışta geçerli olur.</summary>
+    public string UiLanguage { get; init; } = "auto";
     public DubbingSettings Dubbing { get; init; } = new();
     public bool DubbingEnabled
     {
@@ -294,9 +297,15 @@ public interface IAppServices
     ITranslationModel Translation { get; }
     /// <summary>DeepL çevirmeni; <paramref name="fallback"/> DeepL'e ulaşılamayan satırları çevirir. Bu derlemede yoksa null.</summary>
     ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) => null;
+    /// <summary>DeepL çevirmeni, verilen dil çifti için; DeepL hedef dili desteklemiyorsa null (yerine yedek motor kullanılır).</summary>
+    ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        source == "en" && target == "tr" ? MakeOnlineTranslator(key, fallback) : null;
     Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) => Task.FromResult(new OnlineKeyCheck(OnlineKeyState.Unreachable));
     /// <summary>Google Gemini çevirmeni; <paramref name="fallback"/> Gemini'ye ulaşılamayan satırları çevirir.</summary>
     ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback) => null;
+    /// <summary>Gemini çevirmeni, verilen dil çifti için.</summary>
+    ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        source == "en" && target == "tr" ? MakeGeminiTranslator(key, fallback) : null;
     Task<OnlineKeyCheck> CheckGeminiKeyAsync(string key) => Task.FromResult(new OnlineKeyCheck(OnlineKeyState.Unreachable));
     /// <summary>Türkçe dublaj modeli; bu derlemede yoksa null.</summary>
     IDubbingModel? Dubbing => null;

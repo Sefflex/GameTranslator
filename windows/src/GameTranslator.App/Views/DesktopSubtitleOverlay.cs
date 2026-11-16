@@ -309,6 +309,8 @@ public sealed class DesktopSubtitleOverlay : Window
         ApplyClickThrough(false);
 
         _subtitleText.Foreground = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+        // Önceki altyazı sağdan sola bir dildeyse yön kutunun yazısına taşınmasın
+        _subtitleText.FlowDirection = FlowDirection.LeftToRight;
         _subtitleText.Text = "Kenarından ya da köşesinden tutup çek: boyut · ortasından tutup sürükle: yer\nKaydetmek için çift tıkla";
         ApplyBar();
         ApplyPositioningLook();
@@ -435,6 +437,8 @@ public sealed class DesktopSubtitleOverlay : Window
         _lastBox = box;
         ApplyStyle(style);
         ApplyBar();
+        // Arapça, Farsça, İbranice sağdan sola okunur: noktalama ve satır kırma o yöne göre dizilir (ortalama aynı kalır)
+        _subtitleText.FlowDirection = Languages.IsRtlText(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _subtitleText.Text = text;
 
         UpdatePosition(style, box);

@@ -19,11 +19,15 @@ public sealed class LiveServices : IAppServices
     public ITranslationModel Translation { get; } = new MarianModel();
 
     public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) => new DeepLTranslator(key, fallback);
+    public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        DeepLTranslator.Supports(target) ? new DeepLTranslator(key, fallback, source: source, target: target) : null;
 
     public Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) => DeepLTranslator.CheckAsync(key);
 
     public ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback) =>
         new AiTranslator(AiProvider.Gemini, key, model: null, fallback, game: () => CommunityPatchManager.Shared.PlayedGameTitle);
+    public ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        new AiTranslator(AiProvider.Gemini, key, model: null, fallback, game: () => CommunityPatchManager.Shared.PlayedGameTitle, source: source, target: target);
 
     public async Task<OnlineKeyCheck> CheckGeminiKeyAsync(string key)
     {
@@ -607,17 +611,22 @@ public sealed class LiveServices : IAppServices
         public Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken) =>
             englishTurkish.DownloadAsync(progress, cancellationToken);
 
-        // Yerel model indirilmişse Marian motorunu kullan; indirilmemişse anında Google GTX motoruna dön.
+        /// <summary>Yerel model yalnız İngilizce→Türkçe çevirir.</summary>
+        private static bool IsEnglishTurkish(string source, string target) =>
+            source.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(target);
+
+        // İngilizce→Türkçede yerel model indirilmişse Marian kullanılır; indirilmemişse ya da başka bir dil çiftinde
+        // Google GTX (kurulumsuz, internet ister). Yerel model kuruluyken başka dile çeviri Türkçe çıkıyordu.
         public ITextTranslator Create(string source, string target)
         {
-            if (englishTurkish.IsInstalled)
+            if (englishTurkish.IsInstalled && IsEnglishTurkish(source, target))
             {
                 if (translator is not null) return translator;
                 translator = new MarianTranslator(englishTurkish.InstallDirectory);
                 _ = translator.WarmUpAsync();
                 return translator;
             }
-            return new GoogleGtxTranslator(source, target);
+            return new GoogleGtxTranslator(source, Languages.Find(target)?.GoogleCode ?? target);
         }
     }
 }
@@ -637,9 +646,16 @@ public sealed class FileSettingsStore : ISettingsStore
 
     public UserSettings Load()
     {
+        // Yeni kurulum (ayar dosyası yok): çeviri dili Windows'un diline göre (listede yoksa İngilizce). Var olan ayar
+        // dosyası olduğu gibi okunur; içinde çeviri dili yoksa Türkçe kalır (eski sürümlerin davranışı).
+        if (!File.Exists(FilePath)) return FirstRun();
         try { return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(FilePath)) ?? new UserSettings(); }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { return new UserSettings(); }
     }
+
+    /// <summary>İlk açılışın ayarları (sistem diline göre çeviri dili).</summary>
+    public static UserSettings FirstRun(System.Globalization.CultureInfo? culture = null) =>
+        new() { TargetLanguage = Languages.DefaultTarget(culture ?? System.Globalization.CultureInfo.CurrentUICulture) };
 
     public void Save(UserSettings settings)
     {

@@ -14,6 +14,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Arayüz dili ilk pencereden önce uygulanır (ayar: otomatik / Türkçe / English)
+        try { Localizer.Use(new GameTranslator.App.Services.FileSettingsStore().Load().UiLanguage); }
+        catch (Exception) { /* ayar okunamazsa sistem diliyle açılır */ }
         // İndirilen dosyalardaki Windows Smart App Control (0xc0e90002) ve Zone.Identifier engellerini otomatik kaldır
         StartupGuard.UnblockFiles(AppContext.BaseDirectory);
 

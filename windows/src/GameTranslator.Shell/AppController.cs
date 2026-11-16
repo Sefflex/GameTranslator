@@ -1038,7 +1038,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.SendStyle(settings.Style);
             SubtitlesPaused = false;
             MakePipeline();
-            if (settings.Dubbing.Enabled && DubbingInstalled) MakeDubber()?.Prepare();
+            if (DubbingActive) MakeDubber()?.Prepare();
 
             // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın
             if (settings.VideoSource == VideoSourceType.Xbox)
@@ -1248,11 +1248,16 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }, server, new ReadScheduler());
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
-        built.PackMissed += OfferToPool;
-        // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
-        built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
-            ? CommunityPatchManager.Shared.Match(text)
-            : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
+        // Paketler Türkçedir: başka bir dile çevirirken paket aranmaz ve pakette bulunmayan satır "Türkçe paket için"
+        // ortak havuza sunulmaz (yoksa Arapça isteyen kullanıcıya Türkçe satır gösterilirdi).
+        if (TurkishExtras)
+        {
+            built.PackMissed += OfferToPool;
+            // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
+            built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
+                ? CommunityPatchManager.Shared.Match(text)
+                : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
+        }
         // Paket beklemesi kısa tutulur: 1.5.1'deki 300 / 800 ms her satıra gecikme ekliyordu. Tam cümle zaten
         // beklemez; yarım görünen satır ve bozuk görünen okuma yalnız daha iyisine fırsat verecek kadar bekler.
         // (Başka oyunların paketleri genel satırlarda ("Leave me alone!") isabet verdiği için isabete göre ayarlanmaz.)
@@ -1386,7 +1391,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (settings.Engine == TranslationEngine.Gemini && HasGeminiKey)
         {
             if (store.Load<string>(StoreKeys.GeminiKey) is { Length: > 0 } key &&
-                services.MakeGeminiTranslator(key, local is UnavailableTranslator ? null : local) is { } gemini)
+                services.MakeGeminiTranslator(key, local is UnavailableTranslator ? null : local, settings.SourceLanguage, settings.TargetLanguage) is { } gemini)
             {
                 return gemini;
             }
@@ -1394,7 +1399,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         else if (settings.Engine == TranslationEngine.DeepL && HasDeepLKey)
         {
             if (store.Load<string>(StoreKeys.DeepLKey) is { Length: > 0 } key &&
-                services.MakeOnlineTranslator(key, local is UnavailableTranslator ? null : local) is { } online)
+                services.MakeOnlineTranslator(key, local is UnavailableTranslator ? null : local, settings.SourceLanguage, settings.TargetLanguage) is { } online)
             {
                 return online;
             }
@@ -1438,9 +1443,26 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         RefreshTranslatorStatus();
     }
 
-    /// <summary>DeepL yalnız İngilizce→Türkçe için açılır (ayar ekranındaki dil seçenekleri de bunlar).</summary>
+    /// <summary>DeepL, seçili çeviri dilini destekliyorsa açılır (desteklemediği dilde ücretsiz motor çevirir).</summary>
     private bool OnlineTranslationActive =>
-        settings.OnlineTranslation && settings.SourceLanguage == "en" && settings.TargetLanguage == "tr" && HasDeepLKey;
+        settings.OnlineTranslation && Languages.Find(settings.TargetLanguage)?.DeepL is not null && HasDeepLKey;
+
+    /// <summary>
+    /// Türkçeye özgü parçalar (hazır oyun paketleri, terim sözlüğü, kısa ünlem karşılıkları, Türkçe dublaj) bu ayarlarla
+    /// kullanılabilir mi: yalnız İngilizce oyun Türkçeye çevrilirken. Arayüz, başka dilde bunları gizler ya da açıklar.
+    /// </summary>
+    public bool TurkishExtras => settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(settings.TargetLanguage);
+
+    /// <summary>
+    /// Seçili motor seçili çeviri dilinde gerçekten çalışıyor mu; çalışmıyorsa çeviriyi Google yapar. Arayüz bunu söyler.
+    /// </summary>
+    public bool EngineCoversTarget => settings.Engine switch
+    {
+        TranslationEngine.DeepL => Languages.Find(settings.TargetLanguage)?.DeepL is not null,
+        TranslationEngine.Gemini => true,
+        // Yerel model yalnız İngilizce→Türkçedir
+        _ => TurkishExtras,
+    };
 
     /// <summary>Kayıtlı bir DeepL anahtarı var mı (anahtarın kendisi arayüze hiç dönmez).</summary>
     public bool HasDeepLKey => store.Load<string>(StoreKeys.DeepLKey) is { Length: > 0 };
@@ -1864,8 +1886,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         Settings = settings with { Dubbing = settings.Dubbing with { Cast = cast } };
     }
 
+    /// <summary>Dublaj açık, kurulu ve çeviri dili Türkçe (sesler Türkçedir; başka dilde dublaj çalışmaz).</summary>
+    public bool DubbingActive => settings.Dubbing.Enabled && DubbingInstalled && Languages.IsTurkish(settings.TargetLanguage);
+
     private Dubber? MakeDubber()
     {
+        if (!Languages.IsTurkish(settings.TargetLanguage)) return null;
         if (dubber is not null) return dubber;
         if (ActiveDubbing is not { } model || services.Audio is not { } audio) return null;
         var made = new Dubber(model, audio, () => server, () => ServerPort, post)

@@ -168,6 +168,7 @@ public sealed partial class GameDisplayWindow : Window
             try
             {
                 ApplyStyle(controller.Settings.Style, box);
+                SubtitleTextBlock.FlowDirection = Languages.IsRtlText(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
                 SubtitleTextBlock.Text = text;
                 SubtitleContainer.Visibility = Visibility.Visible;
 

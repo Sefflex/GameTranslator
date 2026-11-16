@@ -19,8 +19,24 @@ public sealed class Localizer
 
     public static Localizer ForLanguage(string language) => new(language.ToLowerInvariant().StartsWith("tr") ? "tr" : "en");
 
-    /// <summary>Windows'un arayüz diline göre: Türkçe değilse İngilizce.</summary>
-    public static Localizer Current { get; } = ForLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    /// <summary>
+    /// Arayüz dili. Başlangıçta Windows'un arayüz diline göre (Türkçe değilse İngilizce); kullanıcı ayardan başka bir
+    /// dil seçtiyse açılışta <see cref="Use"/> ile değiştirilir.
+    /// </summary>
+    public static Localizer Current { get; private set; } = ForLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+
+    /// <summary>Arayüz dilleri (ayar değeri, listede gösterilen ad). Yeni dil: buraya bir satır ve katalogda o dilin çevirileri.</summary>
+    public static IReadOnlyList<(string Code, string Name)> UiLanguages { get; } = [("tr", "Türkçe"), ("en", "English")];
+
+    /// <summary>
+    /// Ayardaki arayüz dilini uygular: "auto" (ya da boş, tanınmayan) Windows'un diline göre, "tr" / "en" o dil. Pencereler
+    /// açılmadan önce çağrılmalıdır; açık pencerelerin metni değişmez (ayar yeniden açılışta geçerli olur).
+    /// </summary>
+    public static void Use(string? uiLanguage)
+    {
+        var chosen = UiLanguages.FirstOrDefault(language => string.Equals(language.Code, uiLanguage?.Trim(), StringComparison.OrdinalIgnoreCase)).Code;
+        Current = ForLanguage(chosen ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    }
 
     public string Language => language;
 

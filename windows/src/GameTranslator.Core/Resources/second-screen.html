@@ -22,7 +22,7 @@
   #previous { color: #8e8e93; font-weight: 500; line-height: 1.25; margin-bottom: 0.5em; min-height: 1em;
     opacity: 0; transition: opacity 0.2s; white-space: pre-line; overflow-wrap: anywhere; }
   #previous.on { opacity: 1; }
-  #line { font-weight: 650; line-height: 1.22; white-space: pre-line; overflow-wrap: anywhere; opacity: 0; transition: opacity 0.12s; }
+  #line { font-weight: 650; line-height: 1.22; white-space: pre-line; overflow-wrap: anywhere; line-break: strict; opacity: 0; transition: opacity 0.12s; }
   #line.on { opacity: 1; }
   #line.idle { color: #636366; font-weight: 500; opacity: 1; }
   .speaker { color: #ffd60a; }
@@ -66,6 +66,36 @@
   var speakerColor = '';
   var hideTimer = null, uiTimer = null, lastText = '', hasLine = false;
 
+  // Sayfanın kendi yazıları tarayıcının diline göre (?lang=tr / ?lang=en ile zorlanabilir). Çeviri metnine dokunmaz.
+  var turkish = /^tr/i.test(params.get('lang') || navigator.language || '');
+  var T = turkish ? {
+    waiting: 'Çeviri bekleniyor…', connecting: 'Bağlanıyor…', connected: 'Bağlı',
+    lost: 'Bağlantı yok; uygulama açık ve aynı Wi-Fi\'de mi? Yeniden deneniyor…',
+    previousOn: 'Önceki satır: açık', previousOff: 'Önceki satır: kapalı', full: 'Tam ekran',
+    smaller: 'Yazıyı küçült', bigger: 'Yazıyı büyüt', title: 'GameTranslator · İkinci ekran'
+  } : {
+    waiting: 'Waiting for subtitles…', connecting: 'Connecting…', connected: 'Connected',
+    lost: 'No connection. Is the app open and on the same Wi-Fi? Retrying…',
+    previousOn: 'Previous line: on', previousOff: 'Previous line: off', full: 'Full screen',
+    smaller: 'Smaller text', bigger: 'Larger text', title: 'GameTranslator · Second screen'
+  };
+  document.documentElement.lang = turkish ? 'tr' : 'en';
+  document.title = T.title;
+  line.textContent = T.waiting;
+  statusText.textContent = T.connecting;
+  document.getElementById('smaller').setAttribute('aria-label', T.smaller);
+  document.getElementById('bigger').setAttribute('aria-label', T.bigger);
+  document.getElementById('full').textContent = T.full;
+
+  // Metin sağdan sola mı okunur (Arapça, Farsça, İbranice): harflerin çoğunluğuna bakılır; satır "MARKOS:" gibi Latin bir
+  // adla başlasa da Arapça söz sağdan sola dizilir. Uygulamadaki Languages.IsRtlText ile aynı kural.
+  function isRtl(text) {
+    var rtl = (text.match(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g) || []).length;
+    if (!rtl) return false;
+    var letters = (text.match(/[A-Za-z\u00C0-\u024F\u0370-\u052F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g) || []).length;
+    return rtl >= letters;
+  }
+
   // Yazı boyu ekranın kısa kenarına göre: telefonda yatay da dikey de okunur kalır.
   var baseSize = 30;
   function applySize() {
@@ -97,6 +127,7 @@
   // "MARKOS: Merhaba" → konuşmacı adı renkli (uygulamada "Konuşmacı adı renkli" açıksa).
   function render(target, text) {
     target.textContent = '';
+    target.dir = isRtl(text) ? 'rtl' : 'ltr';
     var match = speakerColor ? /^([^\s:][^:\n]{0,28}):\s+(.+)$/s.exec(text) : null;
     if (match) {
       var name = document.createElement('span');
@@ -158,7 +189,7 @@
   document.getElementById('smaller').onclick = function (e) { e.stopPropagation(); scale /= 1.15; store.set('gt.screen.size', scale.toFixed(3)); applySize(); wake(); };
   document.getElementById('bigger').onclick = function (e) { e.stopPropagation(); scale *= 1.15; store.set('gt.screen.size', scale.toFixed(3)); applySize(); wake(); };
   var historyButton = document.getElementById('history');
-  function labelHistory() { historyButton.textContent = 'Önceki satır: ' + (showPrevious ? 'açık' : 'kapalı'); }
+  function labelHistory() { historyButton.textContent = showPrevious ? T.previousOn : T.previousOff; }
   historyButton.onclick = function (e) {
     e.stopPropagation();
     showPrevious = !showPrevious;
@@ -188,11 +219,11 @@
   // "viewer=obs": uygulama bunu TV saymaz ("TV bağlı" sayısına katılmaz) ama altyazıyı her zaman gönderir.
   var events = new EventSource('/events?viewer=obs&screen=1');
   events.onopen = function () {
-    setStatus(true, 'Bağlı');
-    if (!hasLine) { line.textContent = 'Çeviri bekleniyor…'; line.className = 'idle'; }
+    setStatus(true, T.connected);
+    if (!hasLine) { line.dir = 'ltr'; line.textContent = T.waiting; line.className = 'idle'; }
   };
   events.onerror = function () {
-    setStatus(false, 'Bağlantı yok; uygulama açık ve aynı Wi-Fi\'de mi? Yeniden deneniyor…');
+    setStatus(false, T.lost);
     wake();
   };
   events.addEventListener('style', function (e) {

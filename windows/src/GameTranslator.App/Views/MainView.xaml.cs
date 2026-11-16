@@ -148,6 +148,8 @@ public partial class MainView : UserControl
             }
         }
 
+        ShowLanguages(s);
+
         // Dil Dropdown
         foreach (ComboBoxItem item in LanguageBox.Items)
         {
@@ -831,6 +833,80 @@ public partial class MainView : UserControl
         if (loading || LanguageBox.SelectedItem is not ComboBoxItem item) return;
         var lang = (string)item.Tag;
         controller.Settings = controller.Settings with { SourceLanguage = lang };
+        UpdateTargetLanguageNote();
+    }
+
+    // --- Çeviri dili ve uygulama dili ---
+
+    /// <summary>İki dil kutusunu doldurur ve ayardaki değerleri seçer (olay tetiklemeden).</summary>
+    private void ShowLanguages(UserSettings s)
+    {
+        var was = loading;
+        loading = true;
+        var ui = Localizer.Current.Language;
+        TargetLanguageBox.Items.Clear();
+        var target = Languages.OrDefault(s.TargetLanguage).Code;
+        foreach (var language in Languages.Targets)
+        {
+            var item = new ComboBoxItem { Content = language.Label(ui), Tag = language.Code };
+            TargetLanguageBox.Items.Add(item);
+            if (language.Code == target) TargetLanguageBox.SelectedItem = item;
+        }
+        UiLanguageBox.Items.Clear();
+        var chosen = Localizer.UiLanguages.Any(l => l.Code == s.UiLanguage) ? s.UiLanguage : "auto";
+        foreach (var (code, name) in new[] { ("auto", ui == "tr" ? "Otomatik (Windows'un dili)" : "Automatic (Windows language)") }.Concat(Localizer.UiLanguages))
+        {
+            var item = new ComboBoxItem { Content = name, Tag = code };
+            UiLanguageBox.Items.Add(item);
+            if (code == chosen) UiLanguageBox.SelectedItem = item;
+        }
+        loading = was;
+        UpdateTargetLanguageNote();
+    }
+
+    private void OnTargetLanguage(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || TargetLanguageBox.SelectedItem is not ComboBoxItem { Tag: string code }) return;
+        controller.Settings = controller.Settings with { TargetLanguage = code };
+        UpdateTargetLanguageNote();
+    }
+
+    private bool uiLanguageChanged;
+
+    private void OnUiLanguage(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || UiLanguageBox.SelectedItem is not ComboBoxItem { Tag: string code }) return;
+        controller.Settings = controller.Settings with { UiLanguage = code };
+        uiLanguageChanged = true;
+        UpdateTargetLanguageNote();
+    }
+
+    /// <summary>
+    /// Çeviri dili Türkçe değilken neyin değiştiğini söyler: hazır paketler ve dublaj yalnız Türkçe; seçili motor o dile
+    /// çevirmiyorsa çeviriyi Google yapar. Arayüz dili değiştiyse yeniden açılış gerektiği de burada yazar.
+    /// </summary>
+    private void UpdateTargetLanguageNote()
+    {
+        if (TargetLanguageNote == null) return;
+        var s = controller.Settings;
+        var turkishUi = Localizer.Current.Language == "tr";
+        var notes = new List<string>();
+        var language = Languages.OrDefault(s.TargetLanguage);
+        if (!controller.TurkishExtras)
+            notes.Add(turkishUi
+                ? "Hazır oyun paketleri, terim sözlüğü ve Türkçe dublaj yalnız İngilizce oyunları Türkçeye çevirirken kullanılır; bu dil çiftinde her satır çeviri motoruyla çevrilir."
+                : "Ready-made game packs, the term glossary and Turkish dubbing are only used when translating English games into Turkish; for this language pair every line goes through the translation engine.");
+        if (!controller.EngineCoversTarget)
+        {
+            var engine = s.Engine == TranslationEngine.DeepL ? "DeepL" : turkishUi ? "Cihaz üstü model" : "The on-device model";
+            notes.Add(turkishUi
+                ? $"{engine} {language.TurkishName} diline çevirmiyor; bu dilde çeviriyi Google yapar (internet gerekir). Daha iyi sonuç için Modeller sekmesinden Gemini'yi seçebilirsin."
+                : $"{engine} does not translate into {language.EnglishName}; Google translates instead (needs internet). For better results choose Gemini in the Models tab.");
+        }
+        if (uiLanguageChanged)
+            notes.Add(turkishUi ? "Uygulama dili, GameTranslator'ı kapatıp yeniden açınca değişir." : "The app language changes after you close and reopen GameTranslator.");
+        TargetLanguageNote.Text = string.Join("\n", notes);
+        TargetLanguageNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnBold(object sender, RoutedEventArgs e)
