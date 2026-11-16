@@ -40,6 +40,13 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     /** /obs adresinde sunulan sayfa; verilmediyse adres 404 döner. */
     @Volatile var overlayPage: ByteArray? = null
 
+    /**
+     * /ekran (ve /screen) adresinde sunulan ikinci ekran sayfası: TV uygulaması kurulamayan TV'lerde çeviri bir tabletin
+     * ya da ikinci bir telefonun tarayıcısında büyük yazıyla gösterilir (Windows'taki /ekran ile aynı dosya).
+     * Verilmediyse adres 404 döner. Sayfa /events akışına "viewer=obs" ile bağlanır; TV sayılmaz.
+     */
+    @Volatile var screenPage: ByteArray? = null
+
     companion object {
         const val DEFAULT_PORT = 8787
         internal const val PING_FRAME = ": ping\n\nevent: ping\ndata: {}\n\n"
@@ -179,6 +186,8 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
                 method == "GET" && path == "/events" -> openStream(socket, target.contains("viewer=obs"))
                 method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", helloBody(active))
                 method == "GET" && path == "/obs" -> overlayPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
+                method == "GET" && (path == "/ekran" || path == "/screen") ->
+                    screenPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
                 else -> respondAndClose(socket, "404 Not Found", "")
             }
         } catch (error: java.io.IOException) {
@@ -201,7 +210,7 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
         return null
     }
 
-    /** Tarayıcıda ya da OBS'te açılan altyazı sayfası (Windows'taki /obs ile aynı dosya). */
+    /** Tarayıcıda ya da OBS'te açılan altyazı sayfaları (Windows'taki /obs ve /ekran ile aynı dosyalar). */
     private fun respondPage(socket: Socket, page: ByteArray) {
         val head = "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: text/html; charset=utf-8\r\n" +
             "Cache-Control: no-cache\r\nContent-Length: ${page.size}\r\nConnection: close\r\n\r\n"

@@ -176,13 +176,110 @@ class AppSettings {
   AppSettings copy() => AppSettings(jsonDecode(jsonEncode(json)) as Map<String, dynamic>);
 }
 
-/// Android tarafındaki "gt/bridge" ve "gt/events" kanalları.
+/// "Bu telefonda göster" ekranına gelen altyazı olayı: TV'ye giden `subtitle` ya da `clear` ile aynı anda gelir.
+class SubtitleEvent {
+  const SubtitleEvent.show(this.text, {this.durationMs = 15000, this.replace = false}) : clear = false;
+  const SubtitleEvent.clear()
+      : clear = true,
+        text = '',
+        durationMs = 0,
+        replace = false;
+
+  /// Satır ekrandan kalktı.
+  final bool clear;
+  final String text;
+
+  /// Satırın ekranda kalacağı en uzun süre.
+  final int durationMs;
+
+  /// Aynı cümlenin uzamış okuması: önceki satırın yerine geçer.
+  final bool replace;
+
+  factory SubtitleEvent.fromMap(Map<Object?, Object?> map) => map['type'] == 'subtitle'
+      ? SubtitleEvent.show(
+          map['text'] as String? ?? '',
+          durationMs: (map['duration'] as num?)?.toInt() ?? 15000,
+          replace: map['replace'] as bool? ?? false,
+        )
+      : const SubtitleEvent.clear();
+}
+
+/// İkinci ekranın hatırlanan ayarları: yazı ölçeği ve "önceki satır".
+class ScreenPrefs {
+  const ScreenPrefs({this.scale = 1, this.previous = true});
+
+  final double scale;
+  final bool previous;
+}
+
+/// Ekran olarak bağlanılacak GameTranslator sunucusu (bilgisayar). [active]: çeviri şu an çalışıyor.
+class DisplayServer {
+  const DisplayServer(this.host, this.port, {this.active = false});
+
+  final String host;
+  final int port;
+  final bool active;
+}
+
+/// Ağdaki arama sonucu: [server] yoksa bulunamadı; [wifi] yanlışsa telefon bir ağa bağlı değil.
+class DisplaySearch {
+  const DisplaySearch(this.server, {this.wifi = true});
+
+  final DisplayServer? server;
+  final bool wifi;
+}
+
+/// Android tarafındaki "gt/bridge", "gt/events" ve "gt/subtitles" kanalları.
 class Bridge {
   static const _channel = MethodChannel('gt/bridge');
   static const _events = EventChannel('gt/events');
+  static const _subtitles = EventChannel('gt/subtitles');
 
-  static Stream<EngineState> get states =>
+  /// Tek bir ortak akış: birden çok ekran dinleyebilir (ana ekran ve "Bu telefonda göster"). Her dinleyiciye ayrı akış
+  /// açılsaydı birinin kapanması Android tarafındaki tek dinleyiciyi de kapatırdı.
+  static final Stream<EngineState> states =
       _events.receiveBroadcastStream().map((event) => EngineState.fromMap(event as Map<Object?, Object?>));
+
+  /// Altyazı olayları (göster ve sil), bekletilmeden. Dinlemeye başlayınca ekranda duran satır varsa o da gelir.
+  static final Stream<SubtitleEvent> subtitles =
+      _subtitles.receiveBroadcastStream().map((event) => SubtitleEvent.fromMap(event as Map<Object?, Object?>));
+
+  // --- İkinci ekran ---
+
+  /// Ekran açık kalsın (FLAG_KEEP_SCREEN_ON); sayfadan çıkarken kapatılır.
+  static Future<void> keepScreenOn(bool on) => _channel.invokeMethod('keepScreenOn', on);
+
+  static Future<ScreenPrefs> screenPrefs() async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('getScreenPrefs'))!;
+    return ScreenPrefs(scale: (map['scale'] as num?)?.toDouble() ?? 1, previous: map['previous'] as bool? ?? true);
+  }
+
+  static Future<void> saveScreenPrefs({double? scale, bool? previous}) =>
+      _channel.invokeMethod('setScreenPrefs', {'scale': ?scale, 'previous': ?previous});
+
+  static DisplayServer? _displayServer(Map<Object?, Object?> map) => map['found'] == true
+      ? DisplayServer(map['host'] as String, (map['port'] as num).toInt(), active: map['active'] as bool? ?? false)
+      : null;
+
+  /// Aynı Wi-Fi'de GameTranslator sunucusu arar (birkaç saniye): çeviri yapan öncelikli, yoksa bulunan herhangi biri.
+  static Future<DisplaySearch> findDisplayServer() async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('findDisplayServer'))!;
+    return DisplaySearch(_displayServer(map), wifi: map['wifi'] as bool? ?? true);
+  }
+
+  /// Elle yazılan adresi dener. Adres yerel ağ adresi değilse [FormatException] atar; sunucu yoksa null döner.
+  static Future<DisplayServer?> probeDisplayServer(String address) async {
+    final map = (await _channel.invokeMethod<Map<Object?, Object?>>('probeDisplayServer', address))!;
+    if (map['valid'] != true) throw const FormatException('Adres geçersiz');
+    return _displayServer(map);
+  }
+
+  /// Sunucunun /ekran sayfasını telefonun kendi adresinden veren köprüyü açar; dinlenen portu döner
+  /// (uygulama içi tarayıcı http://127.0.0.1:port/ekran adresini açar).
+  static Future<int> openDisplayRelay(DisplayServer server) async =>
+      (await _channel.invokeMethod<int>('openDisplayRelay', {'host': server.host, 'port': server.port}))!;
+
+  static Future<void> closeDisplayRelay() => _channel.invokeMethod('closeDisplayRelay');
 
   static Future<EngineState> state() async =>
       EngineState.fromMap((await _channel.invokeMethod<Map<Object?, Object?>>('getState'))!);

@@ -9,6 +9,9 @@ plugins {
 // Oyun paketleri (bilgisayar uygulamasıyla aynı dosyalar) ve derlemede kopyalandıkları yer.
 val gamePacks: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/packs")
 val gamePackAssets: File = layout.buildDirectory.dir("generated/gt-packs").get().asFile
+// İkinci ekran sayfası (/ekran): bilgisayar uygulamasının sunduğu dosyanın kendisi; derlemede kopyalanır (copySecondScreen).
+val secondScreenPage: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/second-screen.html")
+val secondScreenAssets: File = layout.buildDirectory.dir("generated/gt-screen").get().asFile
 
 android {
     namespace = "com.gametranslator.gametranslator_mobile"
@@ -20,6 +23,8 @@ android {
     // Oyun paketleri bilgisayar uygulamasıyla aynı dosyalardır (windows/.../Resources/packs); depoda iki kez durmasınlar
     // diye derlemede assets/packs altına kopyalanır (bkz. copyGamePacks).
     sourceSets["main"].assets.srcDir(gamePackAssets)
+    // İkinci ekran sayfası da bilgisayardakiyle aynı dosyadır; iki kopya ayrışmasın diye depoda bir kez durur.
+    sourceSets["main"].assets.srcDir(secondScreenAssets)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -116,8 +121,17 @@ val copyGamePacks by tasks.registering(Copy::class) {
 }
 tasks.named("preBuild") { dependsOn(copyGamePacks) }
 
+// Telefonun altyazı sunucusu /ekran adresinde bilgisayardakiyle aynı sayfayı verir (assets/second-screen.html).
+val copySecondScreen by tasks.registering(Copy::class) {
+    from(secondScreenPage)
+    into(secondScreenAssets)
+    doFirst { check(secondScreenPage.isFile) { "İkinci ekran sayfası bulunamadı: $secondScreenPage" } }
+}
+tasks.named("preBuild") { dependsOn(copySecondScreen) }
+
 // Testler gömülü paketleri depodaki yerinden okur.
 tasks.withType<Test>().configureEach {
     systemProperty("gametranslator.packs", gamePacks.absolutePath)
+    systemProperty("gametranslator.secondScreen", secondScreenPage.absolutePath)
     maxHeapSize = "2g"
 }

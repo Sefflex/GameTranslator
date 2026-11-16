@@ -53,6 +53,21 @@ Paketler `android/app/src/main/assets/tv-app/` altındadır: Android TV APK'sı 
 ile üretilir. Çeviri açıkken `http://TELEFON:8787/obs` adresi OBS için saydam zeminli altyazı sayfasını
 sunar (Windows'taki `/obs` ile aynı dosya).
 
+### İkinci ekran (desteklenmeyen TV'ler)
+
+TV uygulaması kurulamayan TV'lerde (Vestel/Arçelik/Beko Linux modelleri, Philips Saphi, Titan OS, eski TV'ler) çeviri
+TV'nin altına konan bir ekranda büyük yazıyla okunur. Her şey ev ağında kalır.
+
+- **Bu telefonda göster** (ana ekran, TV karosunun altı): telefonun kendi çevirisi tam ekran (`lib/screen_page.dart`).
+  Satırlar `gt/subtitles` olay kanalından, TV'ye giden `subtitle`/`clear` ile aynı anda gelir (`Engine.onSubtitle`).
+- **Bilgisayarın altyazısını göster** (Ayarlar › İkinci Ekran ve kurulum ekranının altı; konsol kurulumu gerekmez):
+  ağdaki GameTranslator bulunur (`OtherServers.findDisplaySource`, çeviri yapan öncelikli) ve `/ekran` sayfası uygulama
+  içi tarayıcıda açılır (`lib/pc_screen_page.dart`). Uygulamada şifresiz HTTP yalnız telefonun kendi adresine açık
+  olduğu için sayfa 127.0.0.1'deki bir köprüden (`core/LoopbackRelay.kt`) geçer; ağ güvenlik kuralı değişmedi.
+- Telefonun sunucusu da `http://TELEFON:8787/ekran` (ve `/screen`) adresinde aynı sayfayı verir: tablet ya da ikinci
+  telefon ekran olur. Sayfa bilgisayardakiyle aynı dosyadır (`windows/src/GameTranslator.Core/Resources/second-screen.html`),
+  derlemede varlık olarak kopyalanır (`copySecondScreen`). Bu bağlantılar (`viewer=obs`) TV sayılmaz.
+
 ### Terim sözlüğü
 
 Ayarlar › Çeviri altındaki "Terim sözlüğü" alanına bilgisayardaki sözlük dosyalarıyla aynı biçimde JSON yazılır

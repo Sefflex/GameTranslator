@@ -135,6 +135,21 @@ class Store(context: Context) {
         get() = prefs.getBoolean("introSeen", false)
         set(value) = prefs.edit().putBoolean("introSeen", value).apply()
 
+    /** "Bu telefonda göster" ekranındaki yazı ölçeği (1 = varsayılan). */
+    var screenScale: Float
+        get() = prefs.getFloat("screenScale", 1f).coerceIn(SCREEN_SCALE_MIN, SCREEN_SCALE_MAX)
+        set(value) = prefs.edit().putFloat("screenScale", value.coerceIn(SCREEN_SCALE_MIN, SCREEN_SCALE_MAX)).apply()
+
+    /** "Bu telefonda göster" ekranında önceki satır soluk olarak üstte kalsın mı? */
+    var screenPrevious: Boolean
+        get() = prefs.getBoolean("screenPrevious", true)
+        set(value) = prefs.edit().putBoolean("screenPrevious", value).apply()
+
+    /** "Bilgisayarın altyazısını göster" ekranının en son bağlandığı sunucu ("adres:port"); yoksa null. */
+    var displayServer: String?
+        get() = prefs.getString("displayServer", null)
+        set(value) = prefs.edit().apply { if (value == null) remove("displayServer") else putString("displayServer", value) }.apply()
+
     var settings: Settings
         get() = Settings.fromJson(prefs.getString("settings", null)?.let { runCatching { JSONObject(it) }.getOrNull() })
         set(value) = prefs.edit().putString("settings", value.toJson().toString()).apply()
@@ -142,6 +157,8 @@ class Store(context: Context) {
     companion object {
         const val KIND_PS5 = "ps5"
         const val KIND_XBOX = "xbox"
+        const val SCREEN_SCALE_MIN = 0.5f
+        const val SCREEN_SCALE_MAX = 3f
 
         fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
         fun decode(text: String): ByteArray? = try { Base64.decode(text, Base64.DEFAULT) } catch (error: IllegalArgumentException) { null }

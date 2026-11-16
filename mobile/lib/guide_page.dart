@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
 import 'main.dart';
+import 'pc_screen_page.dart';
+import 'screen_page.dart';
 import 'tv_install_page.dart';
 import 'ui.dart';
 
@@ -56,7 +58,8 @@ class GuideList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const GroupHeader('BAŞLANGIÇ'),
-        Group(inset: 60, children: [for (var i = 0; i < 5; i++) cell(i)]),
+        // "TV'm desteklenmiyor" listede TV bölümünün hemen altında durur (numarası sondadır: unsupportedTvGuideChapter).
+        Group(inset: 60, children: [for (var i = 0; i < 4; i++) cell(i), cell(unsupportedTvGuideChapter), cell(4)]),
         const GroupHeader('KULLANIM'),
         Group(inset: 60, children: [for (var i = 5; i < 8; i++) cell(i)]),
         const GroupHeader('DİĞER KONSOLLAR'),
@@ -146,6 +149,9 @@ class _GuideChapterPageState extends State<GuideChapterPage> {
 /// "Xbox ile kullanım" bölümünün [guideChapters] içindeki sırası (kurulum ve ayarlar bu bölümü doğrudan açar).
 const xboxGuideChapter = 9;
 
+/// "TV'm desteklenmiyor" bölümünün [guideChapters] içindeki sırası (ayarlar ve TV tablosu bu bölümü doğrudan açar).
+const unsupportedTvGuideChapter = 10;
+
 /// Bölümlerin içeriği. [address]: telefonun ağ adresi (OBS adresini tam yazmak için); bilinmiyorsa genel yazılır.
 List<GuideChapter> guideChapters(String? address) {
   final phone = address ?? 'telefonun adresi';
@@ -165,7 +171,8 @@ List<GuideChapter> guideChapters(String? address) {
         _Sub('Neler gerekli?'),
         _Bullets([
           'PS5 ve üzerinde ikinci bir kullanıcı (aşağıda anlatılıyor). Ya da bir Xbox ve Microsoft hesabın ("Xbox ile kullanım" bölümü).',
-          'GameTranslator TV uygulamasının kurulu olduğu bir TV: LG, Samsung ya da Android TV / Google TV.',
+          'GameTranslator TV uygulamasının kurulu olduğu bir TV: LG, Samsung ya da Android TV / Google TV. TV\'n bunlardan '
+              'biri değilse çeviriyi telefonda gösterebilirsin ("TV\'m desteklenmiyor" bölümü).',
           'Telefon, konsol ve TV\'nin bağlı olduğu tek bir ev ağı (Wi-Fi).',
           'Çevrimiçi çeviri için internet. İnternetsiz çalışan bir çeviri seçeneği de var.',
         ]),
@@ -501,6 +508,57 @@ List<GuideChapter> guideChapters(String? address) {
         ]),
       ],
     ),
+    // Bu bölümün numarası unsupportedTvGuideChapter'dır.
+    GuideChapter(
+      icon: CupertinoIcons.device_phone_landscape,
+      color: Tokens.teal,
+      title: 'TV\'m desteklenmiyor',
+      subtitle: 'İkinci ekran ve diğer yollar',
+      children: [
+        const _P('Bazı TV\'lere GameTranslator TV uygulaması kurulamıyor: Vestel, Arçelik, Beko ve Grundig\'in Linux modelleri, '
+            'Philips Saphi, Titan OS ve eski TV\'ler. Bu TV\'lerde çeviriyi oyunun üstünde değil, TV\'nin altına koyduğun '
+            'ikinci bir ekranda okursun. Hiçbir şey internete gitmez; her şey evdeki Wi-Fi\'de kalır.'),
+        const _Sub('1. Bu telefonda göster'),
+        const _P('Çeviriyi bu telefon yapıyorsa en kısa yol budur.'),
+        const _Steps([
+          'Ana ekrandaki büyük düğmeyle çeviriyi başlat. TV\'nin bağlanması gerekmez; TV karosu "Bekleniyor"da kalabilir.',
+          'Hemen altındaki "Bu telefonda göster"e dokun.',
+          'Telefonu TV\'nin altına, rahat göreceğin bir yere koy. Çeviri siyah zeminde büyük yazıyla görünür.',
+        ]),
+        const ShowOnPhoneButton(),
+        const _Bullets([
+          'A− ve A+ yazıyı küçültür ve büyütür; seçimin hatırlanır.',
+          'Düğmeler birkaç saniye sonra gizlenir; ekrana dokununca geri gelir. Çıkmak için sol üstteki çarpıya dokun.',
+          'Sayfa açıkken ekran kapanmaz; telefonu şarja tak.',
+        ]),
+        const _Sub('2. Telefon, bilgisayarın ekranı olsun'),
+        const _P('Çeviriyi bilgisayardaki GameTranslator yapıyorsa telefon yalnızca ekran olur. Telefonda PSN girişi, '
+            'eşleştirme ya da Xbox kurulumu gerekmez.'),
+        const _Steps([
+          'Bilgisayarda GameTranslator\'ı aç ve çeviriyi başlat.',
+          'Telefonda Ayarlar › İkinci Ekran › "Bilgisayarın Altyazısını Göster"e dokun. Kurulumu yapmadıysan aynı satır '
+              'kurulum ekranının en altındadır.',
+          'Telefon bilgisayarı ağda kendisi bulur. Bulamazsa bilgisayarın IP adresini elle yaz.',
+        ]),
+        const ShowPcScreenButton(),
+        const _Sub('3. Başka bir cihazın tarayıcısı'),
+        const _P('Tablet, eski bir telefon ya da dizüstü de ekran olabilir; uygulama kurmak gerekmez. Aynı Wi-Fi\'deki cihazın '
+            'tarayıcısında şu adresi aç:'),
+        _Bullets([
+          'Çeviriyi bu telefon yapıyorsa: http://$phone:8787/ekran',
+          'Çeviriyi bilgisayar yapıyorsa: http://<bilgisayarın adresi>:8787/ekran',
+        ]),
+        const _Tip('Sayfa çeviri açıkken açılır. Adres çubuğunu gizlemek için sayfadaki "Tam ekran"a dokun.'),
+        const _Sub('Türkçe dublajla birlikte'),
+        const _P('Bilgisayardaki GameTranslator çeviriyi Türkçe seslendirebilir. İkinci ekranla birlikte kullanırsan gözün '
+            'TV\'de kalır; kaçırdığın satıra ekrandan bakarsın. Dublaj telefonda henüz yok.'),
+        const _Sub('Çeviriyi TV\'de görmek istersen'),
+        const _Bullets([
+          'HDMI: bilgisayarı TV\'ye HDMI ile bağla ve oyunu bilgisayardaki GameTranslator penceresinde oyna; çeviri görüntünün üstünde durur.',
+          'Görüntü yakalama kartı: konsolun görüntüsünü kartla bilgisayara al; bilgisayardaki GameTranslator ekrandaki görüntüyü okuyup çevirir.',
+        ]),
+      ],
+    ),
   ];
 }
 
@@ -695,7 +753,15 @@ class _Table extends StatelessWidget {
                           Text(rows[i].$1, style: const TextStyle(fontWeight: FontWeight.w700)),
                           Text(rows[i].$2, style: const TextStyle(color: Tokens.textSecondary, fontSize: 13.5, height: 1.35)),
                           if (!rows[i].$3)
-                            const Text('Desteklenmiyor: bu TV\'lere uygulama kurulamıyor.', style: TextStyle(color: Tokens.danger, fontSize: 13)),
+                            const Text('TV uygulaması kurulamıyor. Çeviriyi telefonda ya da tablette gösterebilirsin:',
+                                style: TextStyle(color: Tokens.warning, fontSize: 13, height: 1.35)),
+                          if (!rows[i].$3)
+                            TextButton(
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              onPressed: () =>
+                                  Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: unsupportedTvGuideChapter))),
+                              child: const Text('"TV\'m desteklenmiyor" bölümünü aç', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            ),
                         ],
                       ),
                     ),
@@ -786,6 +852,36 @@ class TvHelpPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rehberdeki "Bu telefonda göster" düğmesi.
+class ShowOnPhoneButton extends StatelessWidget {
+  const ShowOnPhoneButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: GlowButton(
+          icon: CupertinoIcons.device_phone_landscape,
+          label: 'Bu telefonda göster',
+          onPressed: () => Navigator.of(context).push(appleRoute<void>((_) => const ScreenPage())),
+        ),
+      );
+}
+
+/// Rehberdeki "Bilgisayarın altyazısını göster" düğmesi.
+class ShowPcScreenButton extends StatelessWidget {
+  const ShowPcScreenButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: GlowButton(
+          icon: CupertinoIcons.desktopcomputer,
+          label: 'Bilgisayarın altyazısını göster',
+          onPressed: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
+        ),
+      );
 }
 
 /// Rehberdeki "TV uygulamasını kur" düğmesi: telefondan kurulum sihirbazını açar.

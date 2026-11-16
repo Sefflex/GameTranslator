@@ -15,6 +15,7 @@ import com.gametranslator.gametranslator_mobile.core.PackStore
 import com.gametranslator.gametranslator_mobile.core.PackTranslation
 import com.gametranslator.gametranslator_mobile.core.PrefixTranslator
 import com.gametranslator.gametranslator_mobile.core.ReadScheduler
+import com.gametranslator.gametranslator_mobile.core.ScreenLine
 import com.gametranslator.gametranslator_mobile.core.SubtitlePipeline
 import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
@@ -74,6 +75,21 @@ object Engine : Native.SessionListener {
     /** Durum değişince ana iş parçacığında çağrılır. */
     @Volatile var onChanged: ((Map<String, Any?>) -> Unit)? = null
 
+    /**
+     * "Bu telefonda göster" ekranı için altyazı olayları; ana iş parçacığında çağrılır. TV'ye giden her `subtitle` ve
+     * `clear` aynı anda buraya da gelir (durum bildirimi [onChanged] saniyede en çok 10 kez gider ve silmeyi taşımaz).
+     * Dinleyici bağlanınca ekranda duran satır varsa hemen gönderilir.
+     */
+    var onSubtitle: ((Map<String, Any?>) -> Unit)?
+        get() = subtitleListener
+        set(value) {
+            subtitleListener = value
+            val current = screenLine.current(SystemClock.elapsedRealtime()) ?: return
+            main.post { if (subtitleListener === value) value?.invoke(current) }
+        }
+    @Volatile private var subtitleListener: ((Map<String, Any?>) -> Unit)? = null
+    private val screenLine = ScreenLine()
+
     private val main = Handler(Looper.getMainLooper())
     private val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-control") }
     private val reader = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-reader") }
@@ -130,6 +146,20 @@ object Engine : Native.SessionListener {
             } catch (error: Exception) {
             }
         }, "gt-other-server").apply { isDaemon = true }.start()
+    }
+
+    // --- Altyazının gittiği yerler: TV sunucusu ve telefondaki ekran ---
+
+    private fun showSubtitle(text: String, durationMs: Int, box: TextBox?, replaces: Boolean) {
+        server.sendSubtitle(text, durationMs, box, replaces)
+        val event = screenLine.show(text, durationMs, replaces, SystemClock.elapsedRealtime())
+        main.post { subtitleListener?.invoke(event) }
+    }
+
+    private fun clearSubtitle() {
+        server.clear()
+        val event = screenLine.clear()
+        main.post { subtitleListener?.invoke(event) }
     }
 
     // --- Durum ---
@@ -229,6 +259,8 @@ object Engine : Native.SessionListener {
             refreshPacks(app)
             // TV uygulaması kurulamayan cihazlar için: tarayıcıda http://telefon:8787/obs
             if (server.overlayPage == null) server.overlayPage = runCatching { app.assets.open("obs-overlay.html").use { it.readBytes() } }.getOrNull()
+            // TV uygulaması kurulamayan TV'ler için ikinci ekran: tablette ya da başka telefonda http://telefon:8787/ekran
+            if (server.screenPage == null) server.screenPage = runCatching { app.assets.open("second-screen.html").use { it.readBytes() } }.getOrNull()
             val port = server.start()
             server.active = true
             watchForOtherServer()
@@ -251,7 +283,7 @@ object Engine : Native.SessionListener {
             closeSession()
             pipeline?.reset()
             pipeline = null
-            server.clear()
+            clearSubtitle()
             server.stop()
             otherServer = null
             mlKit?.close()
@@ -302,8 +334,8 @@ object Engine : Native.SessionListener {
         // Baştaki konuşmacı işareti ("- ", ">>") motorlara gönderilmez; hangi motor çevirirse çevirsin korunur.
         val translator: TextTranslator = PrefixTranslator(withGlossary)
         val built = SubtitlePipeline(translator, object : SubtitleSink {
-            override fun show(text: String, durationMs: Int, box: TextBox?, replaces: Boolean) = server.sendSubtitle(text, durationMs, box, replaces)
-            override fun clear() = server.clear()
+            override fun show(text: String, durationMs: Int, box: TextBox?, replaces: Boolean) = showSubtitle(text, durationMs, box, replaces)
+            override fun clear() = clearSubtitle()
         }, translating)
         built.onPair = { source, translation ->
             lastSource = source
@@ -731,7 +763,7 @@ object Engine : Native.SessionListener {
         server.active = true
         server.sendStyle(settings.style)
         val r = settings.region
-        server.sendSubtitle("Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?", 8000, TextBox(0.3, r.bottom - 0.1, 0.7, r.bottom - 0.03))
+        showSubtitle("Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?", 8000, TextBox(0.3, r.bottom - 0.1, 0.7, r.bottom - 0.03), false)
     }
 
     /** Telefonun yerel ağdaki IPv4 adresi (Wi-Fi öncelikli). */

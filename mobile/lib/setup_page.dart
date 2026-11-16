@@ -8,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'bridge.dart';
 import 'guide_page.dart';
 import 'main.dart';
+import 'pc_screen_page.dart';
 import 'psn.dart';
 import 'tv_install.dart';
 import 'ui.dart';
@@ -285,6 +286,23 @@ class _SetupPageState extends State<SetupPage> {
               ),
             ),
             ],
+            // Telefon yalnızca ekran olacaksa (çeviriyi bilgisayar yapıyor) konsol kurulumu gerekmez.
+            const GroupHeader('TELEFON YALNIZCA EKRAN OLACAKSA'),
+            Group(
+              inset: 60,
+              children: [
+                Cell(
+                  icon: CupertinoIcons.desktopcomputer,
+                  iconColor: Tokens.indigo,
+                  title: 'Bilgisayarın altyazısını göster',
+                  subtitle: 'Çeviriyi bilgisayardaki GameTranslator yapıyorsa',
+                  chevron: true,
+                  onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
+                ),
+              ],
+            ),
+            const GroupFooter('TV\'ne uygulama kurulamıyorsa telefonu TV\'nin altına koy; çeviri burada büyük yazıyla görünür. '
+                'Bunun için yukarıdaki kurulum gerekmez.'),
           ],
         ),
       ),

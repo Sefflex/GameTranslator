@@ -10,6 +10,8 @@ import 'guide_page.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
 import 'main.dart';
+import 'pc_screen_page.dart';
+import 'screen_page.dart';
 import 'tv_install_page.dart';
 import 'ui.dart';
 
@@ -467,6 +469,39 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ],
         ),
+
+        // ---------------------------------------------------------------- İkinci ekran
+        const GroupHeader('İKİNCİ EKRAN'),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              icon: CupertinoIcons.device_phone_landscape,
+              iconColor: Tokens.teal,
+              title: 'Bu Telefonda Göster',
+              subtitle: 'Telefonun çevirisi büyük yazıyla, tam ekran',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const ScreenPage())),
+            ),
+            Cell(
+              icon: CupertinoIcons.desktopcomputer,
+              iconColor: Tokens.indigo,
+              title: 'Bilgisayarın Altyazısını Göster',
+              subtitle: 'Çeviriyi bilgisayar yapıyorsa telefon ekran olur',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
+            ),
+            Cell(
+              icon: CupertinoIcons.book_fill,
+              iconColor: Tokens.warning,
+              title: 'TV\'m Desteklenmiyor',
+              subtitle: 'Rehber: ikinci ekran ve diğer yollar',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: unsupportedTvGuideChapter))),
+            ),
+          ],
+        ),
+        const GroupFooter('TV\'ne uygulama kurulamıyorsa çeviriyi TV\'nin altına koyduğun telefonda okursun.'),
 
         // ---------------------------------------------------------------- Konsol
         const GroupHeader('KONSOL'),

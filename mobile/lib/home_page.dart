@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
 import 'guide_page.dart';
 import 'main.dart';
+import 'pc_screen_page.dart';
+import 'screen_page.dart';
 import 'settings_page.dart';
 import 'tv_install_page.dart';
 import 'ui.dart';
@@ -224,6 +226,30 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         ],
         const SizedBox(height: 26),
         FlowRow(nodes: nodes),
+        // TV'sine uygulama kurulamayanlar için: çeviri telefonun kendi ekranında, TV bağlanmadan da çalışır.
+        const SizedBox(height: 12),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              icon: CupertinoIcons.device_phone_landscape,
+              iconColor: Tokens.teal,
+              title: 'Bu telefonda göster',
+              subtitle: 'TV\'n desteklenmiyorsa çeviriyi burada büyük yazıyla oku',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const ScreenPage())),
+            ),
+            // Çeviriyi bilgisayar yapıyorsa telefon yalnız ekran olur (bilgisayardaki ikinci ekran kartı burayı gösterir)
+            Cell(
+              icon: CupertinoIcons.desktopcomputer,
+              iconColor: Tokens.indigo,
+              title: 'Bilgisayarın altyazısını göster',
+              subtitle: 'Çeviriyi bilgisayar yapıyorsa telefon ekran olur',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
+            ),
+          ],
+        ),
         if (!state.nativeAvailable && !xbox) ...[
           const SizedBox(height: 12),
           const Notice(

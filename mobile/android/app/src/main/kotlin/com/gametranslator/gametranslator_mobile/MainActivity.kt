@@ -7,18 +7,28 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import com.gametranslator.gametranslator_mobile.core.LoopbackRelay
+import com.gametranslator.gametranslator_mobile.core.OtherServers
+import com.gametranslator.gametranslator_mobile.core.ServerAddress
 import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
-/** Flutter arayüzü ile [Engine] arasındaki köprü: "gt/bridge" yöntem kanalı ve "gt/events" durum akışı. */
+/**
+ * Flutter arayüzü ile [Engine] arasındaki köprü: "gt/bridge" yöntem kanalı, "gt/events" durum akışı ve
+ * "gt/subtitles" altyazı olayları ("Bu telefonda göster" ekranı).
+ */
 class MainActivity : FlutterActivity() {
     private val background = Executors.newCachedThreadPool()
+
+    /** "Bilgisayarın altyazısını göster" ekranı açıkken bilgisayarın sayfasını telefonun kendi adresinden veren köprü. */
+    private var displayRelay: LoopbackRelay? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,6 +46,46 @@ class MainActivity : FlutterActivity() {
                 Engine.onChanged = null
             }
         })
+        EventChannel(messenger, "gt/subtitles").setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                Engine.onSubtitle = { event -> events.success(event) }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                Engine.onSubtitle = null
+            }
+        })
+    }
+
+    override fun onDestroy() {
+        closeDisplayRelay()
+        super.onDestroy()
+    }
+
+    @Synchronized
+    private fun closeDisplayRelay() {
+        displayRelay?.stop()
+        displayRelay = null
+    }
+
+    @Synchronized
+    private fun openDisplayRelay(host: String, port: Int): Int {
+        displayRelay?.stop()
+        return LoopbackRelay(host, port).also { displayRelay = it }.start()
+    }
+
+    /**
+     * Ekran olarak bağlanılacak GameTranslator sunucusunu arar (bloklar): en son bağlanılan adres çeviri yapıyorsa o;
+     * değilse telefonun /24 ağında çeviri yapan, o da yoksa bulunan herhangi biri (ya da yanıt veren son adres).
+     */
+    private fun findDisplayServer(store: Store): Map<String, Any?> {
+        val own = Engine.localAddress()
+        val choice = ServerAddress.choose(
+            last = store.displayServer?.let { ServerAddress.parse(it) },
+            probe = { OtherServers.hello(it.host, it.port) },
+            scan = { own?.let { address -> OtherServers.findDisplaySource(address) } },
+        ) ?: return mapOf("found" to false, "wifi" to (own != null))
+        return mapOf("found" to true, "host" to choice.first.host, "port" to choice.first.port, "active" to choice.second, "wifi" to (own != null))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,6 +168,47 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "logs" -> result.success(Engine.logLines())
+            // --- İkinci ekran: "Bu telefonda göster" ve "Bilgisayarın altyazısını göster" ---
+            "keepScreenOn" -> {
+                if (call.arguments as? Boolean == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                result.success(null)
+            }
+            "getScreenPrefs" -> result.success(mapOf("scale" to store.screenScale.toDouble(), "previous" to store.screenPrevious,
+                "displayServer" to store.displayServer))
+            "setScreenPrefs" -> {
+                call.argument<Double>("scale")?.let { store.screenScale = it.toFloat() }
+                call.argument<Boolean>("previous")?.let { store.screenPrevious = it }
+                result.success(null)
+            }
+            "findDisplayServer" -> background.execute {
+                val found = runCatching { findDisplayServer(store) }.getOrElse { mapOf("found" to false, "wifi" to true) }
+                runOnUiThread { result.success(found) }
+            }
+            "probeDisplayServer" -> {
+                val address = ServerAddress.parse(call.arguments as? String ?: "")
+                    ?: return result.success(mapOf("valid" to false, "found" to false))
+                background.execute {
+                    val active = OtherServers.hello(address.host, address.port, 2000)
+                    runOnUiThread {
+                        result.success(mapOf("valid" to true, "found" to (active != null), "host" to address.host, "port" to address.port,
+                            "active" to (active == true)))
+                    }
+                }
+            }
+            "openDisplayRelay" -> {
+                val address = ServerAddress.parse("${call.argument<String>("host")}:${call.argument<Int>("port")}")
+                    ?: return result.error("bad_arguments", "Adres geçersiz", null)
+                store.displayServer = address.toString()
+                background.execute {
+                    val local = runCatching { openDisplayRelay(address.host, address.port) }.getOrNull()
+                    runOnUiThread { if (local != null) result.success(local) else result.error("relay", "Köprü açılamadı", null) }
+                }
+            }
+            "closeDisplayRelay" -> {
+                closeDisplayRelay()
+                result.success(null)
+            }
             // --- Konsol türü ve Xbox (Beta) ---
             "setConsoleKind" -> {
                 store.consoleKind = call.arguments as? String ?: Store.KIND_PS5
