@@ -9,6 +9,9 @@ import 'bridge.dart';
 import 'guide_page.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
+import 'l10n.dart';
+import 'language_section.dart';
+import 'languages.dart';
 import 'main.dart';
 import 'pc_screen_page.dart';
 import 'screen_page.dart';
@@ -30,40 +33,8 @@ class SettingsTab extends StatefulWidget {
 }
 
 class _SettingsTabState extends State<SettingsTab> {
-  static const languages = {
-    'tr': 'Türkçe',
-    'en': 'İngilizce',
-    'de': 'Almanca',
-    'fr': 'Fransızca',
-    'es': 'İspanyolca',
-    'it': 'İtalyanca',
-    'pt': 'Portekizce',
-    'ru': 'Rusça',
-    'ar': 'Arapça',
-    'ja': 'Japonca',
-  };
-
-  static const flags = {
-    'tr': '🇹🇷',
-    'en': '🇬🇧',
-    'de': '🇩🇪',
-    'fr': '🇫🇷',
-    'es': '🇪🇸',
-    'it': '🇮🇹',
-    'pt': '🇵🇹',
-    'ru': '🇷🇺',
-    'ar': '🇸🇦',
-    'ja': '🇯🇵',
-  };
-
-  static const placements = {
-    'cover': 'Oyunun altyazısını örterek',
-    'above': 'Oyunun altyazısının üstünde',
-    'below': 'Oyunun altyazısının altında',
-    'fixed': 'Ekranın altında sabit',
-  };
-
-  static const edges = {'top': 'Üst', 'bottom': 'Alt', 'left': 'Sol', 'right': 'Sağ'};
+  static const placements = ['cover', 'above', 'below', 'fixed'];
+  static const edges = ['top', 'bottom', 'left', 'right'];
   static const defaultRegion = {'top': 0.62, 'bottom': 0.97, 'left': 0.14, 'right': 0.86};
 
   AppSettings? settings;
@@ -136,13 +107,13 @@ class _SettingsTabState extends State<SettingsTab> {
         s.json['style'] = style;
       });
 
-  Future<void> pickLanguage(String key, String title) async {
-    final picked = await showApplePicker(context, title: title, options: languages, selected: settings?.json[key] as String?, leading: flags);
-    if (picked != null) change((s) => s.json[key] = picked);
-  }
-
   Future<void> pickPlacement() async {
-    final picked = await showApplePicker(context, title: 'Altyazının yeri', options: placements, selected: settings?.style['placement'] as String?);
+    final picked = await showApplePicker(
+      context,
+      title: t('settings.place.title'),
+      options: {for (final place in placements) place: t('settings.place.$place')},
+      selected: settings?.style['placement'] as String?,
+    );
     if (picked != null) setStyle('placement', picked);
   }
 
@@ -155,17 +126,15 @@ class _SettingsTabState extends State<SettingsTab> {
 
   Future<void> sendTest() async {
     await Bridge.testSubtitle();
-    if (mounted) toast(context, 'Deneme altyazısı gönderildi.');
+    if (mounted) toast(context, t('settings.test.sent'));
   }
 
   Future<void> confirmForget({required bool account}) async {
     final confirmed = await confirmApple(
       context,
-      title: account ? 'PSN hesabı değiştirilsin mi?' : 'PS5 yeniden eşleştirilsin mi?',
-      message: account
-          ? 'Kayıtlı hesap ve PS5 eşleştirmesi silinir; kurulumu baştan yaparsın.'
-          : 'Kayıtlı eşleştirme silinir; PS5\'teki "Cihaz Eşleştir" koduyla yeniden eşleştirirsin.',
-      action: 'Sil ve Devam Et',
+      title: account ? t('settings.ps5.forget_account.title') : t('settings.ps5.repair.title'),
+      message: account ? t('settings.ps5.forget_account.text') : t('settings.ps5.repair.text'),
+      action: t('settings.ps5.forget.action'),
       destructive: true,
     );
     if (!confirmed) return;
@@ -183,7 +152,7 @@ class _SettingsTabState extends State<SettingsTab> {
     final current = widget.setup.isXbox ? 'xbox' : 'ps5';
     final picked = await showApplePicker(
       context,
-      title: 'Konsol türü',
+      title: t('settings.console.kind'),
       options: const {'ps5': 'PlayStation 5', 'xbox': 'Xbox (Beta)'},
       selected: current,
     );
@@ -196,11 +165,9 @@ class _SettingsTabState extends State<SettingsTab> {
   Future<void> confirmForgetXbox({required bool account}) async {
     final confirmed = await confirmApple(
       context,
-      title: account ? 'Microsoft hesabından çıkılsın mı?' : 'Başka bir Xbox seçilsin mi?',
-      message: account
-          ? 'Giriş anahtarı bu telefondan silinir ve seçili Xbox unutulur; kurulumu baştan yaparsın.'
-          : 'Seçili Xbox unutulur; hesabındaki Xbox\'lardan yeniden seçersin.',
-      action: account ? 'Çık ve Devam Et' : 'Devam Et',
+      title: account ? t('settings.xbox.signout.title') : t('settings.xbox.other.title'),
+      message: account ? t('settings.xbox.signout.text') : t('settings.xbox.other.text'),
+      action: account ? t('settings.xbox.signout.action') : t('settings.xbox.other.action'),
       destructive: account,
     );
     if (!confirmed) return;
@@ -220,7 +187,7 @@ class _SettingsTabState extends State<SettingsTab> {
   Future<void> showLogs() async {
     final lines = await Bridge.logs();
     if (!mounted) return;
-    final text = lines.isEmpty ? 'Henüz kayıt yok.' : lines.reversed.join('\n');
+    final text = lines.isEmpty ? t('settings.log.empty') : lines.reversed.join('\n');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -233,18 +200,18 @@ class _SettingsTabState extends State<SettingsTab> {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('Günlük', style: Txt.title2)),
+                Expanded(child: Text(t('settings.log'), style: Txt.title2)),
                 TextButton(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
                     Navigator.of(sheet).pop();
-                    toast(context, 'Günlük kopyalandı.');
+                    toast(context, t('settings.log.copied'));
                   },
-                  child: const Text('Kopyala'),
+                  child: Text(t('settings.log.copy')),
                 ),
               ],
             ),
-            Text('Bir sorun olduğunda destek için bu kayıtları paylaşabilirsin.', style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
+            Text(t('settings.log.hint'), style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
             const SizedBox(height: 12),
             SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Tokens.textSecondary, height: 1.45)),
           ],
@@ -255,9 +222,9 @@ class _SettingsTabState extends State<SettingsTab> {
 
   String get glossarySummary {
     final (terms, keep, problem) = GlossaryPage.inspect(settings?.glossary ?? '');
-    if (problem != null) return 'Hatalı';
-    if (terms + keep == 0) return 'Boş';
-    return '${terms + keep} terim';
+    if (problem != null) return t('settings.glossary.bad');
+    if (terms + keep == 0) return t('settings.glossary.empty');
+    return tn('settings.glossary.count', terms + keep);
   }
 
   @override
@@ -265,68 +232,61 @@ class _SettingsTabState extends State<SettingsTab> {
     final s = settings;
     if (s == null) return const Center(child: CupertinoActivityIndicator(radius: 14));
     final style = s.style;
+    final place = style['placement'] as String?;
+    final target = Languages.find(s.targetLanguage);
+    // Seçilen motor bu dile çeviremiyorsa çekirdek Google'a geçer (core/Languages.kt); burada söylenir.
+    final engineFallback = target != null && !target.supports(s.engine);
+    final engineName = s.engine == 'deepl' ? 'DeepL' : t('settings.engine.device');
     return LargeTitleList(
-      title: 'Ayarlar',
+      title: t('settings.title'),
       children: [
+        // ---------------------------------------------------------------- Dil
+        GroupHeader(t('settings.lang.header')),
+        LanguageSection(settings: s, change: change),
+        // Oyun paketleri ve terim sözlüğü yalnız İngilizce → Türkçe çeviride vardır; başka dilde gösterilmez.
+        if (!s.turkishExtras) GroupFooter(t('settings.tr_only')),
+
         // ---------------------------------------------------------------- Çeviri
-        const GroupHeader('ÇEVİRİ'),
-        Group(
-          inset: 60,
-          children: [
-            Cell(
-              icon: CupertinoIcons.gamecontroller_fill,
-              iconColor: Tokens.indigo,
-              title: 'Oyunun dili',
-              value: '${flags[s.sourceLanguage] ?? ''} ${languages[s.sourceLanguage] ?? s.sourceLanguage}',
-              chevron: true,
-              onTap: () => pickLanguage('sourceLanguage', 'Oyunun dili'),
-            ),
-            Cell(
-              icon: CupertinoIcons.globe,
-              iconColor: Tokens.accent,
-              title: 'Çeviri dili',
-              value: '${flags[s.targetLanguage] ?? ''} ${languages[s.targetLanguage] ?? s.targetLanguage}',
-              chevron: true,
-              onTap: () => pickLanguage('targetLanguage', 'Çeviri dili'),
-            ),
-            if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
+        if (s.turkishExtras) ...[
+          GroupHeader(t('settings.translation.header')),
+          Group(
+            inset: 60,
+            children: [
               Cell(
                 icon: CupertinoIcons.book_fill,
                 iconColor: Tokens.warning,
-                title: 'Terim sözlüğü',
+                title: t('settings.glossary'),
                 value: glossarySummary,
                 chevron: true,
                 onTap: editGlossary,
               ),
-            if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
               Cell(
                 icon: CupertinoIcons.cube_box_fill,
                 iconColor: Tokens.success,
-                title: 'Oyun paketleri',
-                subtitle: 'GTA V, RDR2, Elden Ring… satırları hazır Türkçesiyle',
+                title: t('settings.packs'),
+                subtitle: t('settings.packs.sub'),
                 trailing: CupertinoSwitch(
                   value: s.packsEnabled,
                   activeTrackColor: Tokens.success,
                   onChanged: (value) => change((s) => s.json['packsEnabled'] = value),
                 ),
               ),
-          ],
-        ),
-        if (s.sourceLanguage == 'en' && s.targetLanguage == 'tr')
-          const GroupFooter('Oyunun paketinde bulunan satır çeviri motoruna gitmeden paketteki Türkçesiyle gösterilir. '
-              'Paketler topluluk çevirilerinden gelir ve haftada bir yenilenir.'),
-        const GroupHeader('ÇEVİRİ MOTORU'),
+            ],
+          ),
+          GroupFooter(t('settings.packs.footer')),
+        ],
+        GroupHeader(t('settings.engine.header')),
         Group(
           children: [
             Cell(
               title: 'Google',
-              subtitle: 'İnternet ister, anahtar gerekmez. Çoğu oyun için önerilir.',
+              subtitle: t('settings.engine.google.sub'),
               checked: s.engine == 'google',
               onTap: () => change((s) => s.json['engine'] = 'google'),
             ),
             Cell(
               title: 'DeepL',
-              subtitle: 'Daha doğal cümleler; kendi DeepL API anahtarınla çalışır.',
+              subtitle: t('settings.engine.deepl.sub'),
               checked: s.engine == 'deepl',
               onTap: () => change((s) => s.json['engine'] = 'deepl'),
             ),
@@ -336,22 +296,36 @@ class _SettingsTabState extends State<SettingsTab> {
                 child: TextField(
                   controller: deepLController,
                   autocorrect: false,
-                  decoration: const InputDecoration(hintText: 'DeepL API anahtarı'),
+                  decoration: InputDecoration(hintText: t('settings.engine.deepl.key')),
                   onChanged: (value) => change((s) => s.json['deepLKey'] = value.trim()),
                 ),
               ),
             Cell(
-              title: 'Cihazda',
-              subtitle: 'İnternetsiz çalışır; kalitesi daha düşüktür. Dil modeli bir kez iner.',
+              title: t('settings.engine.device'),
+              subtitle: t('settings.engine.device.sub'),
               checked: s.engine == 'mlkit',
               onTap: () => change((s) => s.json['engine'] = 'mlkit'),
             ),
           ],
         ),
-        const GroupFooter('İnternet koparsa çeviri kendiliğinden cihazdaki modele geçer. DeepL anahtarı boşsa ya da çalışmazsa Google kullanılır.'),
+        if (engineFallback)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Notice(
+              key: const ValueKey('engine-fallback'),
+              icon: CupertinoIcons.info_circle_fill,
+              color: Tokens.warning,
+              text: t('settings.engine.fallback', [engineName, target.local]),
+            ),
+          ),
+        GroupFooter(
+          target != null && !target.mlkit
+              ? [t('settings.engine.footer'), t('settings.engine.no_offline', [target.local])].join(' ')
+              : t('settings.engine.footer'),
+        ),
 
         // ---------------------------------------------------------------- Altyazı bölgesi
-        const GroupHeader('ALTYAZI BÖLGESİ'),
+        GroupHeader(t('settings.region.header')),
         Glass(
           clip: true,
           child: Column(
@@ -365,10 +339,10 @@ class _SettingsTabState extends State<SettingsTab> {
                   backgroundColor: Tokens.inset,
                   thumbColor: const Color(0xFF636366),
                   children: {
-                    for (final entry in edges.entries)
-                      entry.key: Padding(
+                    for (final side in edges)
+                      side: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Text(entry.value, style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
+                        child: Text(t('settings.edge.$side'), style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
                       ),
                   },
                   onValueChanged: (value) => setState(() => edge = value ?? edge),
@@ -387,41 +361,41 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                     SizedBox(
                       width: 46,
-                      child: Text('%${(s.regionValue(edge) * 100).round()}', textAlign: TextAlign.end, style: Txt.body.copyWith(color: Tokens.textSecondary)),
+                      child: Text(t('settings.percent', [(s.regionValue(edge) * 100).round()]), textAlign: TextAlign.end, style: Txt.body.copyWith(color: Tokens.textSecondary)),
                     ),
                   ],
                 ),
               ),
               const Divider(),
-              Cell(title: 'Varsayılana Dön', titleColor: Tokens.accent, onTap: () => change((s) => s.json['region'] = Map<String, dynamic>.from(defaultRegion))),
+              Cell(title: t('settings.region.reset'), titleColor: Tokens.accent, onTap: () => change((s) => s.json['region'] = Map<String, dynamic>.from(defaultRegion))),
             ],
           ),
         ),
-        const GroupFooter('Mavi çerçeveyi oyunun altyazısının çıktığı yere getir. Çerçeve dar olursa cümlenin başı ya da sonu kesilir.'),
+        GroupFooter(t('settings.region.footer')),
 
         // ---------------------------------------------------------------- TV'de görünüm
-        const GroupHeader('TV\'DE GÖRÜNÜM'),
+        GroupHeader(t('settings.look.header')),
         Group(
           children: [
             _ControlRow(
-              title: 'Yazı boyutu',
+              title: t('settings.look.size'),
               child: _Segmented(
                 value: '${style['fontSize']}',
-                items: const {'36': 'Küçük', '46': 'Orta', '58': 'Büyük', '72': 'Dev'},
+                items: {'36': t('settings.look.size.s'), '46': t('settings.look.size.m'), '58': t('settings.look.size.l'), '72': t('settings.look.size.xl')},
                 onChanged: (value) => setStyle('fontSize', int.parse(value)),
               ),
             ),
             _ControlRow(
-              title: 'Yazı rengi',
+              title: t('settings.look.color'),
               child: _Segmented(
                 value: style['textColor'] as String,
-                items: const {'white': 'Beyaz', 'yellow': 'Sarı'},
+                items: {'white': t('settings.look.color.white'), 'yellow': t('settings.look.color.yellow')},
                 onChanged: (value) => setStyle('textColor', value),
               ),
             ),
             Cell(
-              title: 'Altyazının yeri',
-              subtitle: placements[style['placement']] ?? '',
+              title: t('settings.place.title'),
+              subtitle: placements.contains(place) ? t('settings.place.$place') : '',
               chevron: true,
               onTap: pickPlacement,
             ),
@@ -432,8 +406,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: Text('Zemin koyuluğu', style: Txt.body)),
-                      Text('%${style['background']}', style: Txt.body.copyWith(color: Tokens.textSecondary)),
+                      Expanded(child: Text(t('settings.look.background'), style: Txt.body)),
+                      Text(t('settings.percent', [style['background']]), style: Txt.body.copyWith(color: Tokens.textSecondary)),
                     ],
                   ),
                   CupertinoSlider(
@@ -447,23 +421,23 @@ class _SettingsTabState extends State<SettingsTab> {
               ),
             ),
             Cell(
-              title: 'Kalın yazı',
+              title: t('settings.look.bold'),
               trailing: CupertinoSwitch(value: style['bold'] as bool, activeTrackColor: Tokens.success, onChanged: (value) => setStyle('bold', value)),
             ),
-            Cell(title: 'TV\'ye Deneme Altyazısı Gönder', titleColor: Tokens.accent, onTap: sendTest),
+            Cell(title: t('settings.test.send'), titleColor: Tokens.accent, onTap: sendTest),
           ],
         ),
 
         // ---------------------------------------------------------------- TV uygulaması
-        const GroupHeader('TV UYGULAMASI'),
+        GroupHeader(t('settings.tv.header')),
         Group(
           inset: 60,
           children: [
             Cell(
               icon: CupertinoIcons.tv_fill,
               iconColor: Tokens.purple,
-              title: 'TV Uygulamasını Kur',
-              subtitle: 'LG ve Android TV\'ye telefondan; güncellemek için de',
+              title: t('settings.tv.install'),
+              subtitle: t('settings.tv.install.sub'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const TvInstallPage())),
             ),
@@ -471,54 +445,54 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
 
         // ---------------------------------------------------------------- İkinci ekran
-        const GroupHeader('İKİNCİ EKRAN'),
+        GroupHeader(t('settings.second.header')),
         Group(
           inset: 60,
           children: [
             Cell(
               icon: CupertinoIcons.device_phone_landscape,
               iconColor: Tokens.teal,
-              title: 'Bu Telefonda Göster',
-              subtitle: 'Telefonun çevirisi büyük yazıyla, tam ekran',
+              title: t('settings.second.phone'),
+              subtitle: t('settings.second.phone.sub'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const ScreenPage())),
             ),
             Cell(
               icon: CupertinoIcons.desktopcomputer,
               iconColor: Tokens.indigo,
-              title: 'Bilgisayarın Altyazısını Göster',
-              subtitle: 'Çeviriyi bilgisayar yapıyorsa telefon ekran olur',
+              title: t('settings.second.pc'),
+              subtitle: t('settings.second.pc.sub'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
             ),
             Cell(
               icon: CupertinoIcons.book_fill,
               iconColor: Tokens.warning,
-              title: 'TV\'m Desteklenmiyor',
-              subtitle: 'Rehber: ikinci ekran ve diğer yollar',
+              title: t('settings.second.unsupported'),
+              subtitle: t('settings.second.unsupported.sub'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: unsupportedTvGuideChapter))),
             ),
           ],
         ),
-        const GroupFooter('TV\'ne uygulama kurulamıyorsa çeviriyi TV\'nin altına koyduğun telefonda okursun.'),
+        GroupFooter(t('settings.second.footer')),
 
         // ---------------------------------------------------------------- Konsol
-        const GroupHeader('KONSOL'),
+        GroupHeader(t('settings.console.header')),
         Group(
           inset: 60,
           children: [
             Cell(
               icon: CupertinoIcons.arrow_right_arrow_left,
               iconColor: Tokens.indigo,
-              title: 'Konsol türü',
+              title: t('settings.console.kind'),
               value: widget.setup.isXbox ? 'Xbox (Beta)' : 'PlayStation 5',
               chevron: true,
               onTap: pickConsoleKind,
             ),
           ],
         ),
-        const GroupFooter('Oyun görüntüsünün alınacağı konsol. Değiştirince öbür konsolun kaydı silinmez.'),
+        GroupFooter(t('settings.console.footer')),
 
         // ---------------------------------------------------------------- Xbox (Beta)
         if (widget.setup.isXbox) ...[
@@ -530,24 +504,24 @@ class _SettingsTabState extends State<SettingsTab> {
                 icon: CupertinoIcons.gamecontroller_fill,
                 iconColor: Tokens.gray,
                 title: widget.setup.xboxConsoleName ?? 'Xbox',
-                subtitle: 'Ev yayınıyla, Microsoft hesabınla',
+                subtitle: t('settings.xbox.sub'),
                 trailing: const Pill(text: 'Beta', color: Tokens.warning),
               ),
               Cell(
                 icon: CupertinoIcons.book_fill,
                 iconColor: Tokens.success,
-                title: 'Xbox rehberi',
+                title: t('settings.xbox.guide'),
                 chevron: true,
                 onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const GuideChapterPage(index: xboxGuideChapter))),
               ),
             ],
           ),
-          const GroupFooter('Xbox desteği Beta. Xbox kapalıysa bağlantı kurulamayabilir; çeviriyi başlatmadan önce Xbox\'ı aç.'),
+          GroupFooter(t('settings.xbox.footer')),
           const SizedBox(height: 14),
           Group(
             children: [
-              Cell(title: 'Başka Xbox Seç', titleColor: Tokens.accent, onTap: () => confirmForgetXbox(account: false)),
-              Cell(title: 'Microsoft Hesabından Çık', titleColor: Tokens.danger, onTap: () => confirmForgetXbox(account: true)),
+              Cell(title: t('settings.xbox.other'), titleColor: Tokens.accent, onTap: () => confirmForgetXbox(account: false)),
+              Cell(title: t('settings.xbox.signout'), titleColor: Tokens.danger, onTap: () => confirmForgetXbox(account: true)),
             ],
           ),
         ],
@@ -563,12 +537,12 @@ class _SettingsTabState extends State<SettingsTab> {
               iconColor: Tokens.gray,
               title: widget.setup.consoleName ?? 'PS5',
               subtitle: widget.setup.consoleHost ?? '',
-              trailing: const Pill(text: 'Eşleşti', color: Tokens.success),
+              trailing: Pill(text: t('settings.ps5.paired'), color: Tokens.success),
             ),
             Cell(
               icon: CupertinoIcons.power,
               iconColor: Tokens.success,
-              title: 'Dinlenme modundan uyandır',
+              title: t('settings.ps5.wake'),
               trailing: CupertinoSwitch(
                 value: s.autoWake,
                 activeTrackColor: Tokens.success,
@@ -577,35 +551,32 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ],
         ),
-        const GroupFooter('Çeviri başlarken PS5 dinlenme modundaysa açılır.'),
+        GroupFooter(t('settings.ps5.wake.footer')),
         const SizedBox(height: 14),
         Group(
           children: [
-            Cell(title: 'PS5\'i Yeniden Eşleştir', titleColor: Tokens.accent, onTap: () => confirmForget(account: false)),
-            Cell(title: 'PSN Hesabını Değiştir', titleColor: Tokens.danger, onTap: () => confirmForget(account: true)),
+            Cell(title: t('settings.ps5.repair'), titleColor: Tokens.accent, onTap: () => confirmForget(account: false)),
+            Cell(title: t('settings.ps5.forget_account'), titleColor: Tokens.danger, onTap: () => confirmForget(account: true)),
           ],
         ),
         ],
 
         // ---------------------------------------------------------------- Hakkında
-        const GroupHeader('HAKKINDA'),
+        GroupHeader(t('settings.about.header')),
         Group(
           inset: 60,
           children: [
-            Cell(icon: CupertinoIcons.play_circle_fill, iconColor: Tokens.purple, title: 'Tanıtımı Göster', chevron: true, onTap: showIntro),
-            Cell(icon: CupertinoIcons.doc_text_fill, iconColor: Tokens.gray, title: 'Günlük', chevron: true, onTap: showLogs),
+            Cell(icon: CupertinoIcons.play_circle_fill, iconColor: Tokens.purple, title: t('settings.about.intro'), chevron: true, onTap: showIntro),
+            Cell(icon: CupertinoIcons.doc_text_fill, iconColor: Tokens.gray, title: t('settings.log'), chevron: true, onTap: showLogs),
             Cell(
               icon: CupertinoIcons.info,
               iconColor: Tokens.accent,
-              title: 'Sürüm',
+              title: t('settings.about.version'),
               value: widget.setup.version.isEmpty ? '—' : widget.setup.version,
             ),
           ],
         ),
-        const GroupFooter(
-          'Oyun görüntüsü ve hesap bilgilerin telefonda kalır. Çevrimiçi motor seçiliyse yalnızca okunan altyazı metni çeviri '
-          'servisine gönderilir.\n\nGameTranslator açık kaynaklıdır (AGPL-3.0). Sony, PlayStation, Microsoft ya da Xbox ile bağlantılı değildir.',
-        ),
+        GroupFooter(t('settings.about.footer')),
       ],
     );
   }
@@ -676,7 +647,7 @@ class _RegionPlaceholder extends StatelessWidget {
               left: 0,
               right: 0,
               top: 18,
-              child: Text('Çeviri açıkken burada oyun görüntüsü görünür.', textAlign: TextAlign.center, style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
+              child: Text(t('settings.region.placeholder'), textAlign: TextAlign.center, style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
             ),
             Positioned(
               left: settings.regionValue('left') * constraints.maxWidth,
@@ -704,19 +675,20 @@ class GlossaryPage extends StatefulWidget {
 
   final String initial;
 
-  static const example = '{\n  "terms": {\n    "Leviathan Axe": "Leviathan Baltası"\n  },\n  "keep": ["Kratos", "Atreus"]\n}';
+  /// Örnek sözlük (İngilizce → Türkçe); metni tablolardadır.
+  static String get example => t('settings.glossary.example');
 
   /// Sözlük metnindeki terim ve korunan ad sayısı; okunamıyorsa üçüncü değer sorunu söyler.
   static (int, int, String?) inspect(String text) {
     if (text.trim().isEmpty) return (0, 0, null);
     try {
       final root = jsonDecode(text);
-      if (root is! Map) return (0, 0, 'Sözlük { ... } biçiminde olmalı.');
+      if (root is! Map) return (0, 0, t('settings.glossary.not_object'));
       final terms = root['terms'] is Map ? (root['terms'] as Map).values.whereType<String>().length : 0;
       final keep = root['keep'] is List ? (root['keep'] as List).whereType<String>().length : 0;
       return (terms, keep, null);
     } on FormatException {
-      return (0, 0, 'Yazım hatası var: tırnak, virgül ve parantezleri kontrol et.');
+      return (0, 0, t('settings.glossary.syntax'));
     }
   }
 
@@ -738,11 +710,11 @@ class _GlossaryPageState extends State<GlossaryPage> {
     final (terms, keep, problem) = GlossaryPage.inspect(controller.text);
     final empty = controller.text.trim().isEmpty;
     return GlassScaffold(
-      title: 'Terim Sözlüğü',
+      title: t('settings.glossary.page'),
       actions: [
         TextButton(
           onPressed: problem == null ? () => Navigator.of(context).pop(controller.text.trim()) : null,
-          child: const Text('Kaydet', style: TextStyle(fontWeight: FontWeight.w600)),
+          child: Text(t('settings.glossary.save'), style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
       ],
       body: ListView(
@@ -751,8 +723,7 @@ class _GlossaryPageState extends State<GlossaryPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              'Çevirinin yanlış çevirdiği özel adları ve oyun terimlerini burada sabitleyebilirsin. '
-              '"terms" içindeki terimler yazdığın Türkçeyle çevrilir, "keep" içindeki adlar olduğu gibi kalır.',
+              t('settings.glossary.intro'),
               style: Txt.subhead.copyWith(color: Tokens.textSecondary),
             ),
           ),
@@ -778,19 +749,16 @@ class _GlossaryPageState extends State<GlossaryPage> {
           else if (empty)
             Notice(
               icon: CupertinoIcons.wand_stars,
-              text: 'Sözlük boş. Bir örnekle başlayıp kendi terimlerinle değiştirebilirsin.',
+              text: t('settings.glossary.blank'),
               action: TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
                 onPressed: () => setState(() => controller.text = GlossaryPage.example),
-                child: const Text('Örnek Ekle'),
+                child: Text(t('settings.glossary.add_example')),
               ),
             )
           else
-            Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: '$terms terim, $keep korunan ad okundu.'),
-          const GroupFooter(
-            'Bilgisayardaki GameTranslator sözlük dosyalarıyla aynı biçimdir; oradaki dosyanın içeriğini buraya yapıştırabilirsin. '
-            'Yalnızca İngilizce → Türkçe çeviride kullanılır.',
-          ),
+            Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: t('settings.glossary.read', [terms, keep])),
+          GroupFooter(t('settings.glossary.footer')),
         ],
       ),
     );

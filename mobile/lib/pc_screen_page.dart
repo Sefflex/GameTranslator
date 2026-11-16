@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'bridge.dart';
+import 'l10n.dart';
 import 'main.dart';
 import 'screen_page.dart';
 import 'ui.dart';
@@ -67,16 +68,16 @@ class _PcScreenPageState extends State<PcScreenPage> {
     try {
       found = await Bridge.findDisplayServer();
     } catch (_) {
-      if (mounted && current == attempt) fail('Bilgisayar aranamadı', 'Yeniden dene ya da bilgisayarın adresini elle yaz.');
+      if (mounted && current == attempt) fail(t('pcscreen.err.search.title'), t('pcscreen.err.search.text'));
       return;
     }
     if (!mounted || current != attempt) return;
     final server = found.server;
     if (server != null) return open(server);
     if (found.wifi) {
-      fail('Bilgisayar bulunamadı', 'Bilgisayarda GameTranslator açık mı? Telefon ve bilgisayar aynı Wi-Fi ağında olmalı.');
+      fail(t('pcscreen.err.notfound.title'), t('pcscreen.err.notfound.text'));
     } else {
-      fail('Wi-Fi bağlantısı yok', 'Telefonu bilgisayarla aynı Wi-Fi ağına bağla ve yeniden dene.');
+      fail(t('pcscreen.err.wifi.title'), t('pcscreen.err.wifi.text'));
     }
   }
 
@@ -107,11 +108,11 @@ class _PcScreenPageState extends State<PcScreenPage> {
     String? error;
     try {
       server = await Bridge.probeDisplayServer(text);
-      if (server == null) error = 'Bu adreste GameTranslator bulunamadı. Bilgisayarda uygulama açık mı?';
+      if (server == null) error = t('pcscreen.err.none');
     } on FormatException {
-      error = 'Ev ağındaki bir IP adresi yaz. Örnek: 192.168.1.20';
+      error = t('pcscreen.err.format');
     } catch (_) {
-      error = 'Adres denenemedi. Yeniden dene.';
+      error = t('pcscreen.err.probe');
     }
     if (!mounted || current != attempt) return;
     if (server == null) {
@@ -131,7 +132,7 @@ class _PcScreenPageState extends State<PcScreenPage> {
     try {
       port = await Bridge.openDisplayRelay(server);
     } catch (_) {
-      if (mounted && current == attempt) fail('Bilgisayara bağlanılamadı', 'Yeniden dene.');
+      if (mounted && current == attempt) fail(t('pcscreen.err.connect.title'), t('pcscreen.err.connect.retry'));
       return;
     }
     if (!mounted || current != attempt) return;
@@ -147,8 +148,7 @@ class _PcScreenPageState extends State<PcScreenPage> {
         onPageFinished: (_) => web?.runJavaScript(pageHook),
         onWebResourceError: (error) {
           if (error.isForMainFrame != true || !mounted || current != attempt) return;
-          fail('Bilgisayara bağlanılamadı',
-              '${server.host} yanıt vermiyor. Bilgisayarda GameTranslator açık mı? Telefon ve bilgisayar aynı Wi-Fi ağında olmalı.');
+          fail(t('pcscreen.err.connect.title'), t('pcscreen.err.connect.text', [server.host]));
         },
       ));
     await enterScreenMode();
@@ -203,7 +203,7 @@ class _PcScreenPageState extends State<PcScreenPage> {
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 250),
                     opacity: controls ? 1 : 0.3,
-                    child: GlassIconButton(icon: CupertinoIcons.xmark, tooltip: 'Kapat', onTap: () => Navigator.of(context).maybePop()),
+                    child: GlassIconButton(icon: CupertinoIcons.xmark, tooltip: t('pcscreen.close'), onTap: () => Navigator.of(context).maybePop()),
                   ),
                 ),
               ),
@@ -213,7 +213,7 @@ class _PcScreenPageState extends State<PcScreenPage> {
       );
     }
     return GlassScaffold(
-      title: 'Bilgisayarın Altyazısı',
+      title: t('pcscreen.title'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: stage == _Stage.searching ? searchingView() : missingView(),
@@ -225,10 +225,10 @@ class _PcScreenPageState extends State<PcScreenPage> {
         const SizedBox(height: 80),
         const Center(child: CupertinoActivityIndicator(radius: 14)),
         const SizedBox(height: 18),
-        const Text('Bilgisayar aranıyor…', textAlign: TextAlign.center, style: Txt.title3),
+        Text(t('pcscreen.searching.title'), textAlign: TextAlign.center, style: Txt.title3),
         const SizedBox(height: 6),
         Text(
-          'Aynı Wi-Fi\'deki GameTranslator aranıyor. Birkaç saniye sürer.',
+          t('pcscreen.searching.text'),
           textAlign: TextAlign.center,
           style: Txt.subhead.copyWith(color: Tokens.textSecondary),
         ),
@@ -237,8 +237,8 @@ class _PcScreenPageState extends State<PcScreenPage> {
   List<Widget> missingView() => [
         Notice(icon: CupertinoIcons.wifi_exclamationmark, color: Tokens.warning, title: problem.$1, text: problem.$2),
         const SizedBox(height: 14),
-        GlowButton(onPressed: connecting ? null : search, icon: CupertinoIcons.arrow_clockwise, label: 'Yeniden ara'),
-        const GroupHeader('ADRESİ ELLE YAZ'),
+        GlowButton(onPressed: connecting ? null : search, icon: CupertinoIcons.arrow_clockwise, label: t('pcscreen.retry')),
+        GroupHeader(t('pcscreen.manual.header')),
         Glass(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -249,7 +249,7 @@ class _PcScreenPageState extends State<PcScreenPage> {
                 keyboardType: TextInputType.url,
                 autocorrect: false,
                 onSubmitted: (_) => connectManually(),
-                decoration: const InputDecoration(labelText: 'Bilgisayarın IP adresi', hintText: '192.168.1.20'),
+                decoration: InputDecoration(labelText: t('pcscreen.manual.label'), hintText: '192.168.1.20'),
               ),
               if (addressError != null) ...[
                 const SizedBox(height: 12),
@@ -258,12 +258,11 @@ class _PcScreenPageState extends State<PcScreenPage> {
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: connecting ? null : connectManually,
-                child: Text(connecting ? 'Bağlanılıyor…' : 'Bağlan'),
+                child: Text(connecting ? t('pcscreen.connecting') : t('pcscreen.connect')),
               ),
             ],
           ),
         ),
-        const GroupFooter('Adres, bilgisayarda Windows Ayarlar › Ağ ve İnternet › Wi-Fi › Özellikler\'deki "IPv4 adresi"dir. '
-            'GameTranslator\'da port değiştirildiyse sonuna ekle: 192.168.1.20:8787'),
+        GroupFooter(t('pcscreen.manual.footer')),
       ];
 }

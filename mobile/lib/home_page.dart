@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
 import 'guide_page.dart';
+import 'l10n.dart';
 import 'main.dart';
 import 'pc_screen_page.dart';
 import 'screen_page.dart';
@@ -26,11 +27,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
-  static const tabs = [
-    (CupertinoIcons.captions_bubble, CupertinoIcons.captions_bubble_fill, 'Çeviri'),
-    (CupertinoIcons.book, CupertinoIcons.book_fill, 'Rehber'),
-    (CupertinoIcons.gear_alt, CupertinoIcons.gear_alt_fill, 'Ayarlar'),
-  ];
+  /// Sekme adları her çizimde okunur: uygulama dili değişince hemen güncellenir.
+  List<(IconData, IconData, String)> get tabs => [
+        (CupertinoIcons.captions_bubble, CupertinoIcons.captions_bubble_fill, t('home.tab.translate')),
+        (CupertinoIcons.book, CupertinoIcons.book_fill, t('home.tab.guide')),
+        (CupertinoIcons.gear_alt, CupertinoIcons.gear_alt_fill, t('home.tab.settings')),
+      ];
 
   int tab = 0;
   EngineState state = const EngineState();
@@ -107,24 +109,24 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   Future<void> sendTest() async {
     await Bridge.testSubtitle();
     if (!mounted) return;
-    toast(context, state.tvClients > 0 ? 'Deneme altyazısı TV\'ye gönderildi.' : 'TV bağlı değil. Önce TV\'de GameTranslator\'ı aç.');
+    toast(context, state.tvClients > 0 ? t('home.test.sent') : t('home.test.no_tv'));
   }
 
   /// Görüntü Xbox'tan mı alınıyor (Beta)? Değilse PS5.
   bool get xbox => widget.setup.isXbox;
 
   (String, String, Color) get headline => switch (state.phase) {
-        'streaming' => ('Çeviri açık', 'Ekranı kapatabilirsin; çeviri arka planda sürer.', Tokens.success),
-        'starting' => ('Başlatılıyor…', 'Birkaç saniye sürer.', Tokens.warning),
-        'connecting' when xbox => ('Xbox\'a bağlanılıyor…', 'Xbox açık olmalı. Yarım dakikayı bulabilir.', Tokens.warning),
-        'connecting' => ('PS5\'e bağlanılıyor…', 'PS5 açık ve aynı Wi-Fi\'de olmalı.', Tokens.warning),
-        'waking' => ('PS5 uyandırılıyor…', 'Dinlenme modundan çıkması bir dakikayı bulabilir.', Tokens.warning),
-        'reconnecting' => ('Yeniden bağlanılıyor…', 'Bağlantı koptu, tekrar deneniyor.', Tokens.warning),
-        'stopping' => ('Durduruluyor…', '', Tokens.textSecondary),
+        'streaming' => (t('home.phase.streaming.title'), t('home.phase.streaming.hint'), Tokens.success),
+        'starting' => (t('home.phase.starting.title'), t('home.phase.starting.hint'), Tokens.warning),
+        'connecting' when xbox => (t('home.phase.connecting_xbox.title'), t('home.phase.connecting_xbox.hint'), Tokens.warning),
+        'connecting' => (t('home.phase.connecting.title'), t('home.phase.connecting.hint'), Tokens.warning),
+        'waking' => (t('home.phase.waking.title'), t('home.phase.waking.hint'), Tokens.warning),
+        'reconnecting' => (t('home.phase.reconnecting.title'), t('home.phase.reconnecting.hint'), Tokens.warning),
+        'stopping' => (t('home.phase.stopping.title'), '', Tokens.textSecondary),
         // Xbox oturumu çoğu hatada kendisi yeniden dener; çeviri açık kalır.
-        'failed' when xbox && state.running => ('Xbox\'a bağlanılamadı', 'Yeniden deneniyor…', Tokens.danger),
-        'failed' => ('Başlatılamadı', 'Yeniden denemek için dokun.', Tokens.danger),
-        _ => ('Çeviri kapalı', 'Başlatmak için dokun.', Tokens.textSecondary),
+        'failed' when xbox && state.running => (t('home.phase.failed_xbox.title'), t('home.phase.failed_xbox.hint'), Tokens.danger),
+        'failed' => (t('home.phase.failed.title'), t('home.phase.failed.hint'), Tokens.danger),
+        _ => (t('home.phase.idle.title'), t('home.phase.idle.hint'), Tokens.textSecondary),
       };
 
   List<FlowNode> get nodes {
@@ -136,25 +138,25 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         icon: CupertinoIcons.gamecontroller_fill,
         label: widget.setup.consoleLabel,
         detail: streaming
-            ? 'Bağlı'
+            ? t('home.node.connected')
             : switch (state.phase) {
-                'waking' => 'Uyanıyor',
-                'starting' || 'connecting' || 'reconnecting' => 'Bağlanıyor',
-                _ => xbox ? 'Seçildi' : 'Eşleşti',
+                'waking' => t('home.node.waking'),
+                'starting' || 'connecting' || 'reconnecting' => t('home.node.connecting'),
+                _ => xbox ? t('home.node.selected') : t('home.node.paired'),
               },
         color: streaming ? Tokens.success : (connecting ? Tokens.warning : Tokens.textSecondary),
         busy: connecting,
       ),
       FlowNode(
         icon: CupertinoIcons.device_phone_portrait,
-        label: 'Telefon',
-        detail: address == null ? 'Wi-Fi yok' : (streaming ? 'Çeviriyor' : 'Hazır'),
+        label: t('home.node.phone'),
+        detail: address == null ? t('home.node.no_wifi') : (streaming ? t('home.node.translating') : t('home.node.ready')),
         color: address == null ? Tokens.danger : (streaming ? Tokens.accent : Tokens.textSecondary),
       ),
       FlowNode(
         icon: CupertinoIcons.tv_fill,
         label: 'TV',
-        detail: tvOn ? 'Bağlı' : (active ? 'Bekleniyor' : 'Bağlı değil'),
+        detail: tvOn ? t('home.node.connected') : (active ? t('home.node.waiting') : t('home.node.not_connected')),
         color: tvOn ? Tokens.success : (active ? Tokens.warning : Tokens.textSecondary),
       ),
     ];
@@ -216,7 +218,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         Text(title, textAlign: TextAlign.center, style: Txt.title1),
         const SizedBox(height: 4),
         Text(
-          failed && state.message.isNotEmpty ? state.message : hint,
+          failed && state.message.isNotEmpty ? nt(state.message) : hint,
           textAlign: TextAlign.center,
           style: Txt.subhead.copyWith(color: failed ? Tokens.danger : Tokens.textSecondary),
         ),
@@ -234,8 +236,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             Cell(
               icon: CupertinoIcons.device_phone_landscape,
               iconColor: Tokens.teal,
-              title: 'Bu telefonda göster',
-              subtitle: 'TV\'n desteklenmiyorsa çeviriyi burada büyük yazıyla oku',
+              title: t('home.screen.title'),
+              subtitle: t('home.screen.subtitle'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const ScreenPage())),
             ),
@@ -243,8 +245,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             Cell(
               icon: CupertinoIcons.desktopcomputer,
               iconColor: Tokens.indigo,
-              title: 'Bilgisayarın altyazısını göster',
-              subtitle: 'Çeviriyi bilgisayar yapıyorsa telefon ekran olur',
+              title: t('home.pc_screen.title'),
+              subtitle: t('home.pc_screen.subtitle'),
               chevron: true,
               onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
             ),
@@ -252,11 +254,11 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         ),
         if (!state.nativeAvailable && !xbox) ...[
           const SizedBox(height: 12),
-          const Notice(
+          Notice(
             icon: CupertinoIcons.exclamationmark_circle_fill,
             color: Tokens.danger,
-            title: 'Bu telefon desteklenmiyor',
-            text: 'Remote Play kütüphanesi bu cihazda yüklenemedi.',
+            title: t('home.unsupported.title'),
+            text: t('home.unsupported.text'),
           ),
         ],
         if (state.localAddress == null) ...[
@@ -264,17 +266,17 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           Notice(
             icon: CupertinoIcons.wifi_slash,
             color: Tokens.danger,
-            title: 'Wi-Fi bağlantısı yok',
-            text: 'Telefon, ${widget.setup.consoleLabel} ve TV ile aynı Wi-Fi ağına bağlı olmalı.',
+            title: t('home.no_wifi.title'),
+            text: t('home.no_wifi.text', [widget.setup.consoleLabel]),
           ),
         ],
         if (streaming && !tvOn && !tvStuck && state.otherServer == null) ...[
           const SizedBox(height: 12),
-          const Notice(
+          Notice(
             icon: CupertinoIcons.tv,
             color: Tokens.warning,
-            title: 'TV\'de GameTranslator\'ı aç',
-            text: 'TV uygulaması telefonu ağda kendisi bulur; açtıktan sonra bağlanması birkaç saniye sürer.',
+            title: t('home.open_tv.title'),
+            text: t('home.open_tv.text'),
           ),
         ],
         if (streaming && !tvOn && state.otherServer != null) ...[
@@ -282,10 +284,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           Notice(
             icon: CupertinoIcons.exclamationmark_triangle_fill,
             color: Tokens.warning,
-            title: 'Bilgisayardaki GameTranslator açık',
-            text: 'Aynı ağda başka bir GameTranslator çalışıyor (${state.otherServer}). TV ona bağlandığı için telefonun '
-                'çevirisi TV\'ye gitmiyor. Bilgisayardaki uygulamayı tamamen kapat (saat yanındaki simgeden "Çıkış"), '
-                'sonra TV\'de GameTranslator\'ı kapatıp yeniden aç.',
+            title: t('home.other_server.title'),
+            text: t('home.other_server.text', [state.otherServer]),
           ),
         ],
         if (streaming && !tvOn && tvStuck && state.otherServer == null) ...[
@@ -293,44 +293,43 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           Notice(
             icon: CupertinoIcons.exclamationmark_triangle_fill,
             color: Tokens.warning,
-            title: 'TV hâlâ bağlanmadı',
-            text: 'TV uygulaması daha önce bilgisayara bağlandıysa eski adreste takılı kalmış olabilir. '
-                'TV\'de uygulamanın verilerini bir kez temizlemek bunu düzeltir.',
+            title: t('home.tv_stuck.title'),
+            text: t('home.tv_stuck.text'),
             action: TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
               onPressed: () => Navigator.of(context).push(appleRoute<void>((_) => const TvHelpPage())),
-              child: const Text('Adım adım göster', style: TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(t('home.tv_stuck.action'), style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           ),
         ],
         if (active) ...[
-          const GroupHeader('CANLI'),
+          GroupHeader(t('home.live')),
           _LiveCard(state: state, preview: streaming ? preview : null, settings: settings, console: widget.setup.consoleLabel),
           const SizedBox(height: 12),
           Group(
             inset: 60,
             children: [
-              Cell(icon: CupertinoIcons.captions_bubble_fill, iconColor: Tokens.indigo, title: 'TV\'ye deneme altyazısı gönder', onTap: sendTest),
-              Cell(icon: CupertinoIcons.crop, iconColor: Tokens.teal, title: 'Altyazı bölgesini ayarla', chevron: true, onTap: () => selectTab(2)),
+              Cell(icon: CupertinoIcons.captions_bubble_fill, iconColor: Tokens.indigo, title: t('home.send_test'), onTap: sendTest),
+              Cell(icon: CupertinoIcons.crop, iconColor: Tokens.teal, title: t('home.set_region'), chevron: true, onTap: () => selectTab(2)),
             ],
           ),
         ] else ...[
-          const GroupHeader('NASIL KULLANILIR'),
+          GroupHeader(t('home.how')),
           Group(
             inset: 60,
             children: [
-              const _HowStep(number: 1, text: 'Oyunda altyazıları aç.'),
-              const _HowStep(number: 2, text: 'Yukarıdaki düğmeyle çeviriyi başlat.'),
-              const _HowStep(number: 3, text: 'TV\'de GameTranslator\'ı aç; çeviri oyunun üstünde görünür.'),
+              _HowStep(number: 1, text: t('home.how.1')),
+              _HowStep(number: 2, text: t('home.how.2')),
+              _HowStep(number: 3, text: t('home.how.3')),
               Cell(
                 icon: CupertinoIcons.tv_fill,
                 iconColor: Tokens.purple,
-                title: 'TV uygulamasını kur',
-                subtitle: 'TV\'nde GameTranslator yoksa',
+                title: t('home.install_tv.title'),
+                subtitle: t('home.install_tv.subtitle'),
                 chevron: true,
                 onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const TvInstallPage())),
               ),
-              Cell(icon: CupertinoIcons.book_fill, iconColor: Tokens.warning, title: 'Ayrıntılı rehber', chevron: true, onTap: () => selectTab(1)),
+              Cell(icon: CupertinoIcons.book_fill, iconColor: Tokens.warning, title: t('home.guide'), chevron: true, onTap: () => selectTab(1)),
             ],
           ),
         ],
@@ -360,12 +359,12 @@ class _PowerButton extends StatelessWidget {
     final tone = idle ? (phase == 'failed' ? Tokens.danger : Tokens.accent) : color;
     return Semantics(
       button: true,
-      label: active ? 'Çeviriyi durdur' : 'Çeviriyi başlat',
+      label: active ? t('home.stop') : t('home.start'),
       child: AnimatedBuilder(
         animation: pulse,
         builder: (context, child) {
           // Kapalıyken ve çeviri açıkken ışık yavaşça nefes alır; bağlanırken sabit kalır.
-          final t = busy ? 0.3 : Curves.easeInOut.transform(pulse.value);
+          final glow = busy ? 0.3 : Curves.easeInOut.transform(pulse.value);
           return Container(
             width: outer,
             height: outer,
@@ -374,7 +373,7 @@ class _PowerButton extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: Tokens.glassFill,
               border: Border.all(color: Tokens.border, width: 0.8),
-              boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.20 + 0.16 * t), blurRadius: 40 + 24 * t, spreadRadius: 2 + 4 * t)],
+              boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.20 + 0.16 * glow), blurRadius: 40 + 24 * glow, spreadRadius: 2 + 4 * glow)],
             ),
             child: child,
           );
@@ -485,7 +484,7 @@ class _LiveCard extends StatelessWidget {
                   children: [
                     const CupertinoActivityIndicator(radius: 12),
                     const SizedBox(height: 12),
-                    Text(streaming ? 'Önizleme hazırlanıyor…' : '$console görüntüsü bekleniyor…', style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
+                    Text(streaming ? t('home.preview.preparing') : t('home.preview.waiting', [console]), style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
                   ],
                 ),
               ),
@@ -497,22 +496,37 @@ class _LiveCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Expanded(child: Text('Son çeviri', style: Txt.headline)),
-                    if (streaming) Pill(text: '${state.translated} satır', color: Tokens.accent),
+                    Expanded(child: Text(t('home.last'), style: Txt.headline)),
+                    if (streaming) Pill(text: tn('home.lines', state.translated), color: Tokens.accent),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (hasTranslation) ...[
-                  Text(state.lastTranslation, style: Txt.title3.copyWith(fontWeight: FontWeight.w500)),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      state.lastTranslation,
+                      textDirection: dirOf(state.lastTranslation),
+                      style: Txt.title3.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text(state.lastSource.replaceAll('\n', ' '), style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
-                  if (state.packHits > 0 && state.packGame.isNotEmpty) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      state.lastSource.replaceAll('\n', ' '),
+                      textDirection: dirOf(state.lastSource),
+                      style: Txt.subhead.copyWith(color: Tokens.textSecondary),
+                    ),
+                  ),
+                  // Paketler yalnız İngilizce→Türkçe çeviride kullanılır; başka dilde paket durumu gösterilmez.
+                  if ((settings?.packsApply ?? true) && state.packHits > 0 && state.packGame.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text('${state.packGame} paketi kullanılıyor · ${state.packHits} satır paketten',
+                    Text(tn('home.pack', state.packHits, [state.packGame]),
                         style: Txt.footnote.copyWith(color: Tokens.success)),
                   ],
                 ] else
-                  Text('Oyunda altyazı çıkınca çevirisi burada ve TV\'de görünür.', style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
+                  Text(t('home.last.empty'), style: Txt.subhead.copyWith(color: Tokens.textSecondary)),
                 if (streaming) ...[
                   const SizedBox(height: 14),
                   // Bölge doğru yerde mi ve yazı okunuyor mu, buradan anlaşılır.
@@ -523,10 +537,11 @@ class _LiveCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('ÇERÇEVEDE OKUNAN', style: Txt.caption.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                        Text(t('home.read'), style: Txt.caption.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
                         const SizedBox(height: 3),
                         Text(
-                          state.lastRead.isEmpty ? 'Şu an yazı yok.' : state.lastRead.replaceAll('\n', ' '),
+                          state.lastRead.isEmpty ? t('home.read.empty') : state.lastRead.replaceAll('\n', ' '),
+                          textDirection: state.lastRead.isEmpty ? null : dirOf(state.lastRead),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: Txt.footnote.copyWith(fontSize: 13.5),
@@ -589,6 +604,7 @@ class RegionPreview extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     child: Text(
                       subtitle!,
+                      textDirection: dirOf(subtitle!),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

@@ -2,6 +2,8 @@
 // Telefondan TV uygulaması kurma: Android tarafındaki tvinstall/TvInstallChannel ile konuşan köprü ve hata metinleri.
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
+
 enum TvKind { lg, samsung, android }
 
 extension TvKindText on TvKind {
@@ -179,109 +181,37 @@ class TvBridge {
 
 /// Hatanın sade dilde açıklaması ve çözümü (Windows'taki TvAppCard.Message ile aynı durumlar).
 ({String title, String fix}) tvErrorText(String? error, TvKind kind) {
-  final android = kind == TvKind.android;
-  final samsung = kind == TvKind.samsung;
-  return switch (error) {
-    'UNREACHABLE' when samsung => (
-        title: 'TV bağlantıyı kabul etmedi',
-        fix: 'TV açık ve telefonla aynı Wi-Fi ağında mı? Uygulamalar ekranında 1 2 3 4 5\'e basıp "Developer mode"un On '
-            'olduğuna ve "Host PC IP"de bu telefonun adresinin yazdığına bak. Değiştirdiysen TV\'yi güç tuşunu basılı '
-            'tutarak (ya da fişini çekip) tamamen kapatıp aç; ayar ancak böyle geçerli olur.',
-      ),
-    'WRONG_HOST_IP' => (
-        title: 'TV\'deki "Host PC IP" bu telefon değil',
-        fix: 'Samsung yalnız geliştirici modunda yazılan adresten gelen bağlantıyı kabul eder. Uygulamalar ekranında 1 2 3 4 5\'e '
-            'bas, "Host PC IP" alanına bu telefonun adresini yaz, OK\'e bas ve TV\'yi tamamen kapatıp aç. Bilgisayardan kurduysan '
-            'orada bilgisayarın adresi yazıyordur.',
-      ),
-    'SIGN_IN_FAILED' => (
-        title: 'Samsung girişi tamamlanmadı',
-        fix: 'Giriş sayfası kapandı ya da süre doldu. Yeniden dene; sayfa açılmazsa "Tarayıcıda aç" ile telefonun tarayıcısında '
-            'giriş yapıp buraya dön.',
-      ),
-    'SIGN_IN_NEEDED' => (
-        title: 'Samsung hesabıyla giriş gerekiyor',
-        fix: 'Bu TV için henüz sertifika yok. Samsung hesabınla bir kez giriş yap; sonraki kurulumlarda sorulmaz.',
-      ),
-    'CERTIFICATE_FAILED' => (
-        title: 'Samsung sertifikayı vermedi',
-        fix: 'Samsung\'un sunucusu şu an yanıt vermiyor ya da giriş süresi doldu. Telefonun internete bağlı olduğundan emin ol, '
-            'yeniden giriş yapıp tekrar dene.',
-      ),
-    'TOO_OLD' when samsung => (
-        title: 'Bu Samsung TV çok eski',
-        fix: 'GameTranslator TV uygulaması Tizen 5.0 (2019 modelleri) ve sonrasında çalışır. Bu TV\'nin yazılımı daha eski; '
-            'TV\'nin Ayarlar › Destek › Yazılım Güncelleme ekranından güncellemeyi dene.',
-      ),
-    'UNREACHABLE' => android
-        ? (
-            title: 'TV yanıt vermedi',
-            fix: 'TV açık mı ve telefonla aynı Wi-Fi ağında mı? Geliştirici seçeneklerinde "USB hata ayıklama" açık olmalı. '
-                'Bazı TV\'lerde bu ayar TV yeniden başlayınca kapanır; açıp yeniden dene.',
-          )
-        : (
-            title: 'TV yanıt vermedi',
-            fix: 'TV açık mı ve telefonla aynı Wi-Fi ağında mı? Developer Mode uygulamasında "Dev Mode Status" açık olmalı; '
-                'açtıktan sonra TV yeniden başlar, açılmasını bekle.',
-          ),
-    'KEY_SERVER_OFF' => (
-        title: 'Key Server kapalı',
-        fix: 'TV\'de Developer Mode uygulamasını aç, "Key Server"ı aç ve uygulamayı ekranda bırak. Sonra yeniden dene.',
-      ),
-    'WRONG_PASSPHRASE' => (
-        title: 'Parola doğru değil',
-        fix: 'TV ekranında Developer Mode uygulamasının sol altındaki 6 karakterlik "Passphrase"i yeniden yaz. '
-            '0 (sıfır) ile O harfi, 1 ile I harfi karışabilir.',
-      ),
-    'KEY_REFUSED' => (
-        title: 'TV anahtarı kabul etmedi',
-        fix: 'Geliştirici modu kapatılıp açıldıysa TV yeni bir anahtar üretir. Key Server\'ı açıp parolayı yeniden yaz.',
-      ),
-    'NOT_APPROVED' => (
-        title: 'TV\'de izin verilmedi',
-        fix: 'Yeniden dene. TV\'de "USB hata ayıklamaya izin verilsin mi?" sorusu çıkınca "Bu bilgisayardan her zaman izin ver"i '
-            'işaretleyip "İzin ver"i seç. Soru TV ekranında yaklaşık bir buçuk dakika bekler.',
-      ),
-    'NOT_ENOUGH_SPACE' => (
-        title: 'TV\'de yer kalmamış',
-        fix: 'TV\'den kullanmadığın bir uygulamayı kaldır ve yeniden dene.',
-      ),
-    'CONNECTION_LOST' => (
-        title: 'Bağlantı koptu',
-        fix: 'Kurulum sırasında TV ile bağlantı kesildi. Telefonun ekranı açık ve Wi-Fi\'ye bağlı kalsın; yeniden dene.',
-      ),
-    'TOO_OLD' => (
-        title: 'Bu TV çok eski',
-        fix: 'GameTranslator TV uygulaması bu TV\'nin yazılımında çalışmıyor.',
-      ),
-    'PACKAGE_MISSING' => (
-        title: 'TV paketi bulunamadı',
-        fix: 'Bu telefon uygulamasının içinde TV paketi yok. Uygulamanın son sürümünü kur.',
-      ),
-    'CANCELLED' => (title: 'Kurulum durduruldu', fix: 'Hazır olduğunda yeniden başlatabilirsin.'),
-    _ => (
-        title: 'TV uygulaması kurulamadı',
-        fix: 'Yeniden dene. TV\'yi kapatıp açmak yarım kalan kurulumların çoğunu düzeltir. Yine olmazsa aşağıdaki "TV\'nin söylediği" '
-            'yazısıyla birlikte bize bildir.',
-      ),
+  final id = switch (error) {
+    'UNREACHABLE' => switch (kind) {
+        TvKind.samsung => 'UNREACHABLE_SAMSUNG',
+        TvKind.android => 'UNREACHABLE_ANDROID',
+        TvKind.lg => 'UNREACHABLE',
+      },
+    'TOO_OLD' => kind == TvKind.samsung ? 'TOO_OLD_SAMSUNG' : 'TOO_OLD',
+    'WRONG_HOST_IP' ||
+    'SIGN_IN_FAILED' ||
+    'SIGN_IN_NEEDED' ||
+    'CERTIFICATE_FAILED' ||
+    'KEY_SERVER_OFF' ||
+    'WRONG_PASSPHRASE' ||
+    'KEY_REFUSED' ||
+    'NOT_APPROVED' ||
+    'NOT_ENOUGH_SPACE' ||
+    'CONNECTION_LOST' ||
+    'PACKAGE_MISSING' ||
+    'CANCELLED' =>
+      error!,
+    _ => 'OTHER',
   };
+  return (title: t('tv.err.$id.title'), fix: t('tv.err.$id.fix'));
 }
 
-/// Kurulum aşamasının Türkçe adı.
+const _stages = {
+  'connecting', 'approve', 'checking', 'key', 'reading', 'certificate', 'signing', 'uninstalling', 'installing', 'verifying', 'launching', //
+};
+
+/// Kurulum aşamasının arayüz dilindeki adı.
 String tvStageText(String stage) {
-  if (stage.startsWith('uploading:')) return 'Uygulama TV\'ye gönderiliyor… %${stage.substring(10)}';
-  return switch (stage) {
-    'connecting' => 'TV\'ye bağlanılıyor…',
-    'approve' => 'TV\'de izin bekleniyor…',
-    'checking' => 'TV\'deki sürüme bakılıyor…',
-    'key' => 'TV\'den anahtar alınıyor…',
-    'reading' => 'TV\'nin bilgileri okunuyor…',
-    'certificate' => 'Samsung\'dan bu TV\'ye özel sertifika alınıyor…',
-    'signing' => 'Uygulama imzalanıyor…',
-    'uninstalling' => 'TV\'deki eski kopya kaldırılıyor…',
-    'installing' => 'TV\'ye kuruluyor…',
-    'verifying' => 'Kurulum doğrulanıyor…',
-    'launching' => 'TV\'de açılıyor…',
-    _ => 'Hazırlanıyor…',
-  };
+  if (stage.startsWith('uploading:')) return t('tv.stage.uploading', [stage.substring(10)]);
+  return _stages.contains(stage) ? t('tv.stage.$stage') : t('tv.stage.preparing');
 }

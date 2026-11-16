@@ -2,6 +2,7 @@
 package com.gametranslator.gametranslator_mobile
 
 import android.content.Context
+import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxAuth
 import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import com.gametranslator.gametranslator_mobile.xbox.XboxDeviceCode
@@ -50,7 +51,7 @@ object XboxAccount {
 
     /** Kullanıcı kodu Microsoft'un sayfasında onaylayana kadar bekler (bloklar; en çok kodun süresi kadar). */
     fun awaitSignIn(context: Context): Map<String, Any?> {
-        val code = pending ?: return mapOf("ok" to false, "error" to "Önce girişi başlat.")
+        val code = pending ?: return mapOf("ok" to false, "error" to UiText.code("xs_start_first"))
         val mine = attempt.get()
         return try {
             auth(context).pollDeviceCode(code) { attempt.get() != mine }
@@ -95,25 +96,26 @@ object XboxAccount {
         Store(context.applicationContext).xboxConsole = null
     }
 
-    /** Kurulum ekranlarında gösterilecek neden; beklenmedik yanıtta teknik ayrıntı parantez içinde. */
+    /**
+     * Kurulum ekranlarında gösterilecek nedenin kodu (metni Flutter seçer: lib/l10n/, `n.xs_*`); beklenmedik yanıtta
+     * teknik ayrıntı parantez içinde gösterilir.
+     */
     private fun describeSetup(error: XboxException): String = when (error.kind) {
-        XboxError.SIGN_IN_REQUIRED, XboxError.SIGN_IN_DECLINED -> "Microsoft girişi tamamlanmadı. Yeniden giriş yap."
-        XboxError.CODE_EXPIRED -> "Kodun süresi doldu. Yeniden dene."
-        XboxError.NO_XBOX_ACCOUNT -> "Bu Microsoft hesabının Xbox profili yok. Xbox'ta kullandığın hesapla giriş yap."
-        XboxError.NETWORK -> "İnternete bağlanılamadı. Bağlantını kontrol edip yeniden dene."
-        else -> "Xbox hizmeti beklenmedik yanıt verdi (${error.message ?: error.kind.name})."
+        XboxError.SIGN_IN_REQUIRED, XboxError.SIGN_IN_DECLINED -> UiText.code("xs_signin_incomplete")
+        XboxError.CODE_EXPIRED -> UiText.code("xs_code_expired")
+        XboxError.NO_XBOX_ACCOUNT -> UiText.code("x_no_profile")
+        XboxError.NETWORK -> UiText.code("xs_network")
+        else -> UiText.code("xs_service", error.message ?: error.kind.name)
     }
 
-    /** Çeviri sırasında ana ekranda gösterilecek neden. */
+    /** Çeviri sırasında ana ekranda gösterilecek nedenin kodu (`n.xr_*`). */
     fun describeStream(kind: XboxError): String = when (kind) {
-        XboxError.SIGN_IN_REQUIRED, XboxError.CODE_EXPIRED, XboxError.SIGN_IN_DECLINED ->
-            "Microsoft girişinin süresi doldu. Ayarlar › Xbox › \"Microsoft Hesabından Çık\" ile yeniden giriş yap."
-        XboxError.NO_XBOX_ACCOUNT -> "Bu Microsoft hesabının Xbox profili yok. Xbox'ta kullandığın hesapla giriş yap."
-        XboxError.CONSOLE_UNAVAILABLE ->
-            "Xbox'a ulaşılamadı. Xbox açık mı, Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler'de uzak özellikler etkin mi? Yeniden deneniyor…"
-        XboxError.BUSY -> "Xbox başka bir uzaktan oynatmada. Onu kapat; yeniden deneniyor…"
-        XboxError.TIMEOUT -> "Xbox yanıt vermedi. Yeniden deneniyor…"
-        XboxError.NETWORK -> "Xbox bağlantısı koptu. Yeniden bağlanılıyor…"
-        XboxError.SERVICE -> "Xbox hizmeti beklenmedik yanıt verdi. Yeniden deneniyor…"
+        XboxError.SIGN_IN_REQUIRED, XboxError.CODE_EXPIRED, XboxError.SIGN_IN_DECLINED -> UiText.code("xr_signin_expired")
+        XboxError.NO_XBOX_ACCOUNT -> UiText.code("x_no_profile")
+        XboxError.CONSOLE_UNAVAILABLE -> UiText.code("xr_unavailable")
+        XboxError.BUSY -> UiText.code("xr_busy")
+        XboxError.TIMEOUT -> UiText.code("xr_timeout")
+        XboxError.NETWORK -> UiText.code("xr_network")
+        XboxError.SERVICE -> UiText.code("xr_service")
     }
 }

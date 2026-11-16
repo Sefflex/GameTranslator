@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'main.dart';
 import 'ui.dart';
 
@@ -52,7 +53,7 @@ class _IntroPageState extends State<IntroPage> {
                 child: AnimatedOpacity(
                   opacity: last ? 0 : 1,
                   duration: const Duration(milliseconds: 200),
-                  child: TextButton(onPressed: last ? null : () => widget.onDone(), child: Text(widget.replay ? 'Kapat' : 'Geç', style: const TextStyle(color: Tokens.textSecondary, fontSize: 17, fontWeight: FontWeight.w500))),
+                  child: TextButton(onPressed: last ? null : () => widget.onDone(), child: Text(widget.replay ? t('intro.close') : t('intro.skip'), style: const TextStyle(color: Tokens.textSecondary, fontSize: 17, fontWeight: FontWeight.w500))),
                 ),
               ),
             ),
@@ -81,7 +82,7 @@ class _IntroPageState extends State<IntroPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-              child: GlowButton(onPressed: next, label: last ? (widget.replay ? 'Tamam' : 'Kuruluma başla') : 'Devam'),
+              child: GlowButton(onPressed: next, label: last ? (widget.replay ? t('intro.done') : t('intro.start_setup')) : t('intro.next')),
             ),
           ],
         ),
@@ -147,8 +148,8 @@ class _WelcomePage extends StatelessWidget {
           const _SceneCard(),
         ],
       ),
-      title: 'Oyunu kendi dilinde oyna',
-      body: 'PS5\'teki oyunların altyazılarını anında Türkçeye çevirip TV\'de gösterir.',
+      title: t('intro.welcome.title'),
+      body: t('intro.welcome.body'),
     );
   }
 }
@@ -194,7 +195,7 @@ class _SceneCard extends StatelessWidget {
                       radius: 999,
                       tint: Colors.black,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      child: const Text('We have to leave before sunrise.', style: TextStyle(color: Color(0xFFD5D9E0), fontSize: 13)),
+                      child: Text(t('intro.sample.source'), style: const TextStyle(color: Color(0xFFD5D9E0), fontSize: 13)),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -206,9 +207,13 @@ class _SceneCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: const Color(0x59FFFFFF), width: 0.8),
                       ),
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Gün doğmadan ayrılmalıyız.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          t('intro.sample.translation'),
+                          textDirection: dirOf(t('intro.sample.translation')),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ],
@@ -227,20 +232,19 @@ class _HowPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _IntroLayout(
+    return _IntroLayout(
       visual: Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: FlowRow(
           nodes: [
-            FlowNode(icon: CupertinoIcons.gamecontroller_fill, label: 'PS5', detail: 'Görüntü', color: Tokens.textSecondary),
-            FlowNode(icon: CupertinoIcons.device_phone_portrait, label: 'Telefon', detail: 'Çevirir', color: Tokens.accent),
-            FlowNode(icon: CupertinoIcons.tv_fill, label: 'TV', detail: 'Gösterir', color: Tokens.success),
+            FlowNode(icon: CupertinoIcons.gamecontroller_fill, label: 'PS5', detail: t('intro.how.video'), color: Tokens.textSecondary),
+            FlowNode(icon: CupertinoIcons.device_phone_portrait, label: t('intro.how.phone'), detail: t('intro.how.translates'), color: Tokens.accent),
+            FlowNode(icon: CupertinoIcons.tv_fill, label: 'TV', detail: t('intro.how.shows'), color: Tokens.success),
           ],
         ),
       ),
-      title: 'Telefonun aradaki çevirmen',
-      body: 'Telefon oyun görüntüsünü PS5\'ten Remote Play ile alır, altyazıyı okuyup çevirir ve TV\'ye gönderir. '
-          'Kamera yok; ekranı kapatsan da çalışmaya devam eder.',
+      title: t('intro.how.title'),
+      body: t('intro.how.body'),
     );
   }
 }
@@ -250,26 +254,26 @@ class _NeedsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _IntroLayout(
-      visual: SizedBox.shrink(),
-      title: 'Başlamadan önce',
-      body: 'Kurulum birkaç dakika sürer. Şunlar hazır olsun:',
+    return _IntroLayout(
+      visual: const SizedBox.shrink(),
+      title: t('intro.needs.title'),
+      body: t('intro.needs.body'),
       extra: Column(
         children: [
           _Need(
             icon: CupertinoIcons.person_2_fill,
-            title: 'PS5\'te ikinci bir kullanıcı',
-            text: 'Oyunu kendi hesabınla oynarsın; telefon ikinci hesapla bağlanır, böylece kumandan TV\'den kopmaz.',
+            title: t('intro.needs.user.title'),
+            text: t('intro.needs.user.text'),
           ),
           _Need(
             icon: CupertinoIcons.tv_fill,
-            title: 'TV\'de GameTranslator uygulaması',
-            text: 'Samsung, LG ve Android TV\'de çalışır. TV uygulamasını bu telefondan kurabilirsin.',
+            title: t('intro.needs.tv.title'),
+            text: t('intro.needs.tv.text'),
           ),
           _Need(
             icon: CupertinoIcons.wifi,
-            title: 'Aynı Wi-Fi ağı',
-            text: 'Telefon, PS5 ve TV aynı ev ağına bağlı olmalı.',
+            title: t('intro.needs.wifi.title'),
+            text: t('intro.needs.wifi.text'),
           ),
         ],
       ),

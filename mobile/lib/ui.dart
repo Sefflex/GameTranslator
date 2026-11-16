@@ -13,6 +13,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         showCupertinoModalPopup;
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'main.dart';
 
 export 'package:cupertino_ui/cupertino_ui.dart'
@@ -147,7 +148,7 @@ class GlassBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GlassIconButton(
         icon: CupertinoIcons.chevron_back,
-        tooltip: 'Geri',
+        tooltip: t('ui.back'),
         onTap: () => Navigator.of(context).maybePop(),
       );
 }
@@ -628,7 +629,7 @@ Future<String?> showApplePicker(BuildContext context, {required String title, re
       cancelButton: CupertinoActionSheetAction(
         isDefaultAction: true,
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Vazgeç', style: TextStyle(fontFamily: 'Inter')),
+        child: Text(t('ui.cancel'), style: const TextStyle(fontFamily: 'Inter')),
       ),
     ),
   );
@@ -642,7 +643,7 @@ Future<bool> confirmApple(BuildContext context, {required String title, required
       title: Text(title, style: const TextStyle(fontFamily: 'Inter')),
       content: Padding(padding: const EdgeInsets.only(top: 4), child: Text(message, style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, height: 1.35))),
       actions: [
-        CupertinoDialogAction(onPressed: () => Navigator.of(context).pop(false), child: const Text('Vazgeç', style: TextStyle(fontFamily: 'Inter'))),
+        CupertinoDialogAction(onPressed: () => Navigator.of(context).pop(false), child: Text(t('ui.cancel'), style: const TextStyle(fontFamily: 'Inter'))),
         CupertinoDialogAction(
           isDestructiveAction: destructive,
           isDefaultAction: !destructive,
@@ -751,7 +752,7 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
             const SizedBox(height: 6),
             FadeTransition(
               opacity: tagline,
-              child: Text('Oyunu kendi dilinde oyna', style: Txt.body.copyWith(color: Tokens.textSecondary)),
+              child: Text(t('ui.tagline'), style: Txt.body.copyWith(color: Tokens.textSecondary)),
             ),
             const SizedBox(height: 60),
           ],

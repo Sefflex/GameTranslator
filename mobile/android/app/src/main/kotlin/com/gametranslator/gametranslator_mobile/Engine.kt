@@ -11,6 +11,7 @@ import com.gametranslator.gametranslator_mobile.core.GamePackLibrary
 import com.gametranslator.gametranslator_mobile.core.Glossary
 import com.gametranslator.gametranslator_mobile.core.GlossaryTranslator
 import com.gametranslator.gametranslator_mobile.core.HttpPackServer
+import com.gametranslator.gametranslator_mobile.core.Languages
 import com.gametranslator.gametranslator_mobile.core.PackStore
 import com.gametranslator.gametranslator_mobile.core.PackTranslation
 import com.gametranslator.gametranslator_mobile.core.PrefixTranslator
@@ -21,6 +22,7 @@ import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
 import com.gametranslator.gametranslator_mobile.core.TextBox
 import com.gametranslator.gametranslator_mobile.core.TextTranslator
+import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxError
 import com.gametranslator.gametranslator_mobile.xbox.XboxFrames
 import com.gametranslator.gametranslator_mobile.xbox.XboxStreamSession
@@ -226,7 +228,7 @@ object Engine : Native.SessionListener {
             } catch (error: Throwable) {
                 Log.e(TAG, "denetim hatası", error)
                 running = false
-                setPhase("failed", "Beklenmeyen hata: ${error.javaClass.simpleName}: ${error.message}")
+                setPhase("failed", UiText.code("unexpected", "${error.javaClass.simpleName}: ${error.message}"))
             }
         }
     }
@@ -245,10 +247,10 @@ object Engine : Native.SessionListener {
             if (s.consoleKind == Store.KIND_XBOX) {
                 // Xbox (Beta): Microsoft girişi ve seçili Xbox yeter; PSN, eşleştirme ve libchiaki gerekmez.
                 if (s.xboxConsole == null || !XboxAccount.auth(app).signedIn)
-                    return@onControl setPhase("failed", "Önce Microsoft hesabınla giriş yapıp Xbox'ını seç")
+                    return@onControl setPhase("failed", UiText.code("need_xbox_setup"))
             } else {
-                if (!Native.available) return@onControl setPhase("failed", "Yerel kütüphane yüklenemedi")
-                if (s.accountId == null || s.console == null) return@onControl setPhase("failed", "Önce PSN girişi ve PS5 eşleştirmesi gerekli")
+                if (!Native.available) return@onControl setPhase("failed", UiText.code("native_missing"))
+                if (s.accountId == null || s.console == null) return@onControl setPhase("failed", UiText.code("need_ps_setup"))
             }
             running = true
             frameCount = 0
@@ -318,10 +320,16 @@ object Engine : Native.SessionListener {
         mlKit?.close()
         val local = MlKitTranslator(s.sourceLanguage, s.targetLanguage)
         mlKit = local
-        // Cihaz üstü model arka planda hazırlanır: internet koptuğunda yedek olur.
-        translating.execute { if (local.prepare()) log(2, "cihaz üstü çeviri modeli hazır") else log(1, "cihaz üstü çeviri modeli indirilemedi") }
-        val online: TextTranslator? = when (s.engine) {
-            "deepl" -> if (s.deepLKey.isNotBlank()) FallbackTranslator(DeepLTranslator(s.deepLKey, s.sourceLanguage, s.targetLanguage),
+        // Cihaz üstü model arka planda hazırlanır: internet koptuğunda yedek olur. Cihaz üstü çevirinin bilmediği dilde
+        // (Azerbaycanca) model yoktur; yedek de olmaz.
+        if (Languages.mlKitSupports(s.targetLanguage))
+            translating.execute { if (local.prepare()) log(2, "cihaz üstü çeviri modeli hazır") else log(1, "cihaz üstü çeviri modeli indirilemedi") }
+        // Seçilen motor bu dile çeviremiyorsa Google kullanılır (Ayarlar bunu kullanıcıya söyler).
+        val chosen = Languages.effectiveEngine(s.engine, s.targetLanguage)
+        if (chosen != s.engine) log(1, "${s.engine} ${s.targetLanguage} diline çeviremiyor; Google kullanılıyor")
+        val deepLTarget = Languages.deepLTarget(s.targetLanguage, java.util.Locale.getDefault().country)
+        val online: TextTranslator? = when (chosen) {
+            "deepl" -> if (s.deepLKey.isNotBlank() && deepLTarget != null) FallbackTranslator(DeepLTranslator(s.deepLKey, s.sourceLanguage, deepLTarget),
                 GoogleGtxTranslator(s.sourceLanguage, s.targetLanguage)) else GoogleGtxTranslator(s.sourceLanguage, s.targetLanguage)
             "mlkit" -> null
             else -> GoogleGtxTranslator(s.sourceLanguage, s.targetLanguage)
@@ -426,8 +434,8 @@ object Engine : Native.SessionListener {
         if (!running) return
         val s = store ?: return
         if (s.consoleKind == Store.KIND_XBOX) return connectXbox(s)
-        val console = s.console ?: return setPhase("failed", "PS5 eşleştirmesi yok")
-        val account = s.accountId ?: return setPhase("failed", "PSN hesabı yok")
+        val console = s.console ?: return setPhase("failed", UiText.code("no_pairing"))
+        val account = s.accountId ?: return setPhase("failed", UiText.code("no_account"))
         setPhase("connecting", console.host)
 
         // PS5 açık mı? Kapalıysa (dinlenme modu) ayara göre uyandırılır.
@@ -436,7 +444,7 @@ object Engine : Native.SessionListener {
             false -> {
                 val credential = console.wakeCredential
                 if (!settings.autoWake || credential == null) {
-                    setPhase("failed", "PS5 dinlenme modunda")
+                    setPhase("failed", UiText.code("rest_mode"))
                     return scheduleRetry(10)
                 }
                 setPhase("waking", console.host)
@@ -446,7 +454,7 @@ object Engine : Native.SessionListener {
                 while (!stopRequested && !awake && SystemClock.elapsedRealtime() < deadline) awake = probe(console.host) == true
                 if (stopRequested) return
                 if (!awake) {
-                    setPhase("failed", "PS5 uyanmadı")
+                    setPhase("failed", UiText.code("no_wake"))
                     return scheduleRetry(10)
                 }
                 setPhase("connecting", console.host)
@@ -460,7 +468,7 @@ object Engine : Native.SessionListener {
                     s.console = Console(moved, console.name, console.registKey, console.morning)
                     return connect(relocated = true)
                 }
-                setPhase("failed", "PS5 ağda bulunamadı (${console.host})")
+                setPhase("failed", UiText.code("not_found", console.host))
                 return scheduleRetry(5)
             }
         }
@@ -468,7 +476,7 @@ object Engine : Native.SessionListener {
         log(2, "PS5 oturumu: ${console.name} ${console.host}")
         session = Native.sessionStart(console.host, console.registKey, console.morning, account, MAX_FPS, this)
         if (session == 0L) {
-            setPhase("failed", "Oturum başlatılamadı")
+            setPhase("failed", UiText.code("session_failed"))
             scheduleRetry(5)
         }
     }
@@ -520,7 +528,7 @@ object Engine : Native.SessionListener {
             Native.EVENT_LOGIN_PIN -> onControl {
                 closeSession()
                 running = false
-                setPhase("failed", "PS5 kullanıcısının giriş şifresi var; şifresiz bir kullanıcı kullanın")
+                setPhase("failed", UiText.code("login_pin"))
             }
             Native.EVENT_QUIT -> onControl {
                 // Oturum kendi iş parçacığından kapatılamaz; denetim iş parçacığında bırakılır.
@@ -529,15 +537,15 @@ object Engine : Native.SessionListener {
                 when (quitReason) {
                     Native.QUIT_STOPPED -> {}
                     Native.QUIT_IN_USE -> {
-                        setPhase("failed", "Remote Play başka bir cihazda kullanılıyor")
+                        setPhase("failed", UiText.code("in_use"))
                         scheduleRetry(10)
                     }
                     Native.QUIT_REFUSED -> {
                         running = false
-                        setPhase("failed", "PS5 bağlantıyı reddetti; yeniden eşleştirin")
+                        setPhase("failed", UiText.code("refused"))
                     }
                     else -> {
-                        setPhase("reconnecting", reasonText ?: "bağlantı koptu")
+                        setPhase("reconnecting", reasonText ?: UiText.code("lost"))
                         scheduleRetry(3)
                     }
                 }
@@ -577,7 +585,7 @@ object Engine : Native.SessionListener {
      */
     private fun connectXbox(s: Store) {
         val app = appContext ?: return
-        val console = s.xboxConsole ?: return setPhase("failed", "Xbox seçilmemiş")
+        val console = s.xboxConsole ?: return setPhase("failed", UiText.code("no_xbox"))
         closeXbox()
         setPhase("connecting", console.name)
         log(2, "Xbox oturumu: ${console.name} ${console.model}")
@@ -763,7 +771,8 @@ object Engine : Native.SessionListener {
         server.active = true
         server.sendStyle(settings.style)
         val r = settings.region
-        showSubtitle("Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?", 8000, TextBox(0.3, r.bottom - 0.1, 0.7, r.bottom - 0.03), false)
+        UiText.use(settings.uiLanguage)
+        showSubtitle(UiText.t("test.subtitle"), 8000, TextBox(0.3, r.bottom - 0.1, 0.7, r.bottom - 0.03), false)
     }
 
     /** Telefonun yerel ağdaki IPv4 adresi (Wi-Fi öncelikli). */
@@ -820,8 +829,8 @@ object Engine : Native.SessionListener {
     /** PS5'in "Cihaz Eşleştir" koduyla kayıt (bloklar, en çok ~30 sn). Başarılıysa kaydı saklar. */
     fun register(context: Context, host: String, pin: Int): Map<String, Any?> {
         val s = Store(context.applicationContext)
-        val account = s.accountId ?: return mapOf("ok" to false, "detail" to "Önce PSN girişi gerekli")
-        if (!Native.available) return mapOf("ok" to false, "detail" to "Yerel kütüphane yüklenemedi")
+        val account = s.accountId ?: return mapOf("ok" to false, "detail" to UiText.code("need_psn"))
+        if (!Native.available) return mapOf("ok" to false, "detail" to UiText.code("native_missing"))
         val out = ByteArray(Native.REGISTERED_SIZE)
         val reason = IntArray(1)
         val errors = mutableListOf<String>()
@@ -836,13 +845,13 @@ object Engine : Native.SessionListener {
         if (result != 0) {
             val code = reason[0]
             val detail = when {
-                code == 0x80108b02.toInt() -> "PS5 bu PSN hesabını tanımadı. PS5'te oturum açık olan kullanıcıyla aynı hesapla giriş yapın."
-                code == 0x80108b09.toInt() || code == 0x80108b12.toInt() -> "Kod yanlış ya da süresi dolmuş. PS5'te Cihaz Eşleştir'i yeniden açıp yeni kodu girin."
-                result == 2 -> "İptal edildi"
+                code == 0x80108b02.toInt() -> UiText.code("reg_unknown_account")
+                code == 0x80108b09.toInt() || code == 0x80108b12.toInt() -> UiText.code("reg_bad_code")
+                result == 2 -> UiText.code("cancelled")
                 // PS5 "Cihaz Eşleştir" ekranında değilken kayıt aramasını reddeder ya da hiç yanıtlamaz.
                 synchronized(errors) { errors.any { it.contains("search", ignoreCase = true) } } ->
-                    "PS5 eşleştirmeye hazır değil. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihaz Eşleştir ekranını açık tutup yeniden deneyin."
-                else -> synchronized(errors) { errors.firstOrNull() } ?: "PS5 yanıt vermedi. Konsolun açık ve Cihaz Eşleştir ekranında olduğunu kontrol edin."
+                    UiText.code("reg_not_ready")
+                else -> synchronized(errors) { errors.firstOrNull() } ?: UiText.code("reg_no_reply")
             }
             log(0, "PS5 kaydı başarısız: $detail")
             return mapOf("ok" to false, "reason" to code, "detail" to detail)

@@ -81,6 +81,28 @@ Ayarlar › Çeviri altındaki "Terim sözlüğü" alanına bilgisayardaki sözl
 yeniden kurulur ("Leviathan Baltası'nı", "Kratos'a"). Kurallar Windows'taki `Glossary`, `TermProtection` ve
 `TurkishSuffix` ile aynıdır (`core/Glossary.kt`). Uygulamayla hazır sözlük gelmez.
 
+## Diller
+
+**Arayüz dili** Türkçe ve İngilizcedir. Ayarlar › Dil › "Uygulama dili" (Otomatik, Türkçe, English) hemen uygulanır;
+"Otomatik" telefonun dilini izler (Türkçe telefon → Türkçe, öbürleri → İngilizce). Metinler elle yazılmış iki tablodadır:
+`lib/l10n/tr.dart` ve `lib/l10n/en.dart` (kod üretimi yok). Ekranlar `lib/l10n.dart` içindeki `t('anahtar')`,
+`tn('anahtar', sayı)` ve `nt(kod)` ile okur. Android tarafı kullanıcıya gösterilecek durum ve hata metinlerini kod olarak
+yollar (`UiText.code("rest_mode")` → tablolarda `n.rest_mode`); Flutter'dan geçmeden gösterilenler (bildirim, deneme
+altyazısı) `core/UiText.kt` içindeki tablolardan gelir. Günlük satırları ve "TV'nin söylediği" gibi teknik ayrıntılar
+çevrilmez.
+
+Yeni bir arayüz dili eklemek için: `lib/l10n/en.dart` kopyalanıp çevrilir (`_name` dilin kendi adıdır),
+`lib/l10n.dart` içindeki `L10n.tables`'a bir satır eklenir ve `core/UiText.kt`'ye o dilin tablosu yazılır. Ekranlara
+dokunulmaz; `flutter test` eksik ya da fazla anahtarı, tablolar dışında kalmış Türkçe metni söyler
+(`test/l10n_test.dart`).
+
+**Çeviri dilleri** tek yerde tanımlıdır: `core/Languages.kt` (kod, kendi dilindeki ad, İngilizce ve Türkçe ad, yazım
+yönü; Windows uygulamasıyla aynı 27 dil). Arayüz listeyi köprüden okur (`getLanguages`). İlk kurulumda çeviri dili
+telefonun dilidir (listede yoksa İngilizce); eski kurulumlar kayıtlı ayarını korur. Google her dile çevirir (`zh` →
+`zh-CN`), DeepL kendi kodlarını kullanır (`EN-US`, `PT-BR`/`PT-PT`, `ZH-HANS`), cihaz üstü çeviri Azerbaycanca bilmez.
+Seçilen motor seçilen dile çeviremiyorsa o dilde Google kullanılır ve Ayarlar bunu söyler. Oyun paketleri, terim sözlüğü
+ve kısa söz kuralları yalnız İngilizce → Türkçe çeviride çalışır; başka dilde Ayarlar'da gösterilmez.
+
 ## Tasarım
 
 Arayüz Apple'ın tasarım dilini izler (iOS, koyu görünüm, Liquid Glass): iOS sistem renkleri, büyük başlıklar, cam

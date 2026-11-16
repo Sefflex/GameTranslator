@@ -68,7 +68,7 @@ class _XboxSetupState extends State<_XboxSetup> {
       setState(() {
         starting = false;
         code = null;
-        signInError = failure.message;
+        signInError = nt(failure.message);
       });
     }
   }
@@ -80,7 +80,7 @@ class _XboxSetupState extends State<_XboxSetup> {
     await Clipboard.setData(ClipboardData(text: current.userCode));
     final opened = await TvBridge.openUrl(current.verificationUri);
     if (!mounted) return;
-    toast(context, opened ? 'Kod kopyalandı. Açılan sayfaya yapıştır.' : 'Sayfa açılamadı. Adresi tarayıcına kendin yaz.');
+    toast(context, opened ? t('xbox.toast.copied') : t('xbox.toast.failed'));
   }
 
   Future<void> cancelSignIn() async {
@@ -111,7 +111,7 @@ class _XboxSetupState extends State<_XboxSetup> {
     setState(() {
       loading = false;
       consoles = result.consoles;
-      listError = result.error;
+      listError = result.error == null ? null : nt(result.error);
       needsSignIn = result.needsSignIn;
       final usable = result.consoles.where((console) => console.streamingEnabled).toList();
       if (usable.every((console) => console.id != selectedId)) selectedId = usable.length == 1 ? usable.first.id : null;
@@ -121,7 +121,7 @@ class _XboxSetupState extends State<_XboxSetup> {
   Future<void> choose() async {
     final console = consoles?.where((item) => item.id == selectedId && item.streamingEnabled).firstOrNull;
     if (console == null) {
-      setState(() => listError = 'Önce listeden Xbox\'ını seç.');
+      setState(() => listError = t('xbox.err.choose'));
       return;
     }
     setState(() => saving = true);
@@ -142,41 +142,39 @@ class _XboxSetupState extends State<_XboxSetup> {
         const SizedBox(height: 22),
         _StepCard(
           icon: CupertinoIcons.person_fill,
-          title: 'Microsoft ile giriş yap',
-          subtitle: 'Xbox\'ta kullandığın hesabı bağla.',
+          title: t('xbox.signin.title'),
+          subtitle: t('xbox.signin.subtitle'),
           state: signedIn ? _StepState.done : _StepState.active,
           doneChild: Row(
             children: [
-              const Expanded(
-                child: Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: 'Microsoft hesabı bağlandı.', compact: true),
+              Expanded(
+                child: Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: t('xbox.signin.done'), compact: true),
               ),
               const SizedBox(width: 4),
-              TextButton(onPressed: signOut, child: const Text('Değiştir')),
+              TextButton(onPressed: signOut, child: Text(t('setup.change'))),
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Xbox\'ta oyun oynadığın Microsoft hesabıyla giriş yap. Telefon Xbox\'ın ev yayınını izler; '
-                'ikinci hesap gerekmez, oyunun kesilmez.',
-                style: TextStyle(color: Tokens.textSecondary, height: 1.45),
+              Text(
+                t('xbox.signin.body'),
+                style: const TextStyle(color: Tokens.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 14),
-              const Notice(
+              Notice(
                 icon: CupertinoIcons.lock_fill,
-                text: 'Giriş Microsoft\'un kendi sayfasında yapılır. Şifren bu uygulamaya gelmez; yalnızca giriş anahtarı '
-                    'bu telefonda şifreli saklanır.',
+                text: t('xbox.signin.privacy'),
               ),
               const SizedBox(height: 14),
-              const Notice(
+              Notice(
                 icon: CupertinoIcons.lab_flask,
                 color: Tokens.warning,
-                text: 'Xbox desteği Beta: gerçek konsollarda yeni deneniyor. Bir şey çalışmazsa Ayarlar › Günlük\'ü paylaş.',
+                text: t('xbox.signin.beta'),
               ),
               if (current != null) ...[
                 const SizedBox(height: 16),
-                const Text('Microsoft sayfasına bu kodu yaz', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(t('xbox.signin.code'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
@@ -198,14 +196,14 @@ class _XboxSetupState extends State<_XboxSetup> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Row(
+                Row(
                   children: [
-                    SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Onayın bekleniyor… Girişi bitirince buraya dön.',
-                        style: TextStyle(color: Tokens.textSecondary, fontSize: 13.5),
+                        t('xbox.signin.waiting'),
+                        style: const TextStyle(color: Tokens.textSecondary, fontSize: 13.5),
                       ),
                     ),
                   ],
@@ -221,11 +219,11 @@ class _XboxSetupState extends State<_XboxSetup> {
                   onPressed: starting ? null : signIn,
                   busy: starting,
                   icon: CupertinoIcons.arrow_right_circle_fill,
-                  label: starting ? 'Kod alınıyor…' : 'Microsoft ile giriş yap',
+                  label: starting ? t('xbox.signin.starting') : t('xbox.signin.title'),
                 )
               else ...[
-                GlowButton(onPressed: openMicrosoft, icon: CupertinoIcons.doc_on_clipboard, label: 'Kodu kopyala ve sayfayı aç'),
-                Align(child: TextButton(onPressed: cancelSignIn, child: const Text('Vazgeç'))),
+                GlowButton(onPressed: openMicrosoft, icon: CupertinoIcons.doc_on_clipboard, label: t('xbox.signin.open')),
+                Align(child: TextButton(onPressed: cancelSignIn, child: Text(t('setup.cancel')))),
               ],
             ],
           ),
@@ -233,26 +231,26 @@ class _XboxSetupState extends State<_XboxSetup> {
         const SizedBox(height: 14),
         _StepCard(
           icon: CupertinoIcons.gamecontroller_fill,
-          title: 'Xbox\'ını seç',
-          subtitle: 'Hesabındaki Xbox\'lardan birini seç.',
-          waitingText: 'Önce Microsoft girişini tamamla.',
+          title: t('xbox.choose.title'),
+          subtitle: t('xbox.choose.subtitle'),
+          waitingText: t('xbox.choose.wait'),
           state: signedIn ? _StepState.active : _StepState.waiting,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _Instruction(number: 'a', text: 'Xbox\'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler\'e gir.'),
-              const _Instruction(number: 'b', text: '"Uzak özellikleri etkinleştir"i işaretle.'),
-              const _Instruction(number: 'c', text: 'Güç seçeneklerinde "Uyku"yu seç; Xbox açık ve internete bağlı olsun.'),
+              _Instruction(number: 'a', text: t('xbox.choose.a')),
+              _Instruction(number: 'b', text: t('xbox.choose.b')),
+              _Instruction(number: 'c', text: t('xbox.choose.c')),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  const Expanded(child: Text('Hesabındaki Xbox\'lar', style: TextStyle(fontWeight: FontWeight.w600))),
+                  Expanded(child: Text(t('xbox.choose.list'), style: const TextStyle(fontWeight: FontWeight.w600))),
                   TextButton.icon(
                     onPressed: loading ? null : loadConsoles,
                     icon: loading
                         ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(CupertinoIcons.arrow_clockwise, size: 18),
-                    label: Text(loading ? 'Aranıyor…' : 'Yenile'),
+                    label: Text(loading ? t('setup.searching') : t('setup.refresh')),
                   ),
                 ],
               ),
@@ -264,22 +262,20 @@ class _XboxSetupState extends State<_XboxSetup> {
                     onTap: console.streamingEnabled ? () => setState(() => selectedId = console.id) : null,
                   ),
               if (list != null && list.isEmpty && listError == null && !loading)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Notice(
                     icon: CupertinoIcons.exclamationmark_triangle_fill,
                     color: Tokens.warning,
-                    text: 'Bu hesapta Xbox bulunamadı. Xbox\'ta aynı Microsoft hesabıyla oturum aç, uzak özellikleri '
-                        'etkinleştir ve "Yenile"ye dokun.',
+                    text: t('xbox.choose.none'),
                   ),
                 ),
               if (list != null && list.any((console) => !console.streamingEnabled))
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Notice(
                     icon: CupertinoIcons.info_circle_fill,
-                    text: '"Uzak özellikler kapalı" yazan Xbox seçilemez. O Xbox\'ta yukarıdaki a ve b adımlarını yapıp '
-                        '"Yenile"ye dokun.',
+                    text: t('xbox.choose.disabled'),
                   ),
                 ),
               if (listError != null) ...[
@@ -291,14 +287,14 @@ class _XboxSetupState extends State<_XboxSetup> {
                       ? TextButton(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
                           onPressed: signOut,
-                          child: const Text('Yeniden giriş yap', style: TextStyle(fontWeight: FontWeight.w600)),
+                          child: Text(t('xbox.choose.resignin'), style: const TextStyle(fontWeight: FontWeight.w600)),
                         )
                       : null,
                 ),
                 const SizedBox(height: 10),
               ],
               const SizedBox(height: 8),
-              GlowButton(onPressed: saving || loading ? null : choose, busy: saving, label: 'Bu Xbox\'ı kullan'),
+              GlowButton(onPressed: saving || loading ? null : choose, busy: saving, label: t('xbox.choose.use')),
             ],
           ),
         ),
@@ -362,7 +358,7 @@ class _XboxConsoleTile extends StatelessWidget {
                             TextSpan(text: console.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                             const TextSpan(text: '  ·  ', style: TextStyle(color: Tokens.textSecondary)),
                             TextSpan(
-                              text: usable ? 'uzak özellikler açık' : 'uzak özellikler kapalı',
+                              text: usable ? t('xbox.remote.on') : t('xbox.remote.off'),
                               style: TextStyle(color: usable ? Tokens.success : Tokens.warning, fontWeight: FontWeight.w600),
                             ),
                           ],

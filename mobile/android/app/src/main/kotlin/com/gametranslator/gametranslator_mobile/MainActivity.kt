@@ -13,9 +13,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import com.gametranslator.gametranslator_mobile.core.Languages
 import com.gametranslator.gametranslator_mobile.core.LoopbackRelay
 import com.gametranslator.gametranslator_mobile.core.OtherServers
 import com.gametranslator.gametranslator_mobile.core.ServerAddress
+import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -103,11 +105,16 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
             "getState" -> result.success(Engine.state())
             "getSetup" -> result.success(setup(store))
-            "getSettings" -> result.success(store.settings.toJson().toString())
+            "getSettings" -> result.success(store.settings.also { UiText.use(it.uiLanguage) }.toJson().toString())
+            // Çeviri dilleri ve hangi motorun hangisine çevirebildiği (tek tanım: core/Languages.kt).
+            "getLanguages" -> result.success(Languages.toMaps())
             "setSettings" -> {
                 val json = runCatching { JSONObject(call.arguments as String) }.getOrNull()
                     ?: return result.error("bad_settings", "Ayarlar okunamadı", null)
+                val before = UiText.language
                 store.settings = Settings.fromJson(json)
+                UiText.use(store.settings.uiLanguage)
+                if (UiText.language != before) TranslatorService.refreshNotification()
                 Engine.applySettings(this)
                 result.success(null)
             }

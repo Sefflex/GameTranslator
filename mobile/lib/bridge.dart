@@ -132,7 +132,7 @@ class XboxConsolesResult {
   final bool needsSignIn;
 }
 
-/// Köprüdeki Xbox çağrısı başarısız olunca: [message] kullanıcıya gösterilecek metin.
+/// Köprüdeki Xbox çağrısı başarısız olunca: [message] kullanıcıya gösterilecek metnin kodu (`nt` ile gösterilir).
 class XboxFailure implements Exception {
   const XboxFailure(this.message);
 
@@ -172,6 +172,15 @@ class AppSettings {
   bool get autoWake => json['autoWake'] as bool? ?? true;
   String get glossary => json['glossary'] as String? ?? '';
   bool get packsEnabled => json['packsEnabled'] as bool? ?? true;
+
+  /// Arayüz dili: 'auto' (telefonun dili) ya da bir tablo kodu.
+  String get uiLanguage => json['uiLanguage'] as String? ?? 'auto';
+
+  /// Oyun paketleri, terim sözlüğü ve kısa söz kuralları yalnız İngilizce → Türkçe çeviride vardır.
+  bool get turkishExtras => sourceLanguage == 'en' && targetLanguage == 'tr';
+
+  /// Oyun paketleri şu an kullanılıyor mu?
+  bool get packsApply => turkishExtras && packsEnabled;
 
   AppSettings copy() => AppSettings(jsonDecode(jsonEncode(json)) as Map<String, dynamic>);
 }
@@ -270,7 +279,7 @@ class Bridge {
   /// Elle yazılan adresi dener. Adres yerel ağ adresi değilse [FormatException] atar; sunucu yoksa null döner.
   static Future<DisplayServer?> probeDisplayServer(String address) async {
     final map = (await _channel.invokeMethod<Map<Object?, Object?>>('probeDisplayServer', address))!;
-    if (map['valid'] != true) throw const FormatException('Adres geçersiz');
+    if (map['valid'] != true) throw const FormatException('invalid address');
     return _displayServer(map);
   }
 
@@ -306,7 +315,7 @@ class Bridge {
   /// Microsoft girişini başlatır; başarısızsa [XboxFailure] atar.
   static Future<XboxSignInCode> xboxStartSignIn() async {
     final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxStartSignIn'))!;
-    if (map['ok'] != true) throw XboxFailure(map['error'] as String? ?? 'Giriş başlatılamadı.');
+    if (map['ok'] != true) throw XboxFailure(map['error'] as String? ?? '@xs_start_failed');
     return XboxSignInCode(map['userCode'] as String, map['verificationUri'] as String? ?? 'https://www.microsoft.com/link');
   }
 
@@ -316,7 +325,7 @@ class Bridge {
     final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxAwaitSignIn'))!;
     if (map['ok'] == true) return true;
     if (map['cancelled'] == true) return false;
-    throw XboxFailure(map['error'] as String? ?? 'Giriş tamamlanamadı.');
+    throw XboxFailure(map['error'] as String? ?? '@xs_finish_failed');
   }
 
   static Future<void> xboxCancelSignIn() => _channel.invokeMethod('xboxCancelSignIn');
@@ -324,7 +333,7 @@ class Bridge {
   static Future<XboxConsolesResult> xboxConsoles() async {
     final map = (await _channel.invokeMethod<Map<Object?, Object?>>('xboxConsoles'))!;
     if (map['ok'] != true) {
-      return XboxConsolesResult(const [], map['error'] as String? ?? 'Xbox listesi alınamadı.', map['needsSignIn'] as bool? ?? false);
+      return XboxConsolesResult(const [], map['error'] as String? ?? '@xs_list_failed', map['needsSignIn'] as bool? ?? false);
     }
     final list = (map['consoles'] as List<Object?>? ?? const []).map((item) {
       final console = item as Map<Object?, Object?>;
@@ -355,6 +364,11 @@ class Bridge {
 
   static Future<AppSettings> settings() async =>
       AppSettings(jsonDecode((await _channel.invokeMethod<String>('getSettings'))!) as Map<String, dynamic>);
+
+  /// Çeviri dilleri (ad, yön, hangi motor çevirebiliyor) ve oyun dili seçenekleri; tek tanım Android tarafındadır
+  /// (core/Languages.kt).
+  static Future<Map<Object?, Object?>> languages() async =>
+      await _channel.invokeMethod<Map<Object?, Object?>>('getLanguages') ?? const {};
 
   static Future<void> saveSettings(AppSettings settings) => _channel.invokeMethod('setSettings', jsonEncode(settings.json));
 

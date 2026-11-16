@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gametranslator_mobile/bridge.dart';
 import 'package:gametranslator_mobile/guide_page.dart';
+import 'package:gametranslator_mobile/l10n.dart';
 import 'package:gametranslator_mobile/screen_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,12 +81,10 @@ void main() {
   test('guide: new chapter is appended and existing chapter numbers are unchanged', () {
     final chapters = guideChapters(null);
     expect(chapters.length, 11);
-    expect(chapters[unsupportedTvGuideChapter].title, 'TV\'m desteklenmiyor');
-    expect(chapters[xboxGuideChapter].title, 'Xbox ile kullanım');
-    expect(chapters[1].title, 'PS5\'i hazırla');
-    expect(chapters[2].title, 'Telefonu PS5 ile eşleştir');
-    expect(chapters[3].title, 'TV\'yi hazırla');
-    expect(chapters[8].title, 'Sorun giderme');
+    // Bölüm sıraları başka ekranlardan numarayla açılır; başlıkların sözleri dile göre değişir (test/l10n_test.dart).
+    expect(xboxGuideChapter, 9);
+    expect(unsupportedTvGuideChapter, 10);
+    expect(chapters.map((chapter) => chapter.title).toSet().length, 11);
   });
 
   group('SubtitleStage', () {
@@ -120,9 +120,148 @@ void main() {
       final board = SubtitleBoard()..show('Merhaba', replace: false, keepPrevious: true);
       await pump(tester, const Size(800, 400), board);
       expect(tester.getSize(find.byKey(const ValueKey('line'))).height, closeTo(48 * 1.22, 1));
-      await pump(tester, const Size(800, 400), SubtitleBoard(), idle: 'Çeviri bekleniyor…');
-      expect(find.text('Çeviri bekleniyor…'), findsOneWidget);
+      await pump(tester, const Size(800, 400), SubtitleBoard(), idle: 'Waiting…');
+      expect(find.text('Waiting…'), findsOneWidget);
       expect(find.byKey(const ValueKey('line')), findsNothing);
+    });
+  });
+
+  // Gerçek çeviri örnekleri: sağdan sola diller ve boşluksuz yazılan diller.
+  const arabic = 'لا أستطيع أن أتركك هنا وحدك، يجب أن نذهب الآن!';
+  const persian = 'نمی‌توانم تو را اینجا تنها بگذارم، باید همین حالا برویم!';
+  const hebrew = 'אני לא יכול להשאיר אותך כאן לבד, אנחנו חייבים ללכת עכשיו!';
+  const japanese = 'ここから先は危険だ。君を一人で行かせるわけにはいかない、一緒に行こう。';
+  const chinese = '前面很危险。我不能让你一个人去，我们一起走吧。无论发生什么，我都会在你身边。';
+  const thai = 'ข้างหน้าอันตรายมาก ฉันปล่อยให้เธอไปคนเดียวไม่ได้ เราไปด้วยกันเถอะ ไม่ว่าจะเกิดอะไรขึ้นฉันจะอยู่ข้างเธอ';
+
+  group('dirOf', () {
+    test('Arabic, Persian and Hebrew are right-to-left', () {
+      expect(dirOf(arabic), TextDirection.rtl);
+      expect(dirOf(persian), TextDirection.rtl);
+      expect(dirOf(hebrew), TextDirection.rtl);
+    });
+
+    test('Latin, Turkish, Cyrillic, Greek, CJK, Thai and Hindi are left-to-right', () {
+      for (final text in ['Hello there', 'Şimdi gitmeliyiz', 'Нам нужно идти', 'Πρέπει να φύγουμε', japanese, chinese, thai, 'हमें अभी जाना होगा', '한국어 자막']) {
+        expect(dirOf(text), TextDirection.ltr, reason: text);
+      }
+    });
+
+    test('direction comes from the first strong character; digits and punctuation are skipped', () {
+      expect(dirOf('Kratos: $arabic'), TextDirection.ltr);
+      expect(dirOf('$arabic Kratos'), TextDirection.rtl);
+      expect(dirOf('- 12… "$hebrew"'), TextDirection.rtl);
+      expect(dirOf('>> 3. Hello'), TextDirection.ltr);
+      expect(dirOf(''), TextDirection.ltr);
+      expect(dirOf('123 – ?!'), TextDirection.ltr);
+    });
+  });
+
+  group('SubtitleStage: right-to-left and unspaced scripts', () {
+    Future<void> pump(WidgetTester tester, Size size, SubtitleBoard board, {double scale = 1}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(backgroundColor: Colors.black, body: SubtitleStage(board: board, scale: scale)),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Text textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
+
+    RenderParagraph paragraphOf(WidgetTester tester, String key) =>
+        tester.renderObject<RenderParagraph>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(RichText)));
+
+    /// Paragrafın satır sayısı: her karakterin kutusunun üst kenarlarından.
+    int linesOf(RenderParagraph paragraph, String text) => paragraph
+        .getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: text.length))
+        .map((box) => box.top.round())
+        .toSet()
+        .length;
+
+    void expectInside(WidgetTester tester, Size size, String key) {
+      final rect = tester.getRect(find.byKey(ValueKey(key)));
+      expect(rect.left >= -0.01 && rect.top >= -0.01 && rect.right <= size.width + 0.01 && rect.bottom <= size.height + 0.01, true,
+          reason: '$key $rect is outside $size');
+    }
+
+    testWidgets('Arabic line and previous line are laid out right-to-left, still centred', (tester) async {
+      const size = Size(800, 400);
+      final board = SubtitleBoard()
+        ..show(hebrew, replace: false, keepPrevious: true)
+        ..show(arabic, replace: false, keepPrevious: true);
+      await pump(tester, size, board);
+      expect(tester.takeException(), isNull);
+      expect(textOf(tester, 'line').textDirection, TextDirection.rtl);
+      expect(textOf(tester, 'previous').textDirection, TextDirection.rtl);
+      expect(textOf(tester, 'line').textAlign, TextAlign.center);
+      final paragraph = paragraphOf(tester, 'line');
+      expect(paragraph.textDirection, TextDirection.rtl);
+      // Sağdan sola: metnin ilk harfi son harfinin sağında durur.
+      final first = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 1)).first;
+      final last = paragraph.getBoxesForSelection(TextSelection(baseOffset: arabic.length - 2, extentOffset: arabic.length - 1)).first;
+      expect(first.left > last.left, true, reason: 'first $first, last $last');
+      // Sayfanın düzeni değişmez: satır ekranın ortasında, önceki satır üstünde.
+      final line = tester.getRect(find.byKey(const ValueKey('line')));
+      final previous = tester.getRect(find.byKey(const ValueKey('previous')));
+      expect(line.center.dx, closeTo(size.width / 2, 0.5));
+      expect(previous.center.dx, closeTo(size.width / 2, 0.5));
+      expect(previous.bottom <= line.top + 0.01, true);
+      expectInside(tester, size, 'line');
+      expectInside(tester, size, 'previous');
+    });
+
+    testWidgets('Persian is right-to-left, Latin and Japanese stay left-to-right', (tester) async {
+      await pump(tester, const Size(800, 400), SubtitleBoard()..show(persian, replace: false, keepPrevious: true));
+      expect(paragraphOf(tester, 'line').textDirection, TextDirection.rtl);
+      await pump(tester, const Size(800, 400), SubtitleBoard()..show('We have to go now!', replace: false, keepPrevious: true));
+      expect(paragraphOf(tester, 'line').textDirection, TextDirection.ltr);
+      await pump(tester, const Size(800, 400), SubtitleBoard()..show(japanese, replace: false, keepPrevious: true));
+      expect(paragraphOf(tester, 'line').textDirection, TextDirection.ltr);
+    });
+
+    testWidgets('mixed line takes its direction from the first strong character', (tester) async {
+      await pump(tester, const Size(800, 400), SubtitleBoard()..show('Kratos: $arabic', replace: false, keepPrevious: true));
+      expect(paragraphOf(tester, 'line').textDirection, TextDirection.ltr);
+      await pump(tester, const Size(800, 400), SubtitleBoard()..show('$arabic (Kratos)', replace: false, keepPrevious: true));
+      expect(paragraphOf(tester, 'line').textDirection, TextDirection.rtl);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final size in const [Size(400, 800), Size(800, 400)]) {
+      final shape = '${size.width.toInt()}×${size.height.toInt()}';
+      for (final sample in const [('Japanese', japanese), ('Chinese', chinese), ('Thai', thai)]) {
+        testWidgets('${sample.$1} text without spaces wraps onto several lines and is not clipped ($shape)', (tester) async {
+          final text = sample.$2 * 3;
+          final board = SubtitleBoard()
+            ..show(sample.$2, replace: false, keepPrevious: true)
+            ..show(text, replace: false, keepPrevious: true);
+          await pump(tester, size, board);
+          expect(tester.takeException(), isNull);
+          final paragraph = paragraphOf(tester, 'line');
+          expect(paragraph.didExceedMaxLines, false);
+          expect(textOf(tester, 'line').maxLines, isNull);
+          // Yazı ekran genişliğindeki kutuda kırılır: tek satıra sığmaz, kutudan taşmaz.
+          expect(paragraph.size.width <= size.width * 0.9 + 0.01, true, reason: '${paragraph.size}');
+          expect(linesOf(paragraph, text) > 1, true, reason: 'lines: ${linesOf(paragraph, text)}');
+          expect(linesOf(paragraphOf(tester, 'previous'), sample.$2) > 1, true);
+          expectInside(tester, size, 'line');
+          expectInside(tester, size, 'previous');
+        });
+      }
+    }
+
+    testWidgets('long Arabic text at the largest size wraps and stays on screen', (tester) async {
+      const size = Size(400, 800);
+      final text = List.filled(12, arabic).join(' ');
+      await pump(tester, size, SubtitleBoard()..show(text, replace: false, keepPrevious: true), scale: 3);
+      expect(tester.takeException(), isNull);
+      final paragraph = paragraphOf(tester, 'line');
+      expect(paragraph.textDirection, TextDirection.rtl);
+      expect(paragraph.didExceedMaxLines, false);
+      expect(linesOf(paragraph, text) > 1, true);
+      expectInside(tester, size, 'line');
     });
   });
 
@@ -198,12 +337,12 @@ void main() {
 
     testWidgets('shows lines as they arrive, clears on clear and after the hold time', (tester) async {
       await open(tester);
-      expect(find.text('Çeviri bekleniyor…'), findsOneWidget);
+      expect(find.text(t('screen.waiting')), findsOneWidget);
       subtitles!.success({'type': 'subtitle', 'text': 'Merhaba', 'duration': 15000, 'replace': false});
       await tester.pump();
       await tester.pump();
       expect(find.text('Merhaba'), findsOneWidget);
-      expect(find.text('Çeviri bekleniyor…'), findsNothing);
+      expect(find.text(t('screen.waiting')), findsNothing);
       subtitles!.success({'type': 'subtitle', 'text': 'Nasılsın?', 'duration': 3000, 'replace': false});
       await tester.pump();
       await tester.pump();
@@ -238,11 +377,11 @@ void main() {
       final saved = calls.lastWhere((c) => c.method == 'setScreenPrefs').arguments as Map;
       expect(saved['scale'], closeTo(1.15, 1e-9));
       expect(saved.containsKey('previous'), false);
-      await tester.tap(find.text('Önceki satır: açık'));
+      await tester.tap(find.text(t('screen.previous.on')));
       await tester.pump();
-      expect(find.text('Önceki satır: kapalı'), findsOneWidget);
+      expect(find.text(t('screen.previous.off')), findsOneWidget);
       expect((calls.lastWhere((c) => c.method == 'setScreenPrefs').arguments as Map)['previous'], false);
-      expect(find.byTooltip('Kapat'), findsOneWidget);
+      expect(find.byTooltip(t('screen.close')), findsOneWidget);
       await close(tester);
     });
 
@@ -251,8 +390,8 @@ void main() {
       states!.success({'phase': 'idle', 'running': false});
       await tester.pump();
       await tester.pump();
-      expect(find.text('Çeviri kapalı'), findsOneWidget);
-      expect(find.textContaining('Başlatmak için ana ekrana dön.'), findsOneWidget);
+      expect(find.text(t('screen.status.off')), findsOneWidget);
+      expect(find.text(t('screen.off.hint')), findsOneWidget);
       await close(tester);
     });
   });

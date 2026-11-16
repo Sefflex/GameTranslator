@@ -3,6 +3,7 @@
 // Windows'taki SamsungLogin.cs'nin karşılığı.
 package com.gametranslator.gametranslator_mobile.tvinstall
 
+import com.gametranslator.gametranslator_mobile.core.UiText
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -124,8 +125,8 @@ object SamsungLogin {
     private fun respond(output: OutputStream, status: Int, signedIn: Boolean) {
         val page = if (signedIn) {
             "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>GameTranslator</title>" +
-                "<body style=\"font-family:system-ui;padding:2em;background:#000;color:#fff\"><h2>Giriş tamam</h2>" +
-                "<p>GameTranslator'a dönebilirsin; kurulum kendiliğinden sürüyor.</p>"
+                "<body style=\"font-family:system-ui;padding:2em;background:#000;color:#fff\"><h2>${UiText.t("samsung.done.title")}</h2>" +
+                "<p>${UiText.t("samsung.done.text")}</p>"
         } else {
             "Not found"
         }

@@ -4,9 +4,12 @@ package com.gametranslator.gametranslator_mobile
 import android.content.Context
 import android.util.Base64
 import com.gametranslator.gametranslator_mobile.core.Glossary
+import com.gametranslator.gametranslator_mobile.core.Languages
 import com.gametranslator.gametranslator_mobile.core.SubtitleStyle
+import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
 import org.json.JSONObject
+import java.util.Locale
 
 /** PS5'e kaydedilmiş bu telefonun bağlantı bilgileri. */
 class Console(val host: String, val name: String, val registKey: ByteArray, val morning: ByteArray) {
@@ -36,6 +39,8 @@ data class Settings(
     val glossary: String = "",
     /** Oyun paketleri (İngilizce→Türkçe): paketteki satır motora gitmeden paketin Türkçesiyle gösterilir. */
     val packsEnabled: Boolean = true,
+    /** Arayüz dili: "auto" (telefonun dili) ya da bir tablo kodu ("tr", "en"). */
+    val uiLanguage: String = UiText.AUTO,
 ) {
     /** Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük. */
     fun parsedGlossary(): Glossary {
@@ -57,15 +62,19 @@ data class Settings(
         .put("autoWake", autoWake)
         .put("glossary", glossary)
         .put("packsEnabled", packsEnabled)
+        .put("uiLanguage", uiLanguage)
         .put("style", JSONObject()
             .put("fontSize", style.fontSize).put("bottomPercent", style.bottomPercent).put("placement", style.placement)
             .put("background", style.background).put("bold", style.bold).put("textColor", style.textColor)
             .put("displayMode", style.displayMode).put("stackPrevious", style.stackPrevious))
 
     companion object {
-        /** Eksik alanlar varsayılanla dolar. */
-        fun fromJson(json: JSONObject?): Settings {
-            val defaults = Settings()
+        /**
+         * Eksik alanlar varsayılanla dolar. [defaultTarget]: kayıtta çeviri dili yoksa kullanılacak dil
+         * ([Store.settings] ilk kurulumda telefonun dilini, eski kurulumda Türkçeyi verir).
+         */
+        fun fromJson(json: JSONObject?, defaultTarget: String = "tr"): Settings {
+            val defaults = Settings(targetLanguage = defaultTarget)
             if (json == null) return defaults
             val r = json.optJSONObject("region")
             val s = json.optJSONObject("style")
@@ -85,6 +94,7 @@ data class Settings(
                 autoWake = json.optBoolean("autoWake", true),
                 glossary = json.optString("glossary", ""),
                 packsEnabled = json.optBoolean("packsEnabled", true),
+                uiLanguage = json.optString("uiLanguage", UiText.AUTO),
                 style = SubtitleStyle(
                     fontSize = s?.optInt("fontSize", d.fontSize) ?: d.fontSize,
                     bottomPercent = s?.optInt("bottomPercent", d.bottomPercent) ?: d.bottomPercent,
@@ -151,8 +161,20 @@ class Store(context: Context) {
         set(value) = prefs.edit().apply { if (value == null) remove("displayServer") else putString("displayServer", value) }.apply()
 
     var settings: Settings
-        get() = Settings.fromJson(prefs.getString("settings", null)?.let { runCatching { JSONObject(it) }.getOrNull() })
+        get() = Settings.fromJson(prefs.getString("settings", null)?.let { runCatching { JSONObject(it) }.getOrNull() }, defaultTarget())
         set(value) = prefs.edit().putString("settings", value.toJson().toString()).apply()
+
+    /**
+     * Çeviri dili hiç seçilmemişse kullanılacak dil; ilk soruluşta belirlenir ve saklanır. Uygulamanın daha önce
+     * kullanıldığı kurulumlarda (herhangi bir kayıt var) eskisi gibi Türkçe; yeni kurulumda telefonun dili listede
+     * varsa o, yoksa İngilizce.
+     */
+    private fun defaultTarget(): String {
+        prefs.getString("defaultTarget", null)?.let { return it }
+        val value = if (prefs.all.isNotEmpty()) "tr" else Languages.defaultTarget(Locale.getDefault().language)
+        prefs.edit().putString("defaultTarget", value).apply()
+        return value
+    }
 
     companion object {
         const val KIND_PS5 = "ps5"

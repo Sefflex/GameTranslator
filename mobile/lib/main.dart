@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
+import 'l10n.dart';
+import 'languages.dart';
 import 'setup_page.dart';
 import 'ui.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -18,7 +20,17 @@ void main() {
     systemNavigationBarContrastEnforced: false,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
+  await loadLanguages();
   runApp(const GameTranslatorApp());
+}
+
+/// Arayüz dili (ayardaki seçim ya da telefonun dili) ve çeviri dilleri listesi ilk kareden önce okunur; ilk ekran
+/// doğru dilde açılır. Köprü yoksa (testler) telefonun diliyle sürer.
+Future<void> loadLanguages() async {
+  try {
+    L10n.apply((await Bridge.settings()).uiLanguage);
+    await Languages.load();
+  } catch (_) {}
 }
 
 /// Apple'ın tasarım dili (iOS, koyu görünüm, Liquid Glass): sistem renkleri, cam yüzeyler, büyük başlıklar.
@@ -215,7 +227,11 @@ class _RootPageState extends State<RootPage> {
   void initState() {
     super.initState();
     // Uygulamaya dönüldüğünde kayıtlar yeniden okunur (eşleştirme arka planda değişmiş olabilir).
-    lifecycle = AppLifecycleListener(onResume: reload);
+    lifecycle = AppLifecycleListener(onResume: () {
+      // "Otomatik" seçiliyken telefonun dili arka planda değişmiş olabilir.
+      L10n.refreshSystem();
+      reload();
+    });
     reload();
     Future<void>.delayed(SplashView.minimum, () {
       if (mounted) setState(() => splashDone = true);

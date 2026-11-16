@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
+import 'l10n.dart';
 import 'main.dart';
 import 'ui.dart';
 
@@ -182,16 +183,16 @@ class _ScreenPageState extends State<ScreenPage> {
   /// Satır yokken ortada duran soluk yazı; çeviri akarken ilk satırdan sonra ekran boş kalır.
   String? get idleText {
     if (board.visible) return null;
-    if (streaming) return board.everShown ? null : 'Çeviri bekleniyor…';
-    if (active) return 'Konsola bağlanılıyor…';
-    return 'Çeviri kapalı.\nBaşlatmak için ana ekrana dön.';
+    if (streaming) return board.everShown ? null : t('screen.waiting');
+    if (active) return t('screen.connecting');
+    return t('screen.off.hint');
   }
 
   (String, Color) get status => streaming
-      ? ('Çeviri açık', Tokens.success)
+      ? (t('screen.status.on'), Tokens.success)
       : active
-          ? ('Bağlanılıyor…', Tokens.warning)
-          : ('Çeviri kapalı', Tokens.warning);
+          ? (t('screen.status.connecting'), Tokens.warning)
+          : (t('screen.status.off'), Tokens.warning);
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +216,7 @@ class _ScreenPageState extends State<ScreenPage> {
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                     child: Row(
                       children: [
-                        GlassIconButton(icon: CupertinoIcons.xmark, tooltip: 'Kapat', onTap: () => Navigator.of(context).maybePop()),
+                        GlassIconButton(icon: CupertinoIcons.xmark, tooltip: t('screen.close'), onTap: () => Navigator.of(context).maybePop()),
                         Expanded(
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -245,9 +246,9 @@ class _ScreenPageState extends State<ScreenPage> {
                       spacing: 10,
                       runSpacing: 8,
                       children: [
-                        _BarButton(label: 'A−', tooltip: 'Yazıyı küçült', onTap: () => resize(ScreenScale.smaller(scale))),
-                        _BarButton(label: 'A+', tooltip: 'Yazıyı büyüt', onTap: () => resize(ScreenScale.bigger(scale))),
-                        _BarButton(label: 'Önceki satır: ${keepPrevious ? 'açık' : 'kapalı'}', onTap: togglePrevious),
+                        _BarButton(label: 'A−', tooltip: t('screen.smaller'), onTap: () => resize(ScreenScale.smaller(scale))),
+                        _BarButton(label: 'A+', tooltip: t('screen.bigger'), onTap: () => resize(ScreenScale.bigger(scale))),
+                        _BarButton(label: keepPrevious ? t('screen.previous.on') : t('screen.previous.off'), onTap: togglePrevious),
                       ],
                     ),
                   ),
@@ -261,8 +262,10 @@ class _ScreenPageState extends State<ScreenPage> {
   }
 }
 
-/// Satırın çizildiği alan: ortada beyaz satır, üstünde soluk önceki satır. Yazı ekran genişliğinde satır kırar; yine de
-/// sığmayan uzun satır kırpılmaz, o satır için bütünüyle küçülür.
+/// Satırın çizildiği alan: ortada beyaz satır, üstünde soluk önceki satır. Yazı ekran genişliğinde satır kırar (boşluksuz
+/// Japonca, Çince ve Tayca da: satır sayısı sınırsızdır, kırpma yoktur); yine de sığmayan uzun satır o satır için
+/// bütünüyle küçülür. Yazım yönü metnin kendisinden gelir ([dirOf]): Arapça, Farsça ve İbranice sağdan sola yazılır;
+/// satır her durumda ortalıdır, sayfanın düzeni ve düğmeleri değişmez.
 class SubtitleStage extends StatelessWidget {
   const SubtitleStage({super.key, required this.board, required this.scale, this.idleText});
 
@@ -299,6 +302,9 @@ class SubtitleStage extends StatelessWidget {
                           board.previous,
                           key: const ValueKey('previous'),
                           textAlign: TextAlign.center,
+                          textDirection: dirOf(board.previous),
+                          softWrap: true,
+                          overflow: TextOverflow.visible,
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(color: Tokens.gray, fontSize: previousSize, fontWeight: FontWeight.w500, height: 1.25),
                         ),
@@ -320,6 +326,9 @@ class SubtitleStage extends StatelessWidget {
                           board.line,
                           key: const ValueKey('line'),
                           textAlign: TextAlign.center,
+                          textDirection: dirOf(board.line),
+                          softWrap: true,
+                          overflow: TextOverflow.visible,
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(color: Colors.white, fontSize: lineSize, fontWeight: FontWeight.w600, height: 1.22),
                         ),
