@@ -34,7 +34,9 @@ public class TargetLanguageTests
     [InlineData("en", "ja", "EN", "JA")]
     [InlineData("ja", "en", "JA", "EN-US")]
     [InlineData("en", "pt", "EN", "PT-BR")]
-    [InlineData("en", "zh", "EN", "ZH")]
+    [InlineData("en", "zh", "EN", "ZH-HANS")]
+    [InlineData("en", "hi", "EN", "HI")]
+    [InlineData("en", "fa", "EN", "FA")]
     [InlineData("en", "tr", "EN", "TR")]
     public async Task DeepLGetsTheChosenLanguages(string source, string target, string expectedSource, string expectedTarget)
     {
@@ -47,11 +49,9 @@ public class TargetLanguageTests
     }
 
     [Theory]
-    [InlineData("hi")]
-    [InlineData("fa")]
-    [InlineData("th")]
-    [InlineData("az")]
     [InlineData("xx")]
+    [InlineData("fi")]       // listemizde olmayan dil
+    [InlineData("")]
     public void DeepLDoesNotPretendToSupportEveryLanguage(string target)
     {
         Assert.False(DeepLTranslator.Supports(target));

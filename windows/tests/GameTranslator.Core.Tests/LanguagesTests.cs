@@ -88,9 +88,10 @@ public class LanguagesTests
         Assert.Equal("ar", Languages.Find("ar")!.GoogleCode);
         Assert.Equal("PT-BR", Languages.Find("pt")!.DeepL);
         Assert.Equal("EN-US", Languages.Find("en")!.DeepL);
-        // DeepL'in çevirmediği diller: yerine Google kullanılır
-        Assert.Null(Languages.Find("hi")!.DeepL);
-        Assert.Null(Languages.Find("fa")!.DeepL);
-        Assert.Null(Languages.Find("az")!.DeepL);
+        Assert.Equal("ZH-HANS", Languages.Find("zh")!.DeepL);
+        // Telefondaki listeyle aynı: 27 dilin hepsinin DeepL kodu var
+        Assert.All(Languages.Targets, language => Assert.False(string.IsNullOrEmpty(language.DeepL)));
+        Assert.Equal("HI", Languages.Find("hi")!.DeepL);
+        Assert.Equal("AZ", Languages.Find("az")!.DeepL);
     }
 }

@@ -25,8 +25,10 @@ public sealed record LanguageInfo(string Code, string NativeName, string English
 
 /// <summary>
 /// Çeviri dilleri (hedef). Bilgisayar ve telefon uygulaması aynı listeyi kullanır (telefondaki karşılığı
-/// <c>mobile/lib</c> içindedir). Her dilde her motor çalışmaz: yerel model yalnız İngilizce→Türkçedir, DeepL yalnız
-/// <see cref="LanguageInfo.DeepL"/> dolu dillere çevirir; desteklemeyen motor yerine Google kullanılır.
+/// <c>mobile/.../core/Languages.kt</c> içindedir; kodlar aynıdır). Her dilde her motor çalışmaz: yerel model yalnız
+/// İngilizce→Türkçedir; desteklemeyen motor yerine Google kullanılır. DeepL kodları DeepL'in desteklenen diller
+/// sayfasından (Kasım 2026: listedeki 27 dilin hepsi); bir anahtarla denenmedi, DeepL bir dili reddederse o satır
+/// yedek motorla (Google) çevrilir.
 /// </summary>
 public static class Languages
 {
@@ -44,23 +46,23 @@ public static class Languages
         new("it", "Italiano", "Italian", "İtalyanca", DeepL: "IT"),
         new("pt", "Português", "Portuguese", "Portekizce", DeepL: "PT-BR"),
         new("ru", "Русский", "Russian", "Rusça", DeepL: "RU"),
-        new("zh", "简体中文", "Chinese (Simplified)", "Çince (Basitleştirilmiş)", DeepL: "ZH", Google: "zh-CN"),
+        new("zh", "简体中文", "Chinese (Simplified)", "Çince (Basitleştirilmiş)", DeepL: "ZH-HANS", Google: "zh-CN"),
         new("ko", "한국어", "Korean", "Korece", DeepL: "KO"),
         new("pl", "Polski", "Polish", "Lehçe", DeepL: "PL"),
         new("nl", "Nederlands", "Dutch", "Felemenkçe", DeepL: "NL"),
         new("id", "Bahasa Indonesia", "Indonesian", "Endonezce", DeepL: "ID"),
-        new("hi", "हिन्दी", "Hindi", "Hintçe"),
-        new("fa", "فارسی", "Persian", "Farsça", Rtl: true),
+        new("hi", "हिन्दी", "Hindi", "Hintçe", DeepL: "HI"),
+        new("fa", "فارسی", "Persian", "Farsça", Rtl: true, DeepL: "FA"),
         new("uk", "Українська", "Ukrainian", "Ukraynaca", DeepL: "UK"),
         new("el", "Ελληνικά", "Greek", "Yunanca", DeepL: "EL"),
         new("hu", "Magyar", "Hungarian", "Macarca", DeepL: "HU"),
         new("ro", "Română", "Romanian", "Rumence", DeepL: "RO"),
         new("cs", "Čeština", "Czech", "Çekçe", DeepL: "CS"),
         new("sv", "Svenska", "Swedish", "İsveççe", DeepL: "SV"),
-        new("th", "ไทย", "Thai", "Tayca"),
-        new("vi", "Tiếng Việt", "Vietnamese", "Vietnamca"),
-        new("he", "עברית", "Hebrew", "İbranice", Rtl: true, Google: "iw"),
-        new("az", "Azərbaycanca", "Azerbaijani", "Azerbaycanca"),
+        new("th", "ไทย", "Thai", "Tayca", DeepL: "TH"),
+        new("vi", "Tiếng Việt", "Vietnamese", "Vietnamca", DeepL: "VI"),
+        new("he", "עברית", "Hebrew", "İbranice", Rtl: true, DeepL: "HE", Google: "iw"),
+        new("az", "Azərbaycanca", "Azerbaijani", "Azerbaycanca", DeepL: "AZ"),
     ];
 
     /// <summary>Koda karşılık gelen dil ("zh-CN", "pt_BR", "TR" gibi biçimler de kabul edilir); listede yoksa null.</summary>

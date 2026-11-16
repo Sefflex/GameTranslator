@@ -48,11 +48,11 @@ public class TargetLanguageControllerTests
     // Yerel model yalnız İngilizce→Türkçe
     [InlineData(TranslationEngine.DirectML, "tr", true)]
     [InlineData(TranslationEngine.DirectML, "ar", false)]
-    // DeepL: desteklediği diller
+    // DeepL: listedeki dillerin hepsi (telefonla aynı)
     [InlineData(TranslationEngine.DeepL, "ja", true)]
     [InlineData(TranslationEngine.DeepL, "ar", true)]
-    [InlineData(TranslationEngine.DeepL, "hi", false)]
-    [InlineData(TranslationEngine.DeepL, "fa", false)]
+    [InlineData(TranslationEngine.DeepL, "hi", true)]
+    [InlineData(TranslationEngine.DeepL, "fa", true)]
     // Gemini: hepsi
     [InlineData(TranslationEngine.Gemini, "hi", true)]
     [InlineData(TranslationEngine.Gemini, "az", true)]
