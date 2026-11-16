@@ -1,0 +1,208 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- GameTranslator ikinci ekran: TV uygulaması kurulamayan (desteklenmeyen) TV'ler için. Aynı Wi-Fi'deki herhangi bir
+     telefon, tablet ya da bilgisayarın tarayıcısında açılır; çeviriyi siyah zemin üstünde büyük yazıyla gösterir.
+     Bilgisayardaki ve telefondaki uygulama bu dosyayı kendi içinden /ekran adresinden verir (aynı dosya); internete
+     hiçbir şey gitmez. Adres parametresi: ?size=1.3 (yazı ölçeği). -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GameTranslator · İkinci ekran</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; }
+  #stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: max(4vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+    box-sizing: border-box; text-align: center; }
+  #previous { color: #8e8e93; font-weight: 500; line-height: 1.25; margin-bottom: 0.5em; min-height: 1em;
+    opacity: 0; transition: opacity 0.2s; white-space: pre-line; overflow-wrap: anywhere; }
+  #previous.on { opacity: 1; }
+  #line { font-weight: 650; line-height: 1.22; white-space: pre-line; overflow-wrap: anywhere; opacity: 0; transition: opacity 0.12s; }
+  #line.on { opacity: 1; }
+  #line.idle { color: #636366; font-weight: 500; opacity: 1; }
+  .speaker { color: #ffd60a; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: linear-gradient(transparent, rgba(0,0,0,0.85) 45%); transition: opacity 0.25s; }
+  #bar.hidden { opacity: 0; pointer-events: none; }
+  button { font: 600 15px/1 inherit; font-family: inherit; color: #fff; background: #2c2c2e; border: 0; border-radius: 12px;
+    padding: 12px 16px; min-width: 46px; }
+  button:active { background: #48484a; }
+  #status { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center;
+    align-items: center; gap: 8px; font-size: 13px; color: #8e8e93; transition: opacity 0.25s; }
+  #status.hidden { opacity: 0; }
+  #dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; }
+  #dot.ok { background: #30d158; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="previous"></div>
+  <div id="line" class="idle">Çeviri bekleniyor…</div>
+</div>
+<div id="status"><span id="dot"></span><span id="statusText">Bağlanıyor…</span></div>
+<div id="bar">
+  <button id="smaller" aria-label="Yazıyı küçült">A−</button>
+  <button id="bigger" aria-label="Yazıyı büyüt">A+</button>
+  <button id="history" aria-label="Önceki satırı göster ya da gizle">Önceki satır: açık</button>
+  <button id="full" aria-label="Tam ekran">Tam ekran</button>
+</div>
+<script>
+(function () {
+  'use strict';
+  var line = document.getElementById('line'), previous = document.getElementById('previous');
+  var bar = document.getElementById('bar'), status = document.getElementById('status');
+  var dot = document.getElementById('dot'), statusText = document.getElementById('statusText');
+  var params = new URLSearchParams(location.search);
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var scale = Number(params.get('size') || store.get('gt.screen.size')) || 1;
+  var showPrevious = store.get('gt.screen.previous') !== '0';
+  var speakerColor = '';
+  var hideTimer = null, uiTimer = null, lastText = '', hasLine = false;
+
+  // Yazı boyu ekranın kısa kenarına göre: telefonda yatay da dikey de okunur kalır.
+  var baseSize = 30;
+  function applySize() {
+    scale = Math.max(0.5, Math.min(3, scale));
+    baseSize = Math.max(18, Math.min(window.innerWidth, window.innerHeight * 1.6) * 0.075 * scale);
+    previous.style.fontSize = Math.max(13, baseSize * 0.55) + 'px';
+    fit();
+  }
+
+  // Satır ekrana sığmıyorsa yazı O SATIR için sığana kadar küçülür (okunur kalacak bir alt sınıra kadar); sonraki
+  // kısa satır yeniden seçilen boyda çıkar. Önce önceki satır gizlenir: yer asıl satıra kalır.
+  var MIN_SIZE = 12;
+  function fit() {
+    var stage = document.getElementById('stage');
+    var style = getComputedStyle(stage);
+    var room = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    previous.style.display = '';
+    var size = baseSize;
+    line.style.fontSize = size + 'px';
+    if (room <= 0) return;
+    function needed() { return line.offsetHeight + (previous.className === 'on' && previous.style.display !== 'none' ? previous.offsetHeight + parseFloat(getComputedStyle(previous).marginBottom) : 0); }
+    if (needed() > room) previous.style.display = 'none';
+    for (var i = 0; i < 40 && needed() > room && size > MIN_SIZE; i++) {
+      size = Math.max(MIN_SIZE, size * 0.92);
+      line.style.fontSize = size + 'px';
+    }
+  }
+
+  // "MARKOS: Merhaba" → konuşmacı adı renkli (uygulamada "Konuşmacı adı renkli" açıksa).
+  function render(target, text) {
+    target.textContent = '';
+    var match = speakerColor ? /^([^\s:][^:\n]{0,28}):\s+(.+)$/s.exec(text) : null;
+    if (match) {
+      var name = document.createElement('span');
+      name.className = 'speaker';
+      name.style.color = speakerColor;
+      name.textContent = match[1] + ': ';
+      target.appendChild(name);
+      target.appendChild(document.createTextNode(match[2]));
+    } else target.textContent = text;
+  }
+
+  function show(text, duration, replace) {
+    clearTimeout(hideTimer);
+    if (!text) return hide();
+    // Aynı cümlenin uzamış okuması öncekinin yerine geçer; yeni cümlede eskisi üstte soluk kalır.
+    if (hasLine && lastText && !replace && text !== lastText && showPrevious) {
+      render(previous, lastText);
+      previous.className = 'on';
+    }
+    lastText = text;
+    hasLine = true;
+    render(line, text);
+    line.className = 'on';
+    fit();
+    hideTimer = setTimeout(hide, Math.max(2500, duration || 8000));
+  }
+
+  function hide() {
+    clearTimeout(hideTimer);
+    line.className = '';
+    previous.className = '';
+    hasLine = false;
+  }
+
+  function setStatus(ok, text) {
+    dot.className = ok ? 'ok' : '';
+    statusText.textContent = text;
+  }
+
+  // Düğmeler ve durum birkaç saniye sonra kaybolur; ekrana dokununca geri gelir.
+  function wake() {
+    bar.className = '';
+    status.className = '';
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(function () { bar.className = 'hidden'; status.className = 'hidden'; }, 4500);
+  }
+
+  // Ekran kararmasın (destekleyen tarayıcılarda); sekme öne gelince yeniden istenir.
+  var wakeLock = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (lock) {
+      wakeLock = lock;
+      lock.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') keepAwake(); });
+
+  document.getElementById('smaller').onclick = function (e) { e.stopPropagation(); scale /= 1.15; store.set('gt.screen.size', scale.toFixed(3)); applySize(); wake(); };
+  document.getElementById('bigger').onclick = function (e) { e.stopPropagation(); scale *= 1.15; store.set('gt.screen.size', scale.toFixed(3)); applySize(); wake(); };
+  var historyButton = document.getElementById('history');
+  function labelHistory() { historyButton.textContent = 'Önceki satır: ' + (showPrevious ? 'açık' : 'kapalı'); }
+  historyButton.onclick = function (e) {
+    e.stopPropagation();
+    showPrevious = !showPrevious;
+    store.set('gt.screen.previous', showPrevious ? '1' : '0');
+    if (!showPrevious) previous.className = '';
+    labelHistory();
+    wake();
+  };
+  var fullButton = document.getElementById('full');
+  var root = document.documentElement;
+  var canFull = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!canFull) fullButton.style.display = 'none';
+  fullButton.onclick = function (e) {
+    e.stopPropagation();
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    wake();
+  };
+  document.body.addEventListener('click', function () { wake(); keepAwake(); });
+  window.addEventListener('resize', applySize);
+
+  labelHistory();
+  applySize();
+  wake();
+  keepAwake();
+
+  // "viewer=obs": uygulama bunu TV saymaz ("TV bağlı" sayısına katılmaz) ama altyazıyı her zaman gönderir.
+  var events = new EventSource('/events?viewer=obs&screen=1');
+  events.onopen = function () {
+    setStatus(true, 'Bağlı');
+    if (!hasLine) { line.textContent = 'Çeviri bekleniyor…'; line.className = 'idle'; }
+  };
+  events.onerror = function () {
+    setStatus(false, 'Bağlantı yok; uygulama açık ve aynı Wi-Fi\'de mi? Yeniden deneniyor…');
+    wake();
+  };
+  events.addEventListener('style', function (e) {
+    try { var s = JSON.parse(e.data); speakerColor = typeof s.speakerColor === 'string' ? s.speakerColor : ''; } catch (err) {}
+  });
+  events.addEventListener('subtitle', function (e) {
+    try { var d = JSON.parse(e.data); show(d.text, d.duration, d.replace === true); } catch (err) {}
+  });
+  events.addEventListener('clear', hide);
+})();
+</script>
+</body>
+</html>

@@ -159,6 +159,7 @@ public partial class MainView : UserControl
         }
 
         ObsText.Text = $"OBS overlay: http://localhost:{controller.ServerPort}/obs";
+        UpdateSecondScreen();
 
         // Video Giriş Kaynağı (Remote Play / Capture Card / Desktop)
         if (s.VideoSource == VideoSourceType.CaptureCard)
@@ -492,6 +493,7 @@ public partial class MainView : UserControl
         SettingsLayer.Visibility = Visibility.Visible;
         if (tab == TabOcrArea) UpdateOcrBox();
         if (tab == TabDisplay) UpdateTvPreview();
+        if (tab == TabSystem) UpdateSecondScreen();
     }
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) "TV Görünümü" sekmesini çizebilsin diye.</summary>
@@ -906,6 +908,76 @@ public partial class MainView : UserControl
     }
 
     private void OnTestSubtitle(object sender, RoutedEventArgs e) => controller.SendTestSubtitle();
+
+    // --- İkinci ekran (TV'm desteklenmiyor) ---
+
+    private string? shownSecondScreenUrl;
+
+    /// <summary>İkinci ekran adresini ve QR kodunu gösterir; adres (ağ ya da port) değiştiyse QR yeniden çizilir.</summary>
+    private void UpdateSecondScreen()
+    {
+        if (SecondScreenUrlText == null || SecondScreenQr == null) return;
+        var url = controller.SecondScreenUrl;
+        if (url == shownSecondScreenUrl && SecondScreenQr.Source != null) return;
+        shownSecondScreenUrl = url;
+        if (url is null)
+        {
+            SecondScreenUrlText.Text = "Ağ bağlantısı bulunamadı";
+            SecondScreenQr.Source = null;
+            SecondScreenHint.Text = "Bilgisayar Wi-Fi'ye ya da kabloyla ağa bağlı olmalı; bağlanınca adres burada görünür.";
+            return;
+        }
+        SecondScreenUrlText.Text = url;
+        try
+        {
+            using var generator = new QRCoder.QRCodeGenerator();
+            using var data = generator.CreateQrCode(url, QRCoder.QRCodeGenerator.ECCLevel.M);
+            var png = new QRCoder.PngByteQRCode(data).GetGraphic(8);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = new MemoryStream(png);
+            image.EndInit();
+            image.Freeze();
+            SecondScreenQr.Source = image;
+        }
+        catch (Exception)
+        {
+            SecondScreenQr.Source = null;   // QR çizilemese de adres yazılı durur
+        }
+    }
+
+    private void OnCopySecondScreen(object sender, RoutedEventArgs e)
+    {
+        if (controller.SecondScreenUrl is not { } url) return;
+        try { Clipboard.SetText(url); SecondScreenHint.Text = "Adres kopyalandı. Telefonun ya da tabletin tarayıcısına yapıştır (aynı Wi-Fi'de olmalı)."; }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+
+    private void OnOpenSecondScreen(object sender, RoutedEventArgs e)
+    {
+        if (controller.SecondScreenUrl is { } url) controller.OpenInBrowser(new Uri(url));
+    }
+
+    /// <summary>Rehber sekmesini "TV'm desteklenmiyor" bölümü görünecek şekilde açar.</summary>
+    private void OnOpenSecondScreenGuide(object sender, RoutedEventArgs e) => ShowSecondScreenGuide();
+
+    public void ShowSecondScreenGuide()
+    {
+        ShowSettings(TabGuide);
+        foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem }) panel.Visibility = Visibility.Collapsed;
+        PanelGuide.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(() => SecondScreenGuideSection.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Ekran görüntüsü aracı için: Bağlantı sekmesi (ikinci ekran kartı görünür).</summary>
+    public void ShowConnectionTab()
+    {
+        ShowSettings(TabSystem);
+        foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelGuide }) panel.Visibility = Visibility.Collapsed;
+        PanelSystem.Visibility = Visibility.Visible;
+        UpdateSecondScreen();
+    }
 
     // --- PC altyazı barı ---
 

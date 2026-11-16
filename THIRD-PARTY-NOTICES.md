@@ -48,6 +48,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | Microsoft.ML.Tokenizers | MIT | https://github.com/dotnet/machinelearning |
 | System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet/runtime |
 | Microsoft WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+| QRCoder (QR code for the second-screen address) | MIT | https://github.com/Shane32/QRCoder |
 | Greenlight protocol reference (Xbox home streaming, Beta) | MIT | https://github.com/unknownskl/greenlight |
 | Node.js 22.14.0 runtime (Xbox helper) | MIT and bundled third-party licenses | https://github.com/nodejs/node |
 | xal-node (Xbox Microsoft device-code authentication) | MIT | https://github.com/unknownskl/xal-node |

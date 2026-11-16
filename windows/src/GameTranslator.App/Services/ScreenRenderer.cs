@@ -44,6 +44,9 @@ public static class ScreenRenderer
             Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}.png"));
             Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}.png"));
+            // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
+            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}.png"));
+            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowSecondScreenGuide(); return v; }, 1180, 2100, Path.Combine(folder, $"ikinci-ekran-rehber-{suffix}.png"));
             // Giriş yapılmış hâli: konsol listesi
             Save(() =>
             {

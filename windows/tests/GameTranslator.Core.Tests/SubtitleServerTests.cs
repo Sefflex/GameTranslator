@@ -129,6 +129,42 @@ public class SubtitleServerTests
         Assert.Contains("event: subtitle", await ReadLines(reader, "event: clear"));
     }
 
+    /// İkinci ekran (desteklenmeyen TV'ler): sayfa uygulamanın içinden verilir, TV sayılmaz ama altyazıyı alır.
+    [Theory]
+    [InlineData("/ekran")]
+    [InlineData("/screen")]
+    [InlineData("/ekran?size=1.4")]
+    public async Task SecondScreenPageIsServedFromTheApp(string path)
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        using var page = await Http.GetAsync($"http://127.0.0.1:{port}{path}");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.StartsWith("text/html", page.Content.Headers.ContentType?.ToString());
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("İkinci ekran", html);
+        // Sayfa yalnız bu sunucuya bağlanır: dışarıdan betik, yazı tipi ya da resim çekmez
+        Assert.Contains("new EventSource('/events?viewer=obs", html);
+        Assert.DoesNotContain("https://", html);
+        Assert.DoesNotContain("http://", html);
+        Assert.Equal(SubtitleServer.SecondScreenPath, "/ekran");
+    }
+
+    [Fact]
+    public async Task SecondScreenGetsSubtitlesWithoutBeingCountedAsATv()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        using var screen = await Http.GetAsync($"http://127.0.0.1:{port}/events?viewer=obs&screen=1", HttpCompletionOption.ResponseHeadersRead);
+        await Task.Delay(200);
+        Assert.Equal(0, server.ConnectedClients);
+        server.SendSubtitle("Öyleyse anlaştık.", 4000);
+        server.Clear();
+        using var reader = new StreamReader(await screen.Content.ReadAsStreamAsync());
+        var lines = await ReadLines(reader, "event: clear");
+        Assert.Contains(lines, l => l.StartsWith("data:") && l.Contains("\"text\":\"Öyleyse anlaştık.\""));
+    }
+
     /// TV ile OBS katmanı birbirinin yerine geçmez: ikisi de bağlıyken aynı altyazı ikisine de gider (yayıncı hem TV'de
     /// oynar hem yayına altyazı koyar). Kurulumda hangisinin seçildiği gönderimi değiştirmez.
     [Fact]

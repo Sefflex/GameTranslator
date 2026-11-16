@@ -528,6 +528,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public string? ComputerAddress => LocalAddress(tv is { Host.Length: > 0 } target ? target.Host : null);
 
     /// <summary>
+    /// İkinci ekran adresi: TV uygulaması kurulamayan TV'lerde aynı Wi-Fi'deki bir telefon, tablet ya da bilgisayar bu
+    /// adresi tarayıcıda açar ve çeviriyi büyük yazıyla gösterir. Ağ adresi bulunamazsa null.
+    /// </summary>
+    public string? SecondScreenUrl => LocalAddress(null) is { } address ? $"http://{address}:{ServerPort}{SubtitleServer.SecondScreenPath}" : null;
+
+    /// <summary>
     /// Geliştirici modu açık TV'de uygulamayı eksikse kurar, eskiyse günceller.
     /// Anahtar yoksa ve uygulama çalışıyorsa kullanıcıdan bir şey istenmez.
     /// </summary>

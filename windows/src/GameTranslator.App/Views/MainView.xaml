@@ -853,6 +853,36 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- İkinci ekran: TV uygulaması kurulamayan TV'ler için (sayfa uygulamanın içinden verilir) -->
+                            <Border x:Name="SecondScreenCard" Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,14,0">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="TV'm desteklenmiyor: ikinci ekran" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                                            <Button Content="Rehber" Click="OnOpenSecondScreenGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                                   Text="TV'ne GameTranslator kurulamıyorsa çeviriyi bir telefonda ya da tablette büyük yazıyla göster: cihaz bu bilgisayarla aynı Wi-Fi'deyken kameradan QR kodu okut ya da adresi tarayıcıya yaz, cihazı TV'nin önüne koy. Kurulum gerekmez; sayfa bu uygulamadan gelir, internete çıkılmaz." />
+                                        <Grid Margin="0,8,0,0">
+                                            <TextBlock x:Name="SecondScreenUrlText" Text="http://…:8787/ekran" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0" />
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button Content="Kopyala" Click="OnCopySecondScreen" Style="{StaticResource PillButton}" Margin="0,0,6,0" />
+                                                <Button Content="Burada aç" Click="OnOpenSecondScreen" Style="{StaticResource PillButton}" ToolTip="Sayfayı bu bilgisayarın tarayıcısında açar (denemek ya da ikinci monitörde göstermek için)." />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock x:Name="SecondScreenHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Text="Altyazı çeviri açıkken görünür. Telefonunda GameTranslator varsa ana ekranındaki &quot;Bilgisayarın altyazısını göster&quot; ile adres yazmadan da bağlanır." />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="White" CornerRadius="6" Padding="6" VerticalAlignment="Center">
+                                        <Image x:Name="SecondScreenQr" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
                             <!-- Kısayollar & OBS Overlay Kartı -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <StackPanel>
@@ -1029,6 +1059,43 @@
                                                Text="Hiç bağlanamıyorsan yedek yol: Bağlantı sekmesinde &quot;Kendi açtığım pencereyi kullan&quot;ı işaretle; oyunu Xbox uygulamasında ya da tarayıcıda kendin açarsın, uygulama o pencereyi bulur (pencere görünür kalmalı)." />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
                                                Text="Yanlış oyunun çevirileri geliyor: ana ekrandaki &quot;Oyun&quot; satırından doğru oyunu seç ya da &quot;Otomatik&quot;e al." />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ===== TV'm desteklenmiyor: ikinci ekran ve diğer yollar ===== -->
+                            <Grid x:Name="SecondScreenGuideSection" Margin="0,18,0,8">
+                                <TextBlock Text="TV'm Desteklenmiyor" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                       Text="GameTranslator'ın TV uygulaması LG, Samsung ve Android TV / Google TV'ye kurulur. Başka bir TV'de (Vestel, Arçelik, Beko, Grundig'in Linux modelleri, Philips Saphi, Titan OS, eski TV'ler) çeviri oyunun üstüne yazılamaz. PS5'te de Xbox'ta da aynı çözümler geçerli:" />
+
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="1 · İkinci ekran (önerilen, ek donanım gerekmez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="Çeviriyi bir telefonda ya da tablette büyük yazıyla gösterirsin, cihazı TV'nin önüne koyarsın. Oyun TV'de her zamanki gibi oynanır; gecikme olmaz." />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Bağlantı sekmesindeki &quot;TV'm desteklenmiyor: ikinci ekran&quot; kartında bir QR kod ve adres var. Telefon ya da tablet bu bilgisayarla aynı Wi-Fi'deyken kameradan QR kodu okut ya da adresi tarayıcıya yaz. Kurulum gerekmez; iPhone, iPad, Android ve başka bir bilgisayar da olur." />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Sayfada yazı boyutunu A− / A+ ile ayarlarsın; ekrana dokununca düğmeler görünür. Telefonunda GameTranslator varsa ana ekranındaki &quot;Bilgisayarın altyazısını göster&quot; adres yazmadan bağlanır." />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Sayfa açılmıyorsa: iki cihaz aynı ağda mı (misafir ağı olmamalı)? Windows Güvenlik Duvarı GameTranslator'a izin veriyor mu? Çeviri açık mı (altyazı yalnız çeviri sürerken gelir)?" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="2 · Türkçe dublaj" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="Çeviri sesli de okunabilir: TV Görünümü sekmesinde &quot;Türkçe Dublaj&quot;ı aç. Gözünü TV'den ayırmak istemiyorsan ikinci ekranla birlikte ya da onun yerine kullan." />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="3 · Bilgisayarı TV'ye bağlamak" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="Bilgisayarı HDMI kablosuyla TV'ye bağlayıp oyunu bilgisayar üzerinden TV'de gösterirsin; altyazı için TV Görünümü sekmesinde &quot;PC Ekranında Altyazı&quot;yı aç. Görüntü uzaktan oynatmayla gelirse hızlı oyunlarda gecikme hissedilir." />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Yakalama kartın varsa konsolun HDMI'ını ona bağlayıp kaynak olarak &quot;Yakalama Kartı&quot;nı seçmek daha az gecikmeli ve daha temizdir." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>

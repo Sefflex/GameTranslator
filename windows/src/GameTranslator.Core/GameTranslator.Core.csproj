@@ -12,6 +12,8 @@
     <EmbeddedResource Include="..\..\..\design\tokens.json" LogicalName="tokens.json" Condition="Exists('..\..\..\design\tokens.json')" />
     <EmbeddedResource Include="..\..\..\mac\GameTranslator\Resources\Localizable.xcstrings" LogicalName="Localizable.xcstrings" Condition="Exists('..\..\..\mac\GameTranslator\Resources\Localizable.xcstrings')" />
     <EmbeddedResource Include="Resources\obs-overlay.html" LogicalName="obs-overlay.html" Condition="Exists('Resources\obs-overlay.html')" />
+    <!-- İkinci ekran sayfası (desteklenmeyen TV'ler için): telefon uygulaması da aynı dosyayı gömer. -->
+    <EmbeddedResource Include="Resources\second-screen.html" LogicalName="second-screen.html" />
     <EmbeddedResource Include="Resources\ai-models.json" LogicalName="ai-models.json" Condition="Exists('Resources\ai-models.json')" />
     <EmbeddedResource Include="Resources\packs\*.json.gz" LogicalName="packs/%(Filename)%(Extension)" />
     <!-- Ücretsiz çevirinin terim sözlüğü (adlar ve oyun terimleri korunur); CouchSubs'ta gömülüydü, taşınırken düşmüştü. -->

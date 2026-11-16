@@ -146,11 +146,20 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     private int TvCount() => clients.Count(c => !c.Viewer);
 
     /// <summary>OBS'de "Tarayıcı kaynağı" olarak eklenen altyazı katmanı (<c>GET /obs</c>; Mac ile aynı dosya).</summary>
-    public static byte[] ObsOverlay { get; } = LoadObsOverlay();
+    public static byte[] ObsOverlay { get; } = LoadPage("obs-overlay.html");
 
-    private static byte[] LoadObsOverlay()
+    /// <summary>Sayfanın adresteki yolu: aynı Wi-Fi'deki bir cihaz <c>http://bilgisayar:port/ekran</c> adresini açar.</summary>
+    public const string SecondScreenPath = "/ekran";
+
+    /// <summary>
+    /// İkinci ekran sayfası (<c>GET /ekran</c>): TV uygulaması kurulamayan TV'lerde çeviri bir telefonun, tabletin ya da
+    /// başka bir bilgisayarın tarayıcısında büyük yazıyla gösterilir. Sayfa uygulamanın içindedir; internete çıkılmaz.
+    /// </summary>
+    public static byte[] SecondScreen { get; } = LoadPage("second-screen.html");
+
+    private static byte[] LoadPage(string name)
     {
-        using var stream = typeof(SubtitleServer).Assembly.GetManifestResourceStream("obs-overlay.html");
+        using var stream = typeof(SubtitleServer).Assembly.GetManifestResourceStream(name);
         if (stream is null) return [];
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
@@ -330,6 +339,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             }
             else if (method == "GET" && path == "/events") await OpenStream(tcp, target.Contains("viewer=obs", StringComparison.Ordinal));
             else if (method == "GET" && path == "/obs") await RespondAndClose(tcp, ObsOverlay, "text/html; charset=utf-8");
+            // "/screen": adresi elle yazanlar için İngilizce eş ad
+            else if (method == "GET" && (path == SecondScreenPath || path == "/screen")) await RespondAndClose(tcp, SecondScreen, "text/html; charset=utf-8");
             // TV uygulaması ağdaki bilgisayarı bu yanıtla tanır (Android TV hem gametranslator hem couchsubs arar).
             else if (method == "GET" && path == "/hello")
             {
