@@ -69,7 +69,7 @@ public sealed class CommunityPatchManager
     private readonly List<GamePatch> _patches = [];
     private readonly GamePackLibrary _packLibrary;
     private string? _selectedGameId;
-    private string _cachedSummary = "✅ Topluluk oyun yamaları hazır (0ms)";
+    private string _cachedSummary = Localizer.Current["✅ Community game patches are ready (0ms)"];
     public bool IsEnabled { get; set; } = true;
 
     public event Action? PatchesUpdated;
@@ -193,7 +193,7 @@ public sealed class CommunityPatchManager
     {
         if (!IsEnabled)
         {
-            return "⏸️ Topluluk oyun yamaları devre dışı. Yapay zeka çevirisi aktif.";
+            return Localizer.Current["⏸️ Community game patches are off. AI translation is active."];
         }
         lock (_gate)
         {
@@ -209,7 +209,7 @@ public sealed class CommunityPatchManager
             var patchCount = _patches.Count;
             if (patchCount == 0 && builtInCount == 0)
             {
-                _cachedSummary = "💡 Henüz yüklü oyun yaması bulunamadı. Yapay zeka motoru devrede.";
+                _cachedSummary = Localizer.Current["💡 No game patch is installed yet. The AI engine is in use."];
                 return;
             }
 
@@ -220,9 +220,9 @@ public sealed class CommunityPatchManager
 
             var totalLines = _packLibrary.Packs.Sum(p => p.Entries) + _patches.Sum(p => p.Count);
             var namesText = string.Join(", ", gameNames.Take(7));
-            if (gameNames.Count > 7) namesText += " vb.";
+            if (gameNames.Count > 7) namesText += " " + Localizer.Current["etc."];
 
-            _cachedSummary = $"✅ Desteklenen Oyunlar: {namesText} (Toplam {totalLines:N0} replik hazır - 0ms)";
+            _cachedSummary = Localizer.Current.Format("✅ Supported games: %1$@ (%2$@ lines ready in total - 0ms)", namesText, totalLines.ToString("N0"));
         }
     }
 
@@ -243,7 +243,7 @@ public sealed class CommunityPatchManager
         {
             var count = _packLibrary.Packs.Count + _patches.Count;
             var totalLines = _packLibrary.Packs.Sum(p => p.Entries) + _patches.Sum(p => p.Count);
-            return (true, $"✅ {count} adet oyun paketi tarandı ({totalLines:N0} hazır replik aktif).");
+            return (true, Localizer.Current.Format("✅ %1$@ game packs scanned (%2$@ ready lines active).", count, totalLines.ToString("N0")));
         }
     }
 
@@ -344,11 +344,11 @@ public sealed class CommunityPatchManager
             }
 
             Reload();
-            return (true, updated > 0 ? $"{updated} yama başarıyla güncellendi!" : "Yamalar zaten en güncel sürümde.");
+            return (true, updated > 0 ? Localizer.Current.Format("%@ patches updated!", updated) : Localizer.Current["The patches are already up to date."]);
         }
         catch (Exception ex)
         {
-            return (false, $"Güncelleme başarısız: {ex.Message}");
+            return (false, Localizer.Current.Format("Update failed: %@", ex.Message));
         }
     }
 
@@ -359,20 +359,20 @@ public sealed class CommunityPatchManager
     {
         try
         {
-            if (!File.Exists(filePath)) return (false, 0, "Dosya bulunamadı.");
+            if (!File.Exists(filePath)) return (false, 0, Localizer.Current["File not found."]);
             var patch = LoadFromFile(filePath);
-            if (patch == null || patch.Count == 0) return (false, 0, "Yama dosyasında geçerli replik bulunamadı.");
+            if (patch == null || patch.Count == 0) return (false, 0, Localizer.Current["No valid lines were found in the patch file."]);
 
             // Kalıcı klasöre kopyala
             var destPath = Path.Combine(PatchesDirectory, Path.GetFileName(filePath));
             File.Copy(filePath, destPath, true);
 
             Reload();
-            return (true, patch.Count, $"'{patch.GameName}' için {patch.Count} replik başarıyla yüklendi!");
+            return (true, patch.Count, Localizer.Current.Format("%2$@ lines loaded for '%1$@'!", patch.GameName, patch.Count));
         }
         catch (Exception ex)
         {
-            return (false, 0, $"Yükleme hatası: {ex.Message}");
+            return (false, 0, Localizer.Current.Format("Load error: %@", ex.Message));
         }
     }
 

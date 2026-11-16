@@ -311,7 +311,7 @@ public sealed class DesktopSubtitleOverlay : Window
         _subtitleText.Foreground = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
         // Önceki altyazı sağdan sola bir dildeyse yön kutunun yazısına taşınmasın
         _subtitleText.FlowDirection = FlowDirection.LeftToRight;
-        _subtitleText.Text = "Kenarından ya da köşesinden tutup çek: boyut · ortasından tutup sürükle: yer\nKaydetmek için çift tıkla";
+        _subtitleText.Text = Localizer.Current["Drag an edge or a corner: size · drag the middle: position\nDouble-click to save"];
         ApplyBar();
         ApplyPositioningLook();
 

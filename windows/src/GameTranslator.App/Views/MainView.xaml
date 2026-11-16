@@ -25,24 +25,24 @@
             <DockPanel>
                 <!-- Başlık: logo, uygulama adı, ayarlar -->
                 <Grid DockPanel.Dock="Top" Margin="0,0,8,10">
-                    <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnBackHome" ToolTip="Ana ekrana dön">
+                    <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnBackHome" ToolTip="{t:T 'Back to the home screen'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE76B;" Style="{StaticResource GlyphText}" FontSize="12" Margin="0,1,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Geri" VerticalAlignment="Center" />
+                            <TextBlock Text="{t:T 'Back'}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="Ayarlar" Style="{StaticResource LargeTitleText}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{t:T 'Settings'}" Style="{StaticResource LargeTitleText}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
 
                 <!-- Alt: hakkında -->
-                <Button x:Name="AboutButton" DockPanel.Dock="Bottom" Content="GameTranslator Hakkında" Style="{StaticResource PillButton}"
+                <Button x:Name="AboutButton" DockPanel.Dock="Bottom" Content="{t:T 'About GameTranslator'}" Style="{StaticResource PillButton}"
                         HorizontalAlignment="Center" Margin="0,12,8,0" Click="OnAbout" />
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,0,8,0">
 
                         <!-- Bağlantılar -->
-                        <TextBlock Text="Bağlantılar" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
+                        <TextBlock Text="{t:T 'Connections'}" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
                         <Border Style="{StaticResource Glass}" Padding="14,4" Margin="0,0,0,16">
                             <StackPanel>
                                 <Grid Margin="0,9">
@@ -61,7 +61,7 @@
                                             <TextBlock x:Name="Ps5StatusLabel" Text="{Binding Ps5StatusText}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <Button Grid.Column="2" Content="Ayarla" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnReinstall" />
+                                    <Button Grid.Column="2" Content="{t:T 'Set up'}" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnReinstall" />
                                 </Grid>
                                 <Rectangle Height="1" Fill="{DynamicResource hairlineBrush}" Margin="41,0,0,0" />
                                 <Grid Margin="0,9">
@@ -80,7 +80,7 @@
                                             <TextBlock x:Name="TvStatusLabel" Text="{Binding TvStatusText}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <Button x:Name="TvActionButton" Grid.Column="2" Content="Ayarla" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnTvActionButton" />
+                                    <Button x:Name="TvActionButton" Grid.Column="2" Content="{t:T 'Set up'}" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnTvActionButton" />
                                 </Grid>
                                 <Rectangle Height="1" Fill="{DynamicResource hairlineBrush}" Margin="41,0,0,0" />
                                 <Grid Margin="0,9">
@@ -93,10 +93,10 @@
                                         <TextBlock Text="{x:Static c:Glyphs.Captions}" Style="{StaticResource GlyphText}" FontSize="15" HorizontalAlignment="Center" Foreground="White" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="11,0,8,0" VerticalAlignment="Center">
-                                        <TextBlock Text="PC ekranında altyazı" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Subtitles on the PC screen'}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                                         <Ellipse x:Name="OverlayStatusDot" Width="7" Height="7" Fill="{DynamicResource idleBrush}" Margin="8,1,0,0" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <Button x:Name="OverlayToggleButton" Grid.Column="2" Content="Kapalı" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnToggleOverlayButton" />
+                                    <Button x:Name="OverlayToggleButton" Grid.Column="2" Content="{t:T 'Off'}" Style="{StaticResource PillButton}" VerticalAlignment="Center" Click="OnToggleOverlayButton" />
                                 </Grid>
                                 <Rectangle Height="1" Fill="{DynamicResource hairlineBrush}" Margin="41,0,0,0" />
                                 <Grid Margin="0,9">
@@ -108,34 +108,34 @@
                                     <Border Width="30" Height="30" CornerRadius="8" Background="#FF9F0A">
                                         <TextBlock Text="&#xE767;" Style="{StaticResource GlyphText}" FontSize="15" HorizontalAlignment="Center" Foreground="White" />
                                     </Border>
-                                    <TextBlock Grid.Column="1" Text="PC sesi" FontWeight="SemiBold" FontSize="14" Margin="11,0,8,0" VerticalAlignment="Center" />
-                                    <Button x:Name="PcSesiButton" Grid.Column="2" Content="Sessiz" Style="{StaticResource PillButton}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                    <TextBlock Grid.Column="1" Text="{t:T 'PC sound'}" FontWeight="SemiBold" FontSize="14" Margin="11,0,8,0" VerticalAlignment="Center" />
+                                    <Button x:Name="PcSesiButton" Grid.Column="2" Content="{t:T 'Muted'}" Style="{StaticResource PillButton}" FontWeight="SemiBold" VerticalAlignment="Center"
                                             Foreground="{DynamicResource dangerBrush}" Background="{DynamicResource dangerSoftBrush}" Click="OnPcSesiToggle" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
                         <!-- Okuma alanı kısayolu ve canlı önizleme -->
-                        <TextBlock Text="Oyun görüntüsü" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
+                        <TextBlock Text="{t:T 'Game picture'}" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
                         <Border Style="{StaticResource Glass}" Padding="12" Margin="0,0,0,16">
                             <StackPanel>
                                 <Grid Margin="2,0,2,9">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse x:Name="StreamThumbnailDot" Width="7" Height="7" Fill="{DynamicResource successBrush}" Margin="0,1,7,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="StreamThumbnailTitle" Text="PS5 görüntüsü" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="StreamThumbnailTitle" Text="{t:T 'PS5 picture'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock x:Name="StreamThumbnailBadge" Text="1080p CANLI" HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StreamThumbnailBadge" Text="{t:T '1080p LIVE'}" HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                 </Grid>
                                 <Border Style="{StaticResource Well}" Height="150" ClipToBounds="True">
                                     <Grid>
                                         <Image x:Name="ThumbnailStreamImage" Stretch="UniformToFill" />
                                         <StackPanel x:Name="ThumbnailPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
                                             <TextBlock Text="{x:Static c:Glyphs.Controller}" Style="{StaticResource GlyphText}" FontSize="26" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" />
-                                            <TextBlock x:Name="ThumbnailStatusText" Text="Görüntü bekleniyor" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="ThumbnailStatusText" Text="{t:T 'Waiting for the picture'}" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" Margin="0,6,0,0" HorizontalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
-                                <Button Click="OnOcrShortcut" Cursor="Hand" Margin="0,10,0,0" HorizontalAlignment="Stretch" ToolTip="Altyazının nereden okunacağını ayarla">
+                                <Button Click="OnOcrShortcut" Cursor="Hand" Margin="0,10,0,0" HorizontalAlignment="Stretch" ToolTip="{t:T 'Set where the subtitles are read from'}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="Row" Background="{DynamicResource cardStrongBrush}" CornerRadius="12" Padding="12,9">
@@ -153,9 +153,9 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Okuma alanı" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Reading area'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock x:Name="ShortcutPresetText" Text="Otomatik" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="ShortcutPresetText" Text="{t:T 'Automatic'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                             <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
                                         </StackPanel>
                                     </Grid>
@@ -165,14 +165,14 @@
 
                         <!-- Son altyazı -->
                         <Grid Margin="14,0,4,7">
-                            <TextBlock Text="Son altyazı" Style="{StaticResource SectionText}" VerticalAlignment="Center" />
+                            <TextBlock Text="{t:T 'Last subtitle'}" Style="{StaticResource SectionText}" VerticalAlignment="Center" />
                             <Border HorizontalAlignment="Right" Background="{DynamicResource successSoftBrush}" CornerRadius="10" Padding="8,2">
-                                <TextBlock x:Name="LiveBadgeText" Text="Canlı" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource successBrush}" />
+                                <TextBlock x:Name="LiveBadgeText" Text="{t:T 'Live'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource successBrush}" />
                             </Border>
                         </Grid>
                         <Border Style="{StaticResource Glass}" MinHeight="78" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock Text="Oynarken son altyazı burada görünür." Style="{StaticResource HintText}" FontSize="13"
+                                <TextBlock Text="{t:T 'The latest subtitle appears here while you play.'}" Style="{StaticResource HintText}" FontSize="13"
                                            Visibility="{Binding LastTranslation, Converter={StaticResource VisibleIf}, ConverterParameter=invert}" />
                                 <TextBlock Text="{Binding LastTranslation}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" LineHeight="21"
                                            Visibility="{Binding LastTranslation, Converter={StaticResource VisibleIf}}" />
@@ -183,11 +183,11 @@
 
                         <!-- Altyazı geçmişi -->
                         <Grid Margin="14,0,0,7">
-                            <TextBlock Text="Altyazı geçmişi" Style="{StaticResource SectionText}" VerticalAlignment="Center" />
+                            <TextBlock Text="{t:T 'Subtitle history'}" Style="{StaticResource SectionText}" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="Temizle" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnClearHistory" ToolTip="Geçmişi siler (kayıtlı dosyadaki de)" />
-                                <Button Content="TXT" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnExportTxt" ToolTip="Geçmişi metin dosyası olarak kaydet" />
-                                <Button Content="JSON" Style="{StaticResource PillButton}" Click="OnExportJson" ToolTip="Geçmişi JSON olarak kaydet" />
+                                <Button Content="{t:T 'Clear'}" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnClearHistory" ToolTip="{t:T 'Clears the history (the saved file too)'}" />
+                                <Button Content="TXT" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnExportTxt" ToolTip="{t:T 'Save the history as a text file'}" />
+                                <Button Content="JSON" Style="{StaticResource PillButton}" Click="OnExportJson" ToolTip="{t:T 'Save the history as JSON'}" />
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource Glass}" Padding="6" Height="132">
@@ -222,15 +222,15 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <RadioButton x:Name="TabOcrArea" Grid.Column="0" Content="Okuma Alanı" IsChecked="True" Checked="OnTabChanged"
+                        <RadioButton x:Name="TabOcrArea" Grid.Column="0" Content="{t:T 'Reading Area'}" IsChecked="True" Checked="OnTabChanged"
                                      Style="{StaticResource SegmentButton}" FontSize="12" />
-                        <RadioButton x:Name="TabDisplay" Grid.Column="1" Content="TV Görünümü" Checked="OnTabChanged"
+                        <RadioButton x:Name="TabDisplay" Grid.Column="1" Content="{t:T 'TV Appearance'}" Checked="OnTabChanged"
                                      Style="{StaticResource SegmentButton}" FontSize="12" />
-                        <RadioButton x:Name="TabModels" Grid.Column="2" Content="Modeller" Checked="OnTabChanged"
+                        <RadioButton x:Name="TabModels" Grid.Column="2" Content="{t:T 'Models'}" Checked="OnTabChanged"
                                      Style="{StaticResource SegmentButton}" FontSize="12" />
-                        <RadioButton x:Name="TabSystem" Grid.Column="3" Content="Bağlantı" Checked="OnTabChanged"
+                        <RadioButton x:Name="TabSystem" Grid.Column="3" Content="{t:T 'Connection'}" Checked="OnTabChanged"
                                      Style="{StaticResource SegmentButton}" FontSize="12" />
-                        <RadioButton x:Name="TabGuide" Grid.Column="4" Content="Rehber" Checked="OnTabChanged"
+                        <RadioButton x:Name="TabGuide" Grid.Column="4" Content="{t:T 'Guide'}" Checked="OnTabChanged"
                                      Style="{StaticResource SegmentButton}" FontSize="12" />
                     </Grid>
                 </Border>
@@ -239,10 +239,10 @@
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource borderBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                     <Grid>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                            <Button Content="Kurulumu baştan yap" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="OnReinstall" />
-                            <Button Content="Ayarları sıfırla" Style="{StaticResource SecondaryButton}" Foreground="{DynamicResource dangerBrush}" Click="OnResetAll" />
+                            <Button Content="{t:T 'Run the setup again'}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="OnReinstall" />
+                            <Button Content="{t:T 'Reset settings'}" Style="{StaticResource SecondaryButton}" Foreground="{DynamicResource dangerBrush}" Click="OnResetAll" />
                         </StackPanel>
-                        <Button Content="Bitti" HorizontalAlignment="Right" MinWidth="84" MinHeight="32"
+                        <Button Content="{t:T 'Done'}" HorizontalAlignment="Right" MinWidth="84" MinHeight="32"
                                 Background="{DynamicResource accentBrush}" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand" Click="OnDone">
                             <Button.Resources>
                                 <Style TargetType="Border">
@@ -263,21 +263,21 @@
                             <!-- Başlık & Açıklama -->
                             <StackPanel Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                    <TextBlock Text="Altyazının okunduğu yer" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{t:T 'Where the subtitles are read'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="Çoğu oyunda Otomatik yeterli: uygulama altyazının yerini kendisi bulur. Bulamazsa aşağıdan bir yer seç ya da mavi kutuyu ayarla."
+                                <TextBlock Text="{t:T 'Automatic is enough for most games: the app finds where the subtitles are by itself. If it cannot, pick a place below or adjust the blue box.'}"
                                            Style="{StaticResource HintText}" FontSize="13" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <!-- Hazır Şablonlar (Presets) -->
                             <WrapPanel Margin="0,0,0,6">
-                <Button x:Name="PresetAuto" Content="Otomatik (Önerilen)" Tag="Auto" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" 
-                                        ToolTip="Uygulama altyazının yerini kendisi bulur; menüleri, ipuçlarını ve göstergeleri yok sayar." />
-                <Button x:Name="PresetBottomCenter" Content="Alt Orta (Standart)" Tag="BottomCenter" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
-                <Button x:Name="PresetBottomWide" Content="Geniş Alt Bant" Tag="BottomWide" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
-                <Button x:Name="PresetFullBottom" Content="Tüm Alt Yarı" Tag="FullBottom" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
-                <Button x:Name="PresetTopBanner" Content="Üst Bölge (Görevler)" Tag="TopBanner" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
-                <Button x:Name="PresetCustom" Content="Özel Kutu" Tag="Custom" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
+                <Button x:Name="PresetAuto" Content="{t:T 'Automatic (Recommended)'}" Tag="Auto" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" 
+                                        ToolTip="{t:T 'The app finds where the subtitles are by itself and ignores menus, hints and on-screen indicators.'}" />
+                <Button x:Name="PresetBottomCenter" Content="{t:T 'Bottom Center (Standard)'}" Tag="BottomCenter" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
+                <Button x:Name="PresetBottomWide" Content="{t:T 'Wide Bottom Band'}" Tag="BottomWide" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
+                <Button x:Name="PresetFullBottom" Content="{t:T 'Whole Bottom Half'}" Tag="FullBottom" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
+                <Button x:Name="PresetTopBanner" Content="{t:T 'Top Area (Quests)'}" Tag="TopBanner" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
+                <Button x:Name="PresetCustom" Content="{t:T 'Custom Box'}" Tag="Custom" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" />
                             </WrapPanel>
 
                             <!-- Hızlı Görüntü Kaynağı ve Hedef Pencere Seçimi (Yakalama Kartı / OBS / Belirli Pencere) -->
@@ -288,9 +288,9 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Yakalanacak Pencere / Ekran:" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{t:T 'Window / screen to capture:'}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <ComboBox x:Name="QuickSourceWindowComboBox" Grid.Column="1" SelectionChanged="OnQuickSourceWindowSelected" MinHeight="28" FontSize="13" VerticalContentAlignment="Center" />
-                  <Button Grid.Column="2" Content="Pencereleri Yenile" Click="OnRefreshWindows" Style="{StaticResource PillButton}" Margin="8,0,0,0" ToolTip="Açık oyun ve OBS pencerelerini yeniden listele" />
+                  <Button Grid.Column="2" Content="{t:T 'Refresh Windows'}" Click="OnRefreshWindows" Style="{StaticResource PillButton}" Margin="8,0,0,0" ToolTip="{t:T 'List the open game and OBS windows again'}" />
                                 </Grid>
                             </Border>
 
@@ -303,8 +303,8 @@
                                     <!-- Canlı Akış Kapalıyken Gösterilecek Kalibrasyon Zemin Deseni -->
                                     <StackPanel x:Name="StreamPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
                                         <TextBlock x:Name="StreamPlaceholderIcon" Text="{x:Static c:Glyphs.Controller}" Style="{StaticResource GlyphText}" FontSize="28" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" />
-                                        <TextBlock x:Name="StreamPlaceholderTitle" Text="Görüntü yok" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,2" />
-                                        <TextBlock x:Name="StreamPlaceholderSubtitle" Text="Görüntüyü görmek için çeviriyi başlat." FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+                                        <TextBlock x:Name="StreamPlaceholderTitle" Text="{t:T 'No picture'}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,2" />
+                                        <TextBlock x:Name="StreamPlaceholderSubtitle" Text="{t:T 'Start translating to see the picture.'}" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
                                     </StackPanel>
 
                                     <!-- Üst Rozet & Yenile Butonu -->
@@ -312,11 +312,11 @@
                                         <Border HorizontalAlignment="Left" Background="#CC000000" CornerRadius="12" Padding="8,4">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{DynamicResource successBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="CANLI GÖRÜNTÜ" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'LIVE PICTURE'}" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                      <Button Content="Yenile" Style="{StaticResource PillButton}" Click="OnRefreshCapture" />
+                      <Button Content="{t:T 'Refresh'}" Style="{StaticResource PillButton}" Click="OnRefreshCapture" />
                                         </StackPanel>
                                     </Grid>
 
@@ -324,7 +324,7 @@
                                     <Canvas x:Name="OcrCanvas" SizeChanged="OnOcrCanvasSizeChanged">
                                         <Border x:Name="OcrBoxBorder" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="2" Background="{DynamicResource accentSoftBrush}" CornerRadius="4">
                                             <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#EE000000" CornerRadius="3" Padding="4,1.5" Margin="2">
-                                                <TextBlock Text="OKUNAN ALAN" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
+                                                <TextBlock Text="{t:T 'READING AREA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
                                             </Border>
                                         </Border>
                                     </Canvas>
@@ -336,7 +336,7 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,4">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Son okunan ve çevrilen" FontWeight="Bold" FontSize="12" Foreground="White" VerticalAlignment="Center" />
+                                            <TextBlock Text="{t:T 'Last read and translated'}" FontWeight="Bold" FontSize="12" Foreground="White" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
                                     <Grid>
@@ -347,17 +347,17 @@
                                         </Grid.ColumnDefinitions>
                                         <!-- Sol: PS5 İngilizce -->
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Oyunda (İngilizce)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,2" />
-                                            <TextBlock x:Name="MonitorEnglishText" Text="Okunan yazı burada görünür" FontSize="12" Foreground="{DynamicResource textPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{t:T 'In the game (original)'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="MonitorEnglishText" Text="{t:T 'The text that was read appears here'}" FontSize="12" Foreground="{DynamicResource textPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <!-- Sağ: TV Türkçe -->
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="TV'de (Türkçe)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" Margin="0,0,0,2" />
-                                            <TextBlock x:Name="MonitorTurkishText" Text="Çevirisi burada görünür" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource textPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{t:T 'On the TV (translation)'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="MonitorTurkishText" Text="{t:T 'Its translation appears here'}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource textPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Grid>
                                     <!-- Canlı ölçüm: son satırın okuma, çeviri ve kareden TV'ye gecikme süresi -->
-                                    <TextBlock Text="{Binding MetricsText}" FontSize="11" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="Son satır: yazı tanıma, çeviri ve görüntünün gelişinden TV'ye toplam gecikme" />
+                                    <TextBlock Text="{Binding MetricsText}" FontSize="11" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{t:T 'Last line: text recognition, translation and the total delay from the picture arriving to the TV'}" />
                                 </StackPanel>
                             </Border>
 
@@ -371,13 +371,13 @@
                                 <!-- Sol Kolon: Üst Başlangıç & Sol Sınır -->
                                 <StackPanel Grid.Column="0">
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Üst" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Top'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropTopLabel" Text="%72" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="CropTopSlider" Minimum="0" Maximum="0.85" Value="0.72" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
 
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Sol" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Left'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropLeftLabel" Text="%16" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="CropLeftSlider" Minimum="0" Maximum="0.45" Value="0.16" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
@@ -386,13 +386,13 @@
                                 <!-- Sağ Kolon: Alt Bitiş & Sağ Sınır -->
                                 <StackPanel Grid.Column="2">
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Alt" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Bottom'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropBottomLabel" Text="%85" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="CropBottomSlider" Minimum="0.15" Maximum="1.0" Value="0.85" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
 
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Sağ" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Right'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropRightLabel" Text="%84" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="CropRightSlider" Minimum="0.55" Maximum="1.0" Value="0.84" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
@@ -405,13 +405,13 @@
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelDisplay" Visibility="Collapsed">
                             <StackPanel Margin="0,0,0,10">
-                                <TextBlock Text="TV Altyazı Görünümü" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" />
-                                <TextBlock Text="TV ekranınızdaki altyazının boyutunu, rengini ve konumunu canlı özelleştirin." Style="{StaticResource HintText}" FontSize="13" />
+                                <TextBlock Text="{t:T 'TV Subtitle Appearance'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <TextBlock TextWrapping="Wrap" Text="{t:T 'Change the size, color and position of the subtitles on your TV, live.'}" Style="{StaticResource HintText}" FontSize="13" />
                             </StackPanel>
 
                             <!-- Yazı Rengi Seçici -->
                             <StackPanel Margin="0,0,0,12">
-                                <TextBlock Text="Yazı rengi:" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="{t:T 'Text color:'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,6" />
                                 <StackPanel Orientation="Horizontal">
                                     <!-- Beyaz -->
                                     <Button Click="OnColorWhite" Margin="0,0,8,0" Background="Transparent" BorderThickness="0" Cursor="Hand">
@@ -445,14 +445,14 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Yazı boyutu (TV)" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Text size (TV)'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="TextSizeLabel" Text="46 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="TextSizeSlider" Minimum="24" Maximum="72" Value="46" ValueChanged="OnTextSize" IsMoveToPointEnabled="True" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="Arka plan opaklığı" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Background opacity'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="BackgroundLabel" Text="%72" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="BackgroundSlider" Minimum="0" Maximum="100" Value="72" ValueChanged="OnBackground" IsMoveToPointEnabled="True" />
@@ -462,7 +462,7 @@
                             <!-- Ekran Konumu (Alttan Yükseklik) -->
                             <StackPanel Margin="0,0,0,12">
                                 <Grid Margin="0,0,0,2">
-                                    <TextBlock Text="Ekran Konumu (Alttan Yükseklik)" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{t:T 'Screen Position (Height from the Bottom)'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBlock x:Name="BottomPercentLabel" Text="%7" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                 </Grid>
                                 <Slider x:Name="BottomPercentSlider" Minimum="2" Maximum="30" Value="7" ValueChanged="OnBottomPercent" IsMoveToPointEnabled="True" />
@@ -476,22 +476,22 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Yeri:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'Position:'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
                                     <ComboBox x:Name="PlacementBox" SelectionChanged="OnPlacement" HorizontalAlignment="Stretch">
-                                        <ComboBoxItem Content="İngilizce altyazının üstünü örtsün" Tag="Cover" IsSelected="True" />
-                                        <ComboBoxItem Content="İngilizce altyazının üstünde" Tag="Above" />
-                                        <ComboBoxItem Content="İngilizce altyazının altında" Tag="Below" />
-                                        <ComboBoxItem Content="Ekranda sabit yükseklikte" Tag="Fixed" />
+                                        <ComboBoxItem Content="{t:T 'Over the English subtitle'}" Tag="Cover" IsSelected="True" />
+                                        <ComboBoxItem Content="{t:T 'Above the English subtitle'}" Tag="Above" />
+                                        <ComboBoxItem Content="{t:T 'Below the English subtitle'}" Tag="Below" />
+                                        <ComboBoxItem Content="{t:T 'At a fixed height on the screen'}" Tag="Fixed" />
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Oyunun dili:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'Game language:'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
                                     <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguage" HorizontalAlignment="Stretch">
-                                        <ComboBoxItem Content="İngilizce" Tag="en" IsSelected="True" />
-                                        <ComboBoxItem Content="Japonca" Tag="ja" />
-                                        <ComboBoxItem Content="Almanca" Tag="de" />
-                                        <ComboBoxItem Content="Fransızca" Tag="fr" />
-                                        <ComboBoxItem Content="İspanyolca" Tag="es" />
+                                        <ComboBoxItem Content="{t:T 'English'}" Tag="en" IsSelected="True" />
+                                        <ComboBoxItem Content="{t:T 'Japanese'}" Tag="ja" />
+                                        <ComboBoxItem Content="{t:T 'German'}" Tag="de" />
+                                        <ComboBoxItem Content="{t:T 'French'}" Tag="fr" />
+                                        <ComboBoxItem Content="{t:T 'Spanish'}" Tag="es" />
                                     </ComboBox>
                                 </StackPanel>
                             </Grid>
@@ -504,11 +504,11 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Çeviri dili:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'Translate into:'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
                                     <ComboBox x:Name="TargetLanguageBox" SelectionChanged="OnTargetLanguage" HorizontalAlignment="Stretch" MaxDropDownHeight="420" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Uygulama dili:" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'App language:'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
                                     <ComboBox x:Name="UiLanguageBox" SelectionChanged="OnUiLanguage" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
@@ -517,21 +517,21 @@
                             <!-- Anahtarlar ve deneme düğmeleri -->
                             <Border Style="{StaticResource Glass}" Padding="16,9" Margin="0,0,0,10">
                                 <WrapPanel>
-                                    <CheckBox x:Name="DesktopOverlayCheck" Content="PC Ekranında Altyazı (Şeffaf Katman)" Checked="OnDesktopOverlayToggle" Unchecked="OnDesktopOverlayToggle" Margin="0,5,22,5" />
-                                    <CheckBox x:Name="BoldCheck" Content="Kalın (Bold)" Checked="OnBold" Unchecked="OnBold" Margin="0,5,22,5" />
-                                    <CheckBox x:Name="SpeakerColorCheck" Content="Konuşmacı adı renkli" Checked="OnSpeakerColor" Unchecked="OnSpeakerColor" Margin="0,5,22,5" ToolTip="Konuşan kişinin adı (ör. MARKOS:) çevirinin geri kalanından farklı renkte gösterilir." />
-                                    <CheckBox x:Name="DubbingCheck" Content="Türkçe Dublaj" Checked="OnDubbing" Unchecked="OnDubbing" Margin="0,5,22,5" />
-                                    <CheckBox x:Name="MutePcCheck" Content="PC Sesini Kapat" Checked="OnMutePc" Unchecked="OnMutePc" Margin="0,5,22,5" IsChecked="True" />
+                                    <CheckBox x:Name="DesktopOverlayCheck" Content="{t:T 'Subtitles on the PC Screen (Transparent Overlay)'}" Checked="OnDesktopOverlayToggle" Unchecked="OnDesktopOverlayToggle" Margin="0,5,22,5" />
+                                    <CheckBox x:Name="BoldCheck" Content="{t:T 'Bold'}" Checked="OnBold" Unchecked="OnBold" Margin="0,5,22,5" />
+                                    <CheckBox x:Name="SpeakerColorCheck" Content="{t:T 'Speaker name in color'}" Checked="OnSpeakerColor" Unchecked="OnSpeakerColor" Margin="0,5,22,5" ToolTip="{t:T 'The speaker\'s name (e.g. MARKOS:) is shown in a different color from the rest of the translation.'}" />
+                                    <CheckBox x:Name="DubbingCheck" Content="{t:T 'Turkish Dubbing'}" Checked="OnDubbing" Unchecked="OnDubbing" Margin="0,5,22,5" />
+                                    <CheckBox x:Name="MutePcCheck" Content="{t:T 'Mute PC Sound'}" Checked="OnMutePc" Unchecked="OnMutePc" Margin="0,5,22,5" IsChecked="True" />
                                 </WrapPanel>
                             </Border>
                             <!-- PC altyazı barı (yalnız bilgisayar ekranındaki altyazı; TV'ye gitmez) -->
                             <Border Style="{StaticResource Glass}" Padding="16,10,16,12" Margin="0,0,0,10">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,8">
-                                        <TextBlock Text="PC altyazı barı" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" ToolTip="Bilgisayar ekranında gösterilen altyazının arkasındaki zemin. TV'deki altyazıyı etkilemez." />
+                                        <TextBlock Text="{t:T 'PC subtitle bar'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" ToolTip="{t:T 'The background behind the subtitles shown on the computer screen. It does not affect the subtitles on the TV.'}" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <CheckBox x:Name="PcBarBorderCheck" Content="Çerçeve" Checked="OnPcBarToggle" Unchecked="OnPcBarToggle" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                            <Button Content="Sıfırla" Click="OnPcBarReset" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
+                                            <CheckBox x:Name="PcBarBorderCheck" Content="{t:T 'Border'}" Checked="OnPcBarToggle" Unchecked="OnPcBarToggle" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                            <Button Content="{t:T 'Reset'}" Click="OnPcBarReset" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
                                     <Grid>
@@ -547,53 +547,53 @@
                                         </Grid.RowDefinitions>
                                         <StackPanel Grid.Column="0" Grid.Row="0">
                                             <Grid Margin="0,0,0,2">
-                                                <TextBlock Text="Opaklık" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Opacity'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="PcBarOpacityLabel" Text="%90" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                             </Grid>
-                                            <Slider x:Name="PcBarOpacitySlider" Minimum="0" Maximum="100" Value="90" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="0: bar yok, yalnız gölgeli yazı" />
+                                            <Slider x:Name="PcBarOpacitySlider" Minimum="0" Maximum="100" Value="90" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="{t:T '0: no bar, only text with a shadow'}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Grid.Row="0">
                                             <Grid Margin="0,0,0,2">
-                                                <TextBlock Text="Genişlik" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="PcBarWidthLabel" Text="Otomatik" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Width'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarWidthLabel" Text="{t:T 'Automatic'}" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                             </Grid>
-                                            <Slider x:Name="PcBarWidthSlider" Minimum="15" Maximum="100" Value="15" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="En solda: yazıya göre kendiliğinden. Sağa çektikçe ekranın yüzdesi kadar sabit genişlik." />
+                                            <Slider x:Name="PcBarWidthSlider" Minimum="15" Maximum="100" Value="15" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="{t:T 'Far left: fits the text automatically. Drag right for a fixed width as a percentage of the screen.'}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="0" Grid.Row="2">
                                             <Grid Margin="0,0,0,2">
-                                                <TextBlock Text="Yükseklik (boşluk)" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Height (padding)'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="PcBarPaddingLabel" Text="12 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                             </Grid>
                                             <Slider x:Name="PcBarPaddingSlider" Minimum="0" Maximum="60" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Grid.Row="2">
                                             <Grid Margin="0,0,0,2">
-                                                <TextBlock Text="Köşe yuvarlaklığı" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Corner rounding'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="PcBarCornerLabel" Text="12 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                             </Grid>
                                             <Slider x:Name="PcBarCornerSlider" Minimum="0" Maximum="30" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock x:Name="PcBarBoxHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0"
-                                               Text="İpucu: &quot;Altyazıyı Konumlandır&quot;a basıp kutuyu kenarından tutarak istediğin boyuta çekebilir, ortasından tutup istediğin yere taşıyabilirsin." />
+                                               Text="{t:T 'Tip: press &quot;Position the Subtitle&quot;, then drag the box by its edge to resize it or by its middle to move it wherever you like.'}" />
                                 </StackPanel>
                             </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <Button Content="Ekrana &amp; TV'ye Test Gönder" Click="OnTestSubtitle" Style="{StaticResource TintButton}" Margin="0,0,8,0" />
-                                <Button Content="Altyazıyı Konumlandır" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="Ekranda bir kutu açılır: kenarından ya da köşesinden tutup çekerek boyutunu, ortasından tutup sürükleyerek yerini ver; çift tıklayınca kaydedilir. Kutu açıkken yukarıdaki kaydırıcılar da işler." />
+                                <Button Content="{t:T 'Send a Test to the Screen &amp; TV'}" Click="OnTestSubtitle" Style="{StaticResource TintButton}" Margin="0,0,8,0" />
+                                <Button Content="{t:T 'Position the Subtitle'}" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="{t:T 'A box opens on the screen: drag an edge or a corner to resize it, drag the middle to move it; double-click to save. The sliders above also work while the box is open.'}" />
                             </StackPanel>
 
                             <!-- CANLI TV ÖNİZLEME (16:9 Ekran Çerçevesi) -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="CANLI TV ÖNİZLEME (ÇEVİRİ YANSITMA ALANI)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="1920 x 1080 (16:9)" HorizontalAlignment="Right" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Border Background="{DynamicResource wellBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="7" Height="125" ClipToBounds="True">
                                         <Grid VerticalAlignment="Bottom" Margin="0,0,0,12">
                                             <Border x:Name="TvPreviewSubtitleBox" HorizontalAlignment="Center" Background="#B8000000" CornerRadius="4" Padding="14,6">
-                                                <TextBlock x:Name="TvPreviewSubtitleText" Text="HERHANGİ BİR DÜĞMEYE BASIN" FontSize="15" FontWeight="Bold" Foreground="White" TextAlignment="Center" />
+                                                <TextBlock x:Name="TvPreviewSubtitleText" Text="{t:T 'PRESS ANY BUTTON'}" FontSize="15" FontWeight="Bold" Foreground="White" TextAlignment="Center" />
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -610,14 +610,14 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,10">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Topluluk Oyun Yamaları (0 ms Gecikme)" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{t:T 'Community Game Patches (0 ms Delay)'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <CheckBox x:Name="CheckCommunityPatches" Content="Aktif" IsChecked="True" Checked="OnPatchToggleChanged" Unchecked="OnPatchToggleChanged" Foreground="{DynamicResource successBrush}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Cursor="Hand" />
+                                            <CheckBox x:Name="CheckCommunityPatches" Content="{t:T 'Active'}" IsChecked="True" Checked="OnPatchToggleChanged" Unchecked="OnPatchToggleChanged" Foreground="{DynamicResource successBrush}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Cursor="Hand" />
                                             <Border Background="{DynamicResource successSoftBrush}" CornerRadius="10" Padding="8,3">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Ellipse Width="6" Height="6" Fill="{DynamicResource successBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="%100 İnsan Çevirisi" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{t:T '100% Human Translation'}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Border>
                                         </StackPanel>
@@ -628,23 +628,23 @@
                                         <Button Style="{StaticResource RowButton}" Click="OnGameShortcut">
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Oynadığın oyun" FontSize="14" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'The game you are playing'}" FontSize="14" VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                    <TextBlock x:Name="GameSelectText" Text="Otomatik" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="GameSelectText" Text="{t:T 'Automatic'}" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
                                                 </StackPanel>
                                             </Grid>
                                         </Button>
                                     </Border>
-                                    <TextBlock Text="Otomatik'te oyun ilk birkaç cümleden anlaşılır. Oyunu seçersen çeviri ilk cümleden itibaren paketten gelir." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                    <TextBlock Text="{t:T 'On Automatic the game is recognized from its first few lines. If you pick the game, translations come from its pack from the very first line.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                                     <!-- Ortak havuz (CouchSubs): pakette olmayan satırlar yeni paketler için anonim gönderilir -->
-                                    <CheckBox x:Name="SharePoolCheck" Content="Pakette olmayan satırları ortak havuza gönder" Checked="OnSharePool" Unchecked="OnSharePool" Margin="0,0,0,4" Cursor="Hand" />
-                                    <TextBlock Text="Yeni oyun paketleri bunlardan hazırlanır. Yalnız oyundaki İngilizce satırın metni ve PS5'te çalışan oyunun adı gider; adın, PSN hesabın ya da IP adresin gitmez. Kapatınca bekleyen satırlar da silinir." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="SharePoolCheck" Content="{t:T 'Send lines that are not in a pack to the shared pool'}" Checked="OnSharePool" Unchecked="OnSharePool" Margin="0,0,0,4" Cursor="Hand" />
+                                    <TextBlock Text="{t:T 'New game packs are made from these. Only the text of the English line in the game and the name of the game running on the PS5 are sent; your name, PSN account and IP address are not. Turning this off also deletes the lines waiting to be sent.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                                     <!-- Desteklenen Oyunlar ve Canlı Yama Durumu Metni -->
                                     <Border Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
-                                        <TextBlock x:Name="PatchStatusText" Text="Desteklenen Oyunlar taranıyor..." FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="PatchStatusText" Text="{t:T 'Scanning supported games...'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource accentTextBrush}" TextWrapping="Wrap" />
                                     </Border>
 
                                     <!-- Aksiyon Butonları (Otomatik Tara & İçe Aktar) -->
@@ -653,16 +653,16 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Content="Paketleri Tara ve Güncelle" Click="OnScanPatchesClick" Style="{StaticResource PrimaryButton}" Padding="14,6" FontSize="13" FontWeight="SemiBold" Margin="0,0,8,0" ToolTip="Hem yerel diskteki paketleri (%LOCALAPPDATA%\GameTranslator\packs) hem de resmi depodaki en güncel paketleri otomatik tarar ve eşler" />
-                    <Button Grid.Column="1" Content="Yama Yükle (.json, .srt)" Click="OnImportPatchClick" Style="{StaticResource PillButton}" FontWeight="SemiBold" ToolTip="Kendi hazırladığınız veya indirdiğiniz özel yama dosyasını içeri aktarın" />
+                                        <Button Grid.Column="0" Content="{t:T 'Scan and Update Packs'}" Click="OnScanPatchesClick" Style="{StaticResource PrimaryButton}" Padding="14,6" FontSize="13" FontWeight="SemiBold" Margin="0,0,8,0" ToolTip="{t:T 'Scans and matches both the packs on this disk (%LOCALAPPDATA%\\GameTranslator\\packs) and the latest packs in the official repository'}" />
+                    <Button Grid.Column="1" Content="{t:T 'Load a Patch (.json, .srt)'}" Click="OnImportPatchClick" Style="{StaticResource PillButton}" FontWeight="SemiBold" ToolTip="{t:T 'Import a patch file you made or downloaded'}" />
                                     </Grid>
 
-                                    <TextBlock Text="Yamada kayıtlı olan replikler oyun esnasında otomatik tanınır ve 0 milisaniyede televizyonunuza yansıtılır. Yamada olmayan yan diyaloglar seçtiğiniz yapay zeka motoruyla tamamlanır." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{t:T 'Lines that are in a patch are recognized automatically while you play and reach your TV in 0 milliseconds. Side dialogue that is not in the patch is translated by the AI engine you choose.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Yapay Zeka &amp; Çeviri Motoru Seçimi" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,4" />
-                            <TextBlock Text="Yamada yer almayan replikler için kullanılacak çeviri motorunu belirleyin." Style="{StaticResource HintText}" FontSize="13" Margin="0,0,0,12" />
+                            <TextBlock Text="{t:T 'AI &amp; Translation Engine'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,4" />
+                            <TextBlock TextWrapping="Wrap" Text="{t:T 'Choose the translation engine for lines that are not in a patch.'}" Style="{StaticResource HintText}" FontSize="13" Margin="0,0,0,12" />
 
                             <!-- Model 1: DirectML Yerel Model -->
                             <Border x:Name="BorderDirectMl" Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="8" Padding="14" Margin="0,0,0,10"
@@ -670,15 +670,15 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,6">
                                         <RadioButton x:Name="RadioModelDirectMl" GroupName="TranslationModelGroup" Checked="OnModelSelected"
-                                                     Content="Donanım Hızlandırmalı Yerel Yapay Zeka (DirectML)" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" IsChecked="True" Cursor="Hand" />
+                                                     Content="{t:T 'Hardware-Accelerated Local AI (DirectML)'}" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" IsChecked="True" Cursor="Hand" />
                                         <Border x:Name="BadgeDirectMl" HorizontalAlignment="Right" Background="{DynamicResource successSoftBrush}" CornerRadius="10" Padding="8,2">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="5" Height="5" Fill="{DynamicResource successBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="Aktif / Seçili" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Active / Selected'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="Bilgisayarınızın ekran kartını (DirectML) ve CPU'sunu kullanarak tamamen çevrimdışı, sıfır gecikmeli çeviri yapar. Kota ve internet gerektirmez."
+                                    <TextBlock Text="{t:T 'Translates fully offline with no delay, using your computer\'s graphics card (DirectML) and CPU. No quota and no internet needed.'}"
                                                FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,0" />
                                 </StackPanel>
                             </Border>
@@ -689,26 +689,26 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,6">
                                         <RadioButton x:Name="RadioModelGemini" GroupName="TranslationModelGroup" Checked="OnModelSelected"
-                                                     Content="Google Gemini (en iyi çeviri kalitesi)" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" Cursor="Hand" />
+                                                     Content="{t:T 'Google Gemini (best translation quality)'}" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" Cursor="Hand" />
                                         <Border x:Name="BadgeGemini" HorizontalAlignment="Right" Background="{DynamicResource successSoftBrush}" CornerRadius="10" Padding="8,2" Visibility="Collapsed">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="5" Height="5" Fill="{DynamicResource successBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="Aktif / Seçili" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Active / Selected'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="Oyun jargonu, sokak ağzı ve diyaloglarda insan düzeyinde en akıcı Türkçe altyazı deneyimini sunar." FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,8" />
+                                    <TextBlock Text="{t:T 'Gives the most fluent, human-level Turkish subtitles for game jargon, slang and dialogue.'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,8" />
                                     <Grid Margin="22,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <PasswordBox x:Name="GeminiKeyInput" MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                    <Button Grid.Column="1" Content="Kaydet ve Aktif Et" Click="OnGeminiSave" Style="{StaticResource PillButton}" FontWeight="Bold" />
+                    <Button Grid.Column="1" Content="{t:T 'Save and Activate'}" Click="OnGeminiSave" Style="{StaticResource PillButton}" FontWeight="Bold" />
                                     </Grid>
                                     <TextBlock Margin="22,0,0,0">
                                         <Hyperlink NavigateUri="https://aistudio.google.com/apikey" RequestNavigate="OnHyperlink">
-                                            <Run Text="Ücretsiz Google Gemini API anahtarı alın " Foreground="{DynamicResource accentBrush}" FontSize="13" />
+                                            <Run Text="{t:T 'Get a free Google Gemini API key'}" Foreground="{DynamicResource accentBrush}" FontSize="13" />
                                         </Hyperlink>
                                     </TextBlock>
                                 </StackPanel>
@@ -720,26 +720,26 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,6">
                                         <RadioButton x:Name="RadioModelDeepL" GroupName="TranslationModelGroup" Checked="OnModelSelected"
-                                                     Content="DeepL API (Resmi Servis)" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" Cursor="Hand" />
+                                                     Content="{t:T 'DeepL API (Official Service)'}" FontWeight="Bold" FontSize="13" Foreground="White" VerticalAlignment="Center" Cursor="Hand" />
                                         <Border x:Name="BadgeDeepL" HorizontalAlignment="Right" Background="{DynamicResource successSoftBrush}" CornerRadius="10" Padding="8,2" Visibility="Collapsed">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="5" Height="5" Fill="{DynamicResource successBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="Aktif / Seçili" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{t:T 'Active / Selected'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource successBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="Resmi DeepL REST API hesabınız ile profesyonel altyazı çevirisi." FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,8" />
+                                    <TextBlock Text="{t:T 'Professional subtitle translation with your official DeepL REST API account.'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,8" />
                                     <Grid Margin="22,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <PasswordBox x:Name="DeepLKeyInput" MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                    <Button Grid.Column="1" Content="Kaydet ve Aktif Et" Click="OnDeepLSave" Style="{StaticResource PillButton}" FontWeight="Bold" />
+                    <Button Grid.Column="1" Content="{t:T 'Save and Activate'}" Click="OnDeepLSave" Style="{StaticResource PillButton}" FontWeight="Bold" />
                                     </Grid>
                                     <TextBlock Margin="22,0,0,0">
                                         <Hyperlink NavigateUri="https://www.deepl.com/pro-api" RequestNavigate="OnHyperlink">
-                                            <Run Text="Ücretsiz DeepL API anahtarı alın " Foreground="{DynamicResource accentBrush}" FontSize="13" />
+                                            <Run Text="{t:T 'Get a free DeepL API key'}" Foreground="{DynamicResource accentBrush}" FontSize="13" />
                                         </Hyperlink>
                                     </TextBlock>
                                 </StackPanel>
@@ -750,24 +750,24 @@
                         <!-- 4. SEKME: BAĞLANTI & SİSTEM                                -->
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelSystem" Visibility="Collapsed">
-                            <TextBlock Text="Konsol, Giriş Kaynağı ve Ağ Bağlantıları" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12" />
+                            <TextBlock Text="{t:T 'Console, Video Source and Network Connections'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12" />
 
                             <!-- GÖRÜNTÜ VE VİDEO GİRİŞ KAYNAĞI SEÇİMİ (Remote Play / Capture Card / OBS) -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,8">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Görüntü Giriş Kaynağı" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{t:T 'Video Source'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                         </StackPanel>
-                                        <TextBlock Text="OBS &amp; Capture Card Destekli" FontSize="12" FontFamily="Consolas" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Works with OBS &amp; Capture Cards'}" FontSize="12" FontFamily="Consolas" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
 
-                                    <TextBlock Text="Oyun görüntüsünün nereden okunacağını seçin. Capture Card veya OBS kullanıyorsanız PS5 Remote Play'e gerek kalmaz." FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                    <TextBlock Text="{t:T 'Choose where the game picture is read from. With a capture card or OBS you do not need PS5 Remote Play.'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,10" TextWrapping="Wrap" />
 
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                         <RadioButton x:Name="SourceRadioRemotePlay" Content="PS5 Remote Play" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" IsChecked="True" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
-                                        <RadioButton x:Name="SourceRadioCaptureCard" Content="Yakalama Kartı" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
-                                        <RadioButton x:Name="SourceRadioDesktop" Content="Masaüstü / OBS" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
+                                        <RadioButton x:Name="SourceRadioCaptureCard" Content="{t:T 'Capture Card'}" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
+                                        <RadioButton x:Name="SourceRadioDesktop" Content="{t:T 'Desktop / OBS'}" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" Cursor="Hand" />
                                         <RadioButton x:Name="SourceRadioXbox" Content="Xbox" GroupName="VideoSourceGroup" Checked="OnVideoSourceChanged" Foreground="White" FontSize="13" VerticalAlignment="Center" Cursor="Hand" />
                                     </StackPanel>
 
@@ -775,29 +775,29 @@
                                     <Border x:Name="SourceXboxCard" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">
                                         <StackPanel>
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock x:Name="XboxWindowStatus" Text="Xbox bağlanmadı" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,80,0" />
-                                                <Button Content="Rehber" Click="OnOpenXboxGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
+                                                <TextBlock x:Name="XboxWindowStatus" Text="{t:T 'Xbox not connected'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,80,0" />
+                                                <Button Content="{t:T 'Guide'}" Click="OnOpenXboxGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
                                             </Grid>
 
                                             <!-- Varsayılan yol: Xbox ev yayını -->
                                             <StackPanel x:Name="XboxBuiltInPanel">
                                                 <TextBlock x:Name="XboxSteps" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                                           Text="Bir kez: Microsoft hesabınla giriş yap ve Xbox'ını seç. Sonraki seferlerde yalnızca çeviriyi başlatırsın; uygulama konsola kendisi bağlanır, pencere açılmaz." />
+                                                           Text="{t:T 'Once: sign in with your Microsoft account and choose your Xbox. After that you only start translating; the app connects to the console by itself and no window opens.'}" />
 
                                                 <!-- 1) Microsoft girişi (cihaz kodu) -->
                                                 <StackPanel x:Name="XboxLoginPanel" Margin="0,8,0,0">
-                                                    <Button x:Name="XboxLoginButton" Content="Microsoft hesabıyla giriş yap" Click="OnXboxLogin" Style="{StaticResource TintButton}" HorizontalAlignment="Left" />
+                                                    <Button x:Name="XboxLoginButton" Content="{t:T 'Sign in with a Microsoft account'}" Click="OnXboxLogin" Style="{StaticResource TintButton}" HorizontalAlignment="Left" />
                                                     <StackPanel x:Name="XboxCodePanel" Visibility="Collapsed" Margin="0,8,0,0">
                                                         <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                                                   Text="Tarayıcıda açılan Microsoft sayfasına bu kodu yaz ve hesabınla onayla. Parolanı Microsoft'a girersin; uygulama onu görmez." />
+                                                                   Text="{t:T 'Type this code on the Microsoft page that opened in your browser and approve with your account. You enter your password at Microsoft; the app never sees it.'}" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="6" Padding="14,6">
                                                                 <TextBlock x:Name="XboxCodeText" Text="--------" FontFamily="Consolas" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
                                                             </Border>
-                                                            <Button Content="Kodu kopyala" Click="OnXboxCopyCode" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                            <Button Content="Sayfayı yeniden aç" Click="OnXboxOpenLoginPage" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                            <Button Content="{t:T 'Copy the code'}" Click="OnXboxCopyCode" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                            <Button Content="{t:T 'Open the page again'}" Click="OnXboxOpenLoginPage" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                                         </StackPanel>
-                                                        <TextBlock x:Name="XboxCodeHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0" Text="Onayın bekleniyor… Kod 15 dakika geçerli." />
+                                                        <TextBlock x:Name="XboxCodeHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0" Text="{t:T 'Waiting for your approval… The code is valid for 15 minutes.'}" />
                                                     </StackPanel>
                                                 </StackPanel>
 
@@ -809,19 +809,19 @@
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
                                                         <ComboBox x:Name="XboxConsoleBox" SelectionChanged="OnXboxConsoleSelected" MinHeight="30" FontSize="13" />
-                                                        <Button Grid.Column="1" Content="Konsolları yenile" Click="OnXboxRefreshConsoles" Style="{StaticResource PillButton}" Margin="8,0,0,0" />
+                                                        <Button Grid.Column="1" Content="{t:T 'Refresh consoles'}" Click="OnXboxRefreshConsoles" Style="{StaticResource PillButton}" Margin="8,0,0,0" />
                                                     </Grid>
                                                     <TextBlock x:Name="XboxConsoleHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
-                                                    <Button Content="Hesabı unut" Click="OnXboxForget" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Başka bir Microsoft hesabı kullanacaksan. Oturum bu bilgisayardan silinir." />
+                                                    <Button Content="{t:T 'Forget the account'}" Click="OnXboxForget" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="{t:T 'For when you want to use a different Microsoft account. The session is deleted from this computer.'}" />
                                                 </StackPanel>
                                             </StackPanel>
 
                                             <!-- İkinci yol: kullanıcının kendi açtığı pencere -->
-                                            <CheckBox x:Name="XboxExternalCheck" Content="Kendi açtığım pencereyi kullan (Xbox uygulaması ya da tarayıcı)" Checked="OnXboxExternal" Unchecked="OnXboxExternal" Margin="0,8,0,0" FontSize="12" />
+                                            <CheckBox x:Name="XboxExternalCheck" Content="{t:T 'Use a window I open myself (Xbox app or browser)'}" Checked="OnXboxExternal" Unchecked="OnXboxExternal" Margin="0,8,0,0" FontSize="12" />
                                             <StackPanel x:Name="XboxExternalPanel" Visibility="Collapsed" Margin="0,6,0,0">
                                                 <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                                           Text="Oyunu Xbox uygulamasında ya da tarayıcıda (xbox.com/play) kendin açarsın; uygulama o pencereyi bulup okur. Pencereyi simge durumuna küçültme ve başka pencerenin arkasında bırakma: tarayıcılar görünmeyen pencereyi çizmeyi bırakabilir." />
-                                                <Button Content="Yeniden ara" Click="OnRefreshXbox" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                                           Text="{t:T 'You open the game yourself in the Xbox app or in a browser (xbox.com/play); the app finds that window and reads it. Do not minimize the window or leave it behind another window: browsers may stop drawing a window that is not visible.'}" />
+                                                <Button Content="{t:T 'Search again'}" Click="OnRefreshXbox" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -829,13 +829,13 @@
                                     <Border x:Name="SourceWindowPickerCard" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">
                                         <StackPanel>
                                             <Grid Margin="0,0,0,6">
-                                                <TextBlock Text="Hedef Pencere veya Ekran:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
-                        <Button Content="Pencereleri Yenile" Click="OnRefreshWindows" HorizontalAlignment="Right" Style="{StaticResource PillButton}" />
+                                                <TextBlock Text="{t:T 'Target window or screen:'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                        <Button Content="{t:T 'Refresh Windows'}" Click="OnRefreshWindows" HorizontalAlignment="Right" Style="{StaticResource PillButton}" />
                                             </Grid>
                                             <ComboBox x:Name="SourceWindowComboBox" SelectionChanged="OnSourceWindowSelected" MinHeight="30" FontSize="13">
-                                                <ComboBoxItem Content="Tüm Masaüstü / Ana Ekran" Tag="" IsSelected="True" />
+                                                <ComboBoxItem Content="{t:T 'Whole Desktop / Main Display'}" Tag="" IsSelected="True" />
                                             </ComboBox>
-                                            <TextBlock Text="OBS kullanıyorsanız: OBS'te 'Tam Ekran Projektör' veya 'Pencere Projektörü' açıp listeden seçebilirsiniz." FontSize="12" Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="{t:T 'If you use OBS: open a \'Fullscreen Projector\' or \'Windowed Projector\' in OBS and pick it from the list.'}" FontSize="12" Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -851,7 +851,7 @@
                                         </StackPanel>
                                         <TextBlock Text="1080p 60 FPS" HorizontalAlignment="Right" FontSize="12" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock Text="PS5 konsolunuzda Remote Play etkinleştirilmiş olmalıdır. Kumandanızın TV'den kopmaması için bilgisayar arka planda 2. bir PSN hesabı ile bağlanır."
+                                    <TextBlock Text="{t:T 'Remote Play must be turned on on your PS5. So that your controller stays connected to the TV, the computer connects in the background with a second PSN account.'}"
                                                FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
@@ -862,11 +862,11 @@
                                     <Grid Margin="0,0,0,6">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource GlyphText}" FontSize="15" Foreground="{DynamicResource successBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="Akıllı TV &amp; GameTranslator" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                                            <TextBlock Text="{t:T 'Smart TV &amp; GameTranslator'}" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <TextBlock Text="Port 8787 (SSE)" HorizontalAlignment="Right" FontSize="12" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock Text="TCL / Android TV (APK), LG webOS (IPK) ve Samsung Tizen (WGT) paketleri TV'nize yüklendiğinde otomatik olarak bilgisayarınıza bağlanır."
+                                    <TextBlock Text="{t:T 'Once the TCL / Android TV (APK), LG webOS (IPK) or Samsung Tizen (WGT) package is installed on your TV, it connects to your computer automatically.'}"
                                                FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
@@ -880,20 +880,20 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,14,0">
                                         <Grid Margin="0,0,0,6">
-                                            <TextBlock Text="TV'm desteklenmiyor: ikinci ekran" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
-                                            <Button Content="Rehber" Click="OnOpenSecondScreenGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{t:T 'My TV is not supported: second screen'}" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                                            <Button Content="{t:T 'Guide'}" Click="OnOpenSecondScreenGuide" Style="{StaticResource PillButton}" HorizontalAlignment="Right" />
                                         </Grid>
                                         <TextBlock FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                                   Text="TV'ne GameTranslator kurulamıyorsa çeviriyi bir telefonda ya da tablette büyük yazıyla göster: cihaz bu bilgisayarla aynı Wi-Fi'deyken kameradan QR kodu okut ya da adresi tarayıcıya yaz, cihazı TV'nin önüne koy. Kurulum gerekmez; sayfa bu uygulamadan gelir, internete çıkılmaz." />
+                                                   Text="{t:T 'If GameTranslator cannot be installed on your TV, show the translation in large text on a phone or tablet: with the device on the same Wi-Fi as this computer, scan the QR code with its camera or type the address into its browser, then put the device in front of the TV. Nothing to install; the page comes from this app and nothing goes out to the internet.'}" />
                                         <Grid Margin="0,8,0,0">
                                             <TextBlock x:Name="SecondScreenUrlText" Text="http://…:8787/ekran" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0" />
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                <Button Content="Kopyala" Click="OnCopySecondScreen" Style="{StaticResource PillButton}" Margin="0,0,6,0" />
-                                                <Button Content="Burada aç" Click="OnOpenSecondScreen" Style="{StaticResource PillButton}" ToolTip="Sayfayı bu bilgisayarın tarayıcısında açar (denemek ya da ikinci monitörde göstermek için)." />
+                                                <Button Content="{t:T 'Copy'}" Click="OnCopySecondScreen" Style="{StaticResource PillButton}" Margin="0,0,6,0" />
+                                                <Button Content="{t:T 'Open here'}" Click="OnOpenSecondScreen" Style="{StaticResource PillButton}" ToolTip="{t:T 'Opens the page in this computer\'s browser (to try it out or to show it on a second monitor).'}" />
                                             </StackPanel>
                                         </Grid>
                                         <TextBlock x:Name="SecondScreenHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                   Text="Altyazı çeviri açıkken görünür. Telefonunda GameTranslator varsa ana ekranındaki &quot;Bilgisayarın altyazısını göster&quot; ile adres yazmadan da bağlanır." />
+                                                   Text="{t:T 'Subtitles appear while translation is on. If GameTranslator is on your phone, &quot;Show the computer\'s subtitles&quot; on its home screen connects without typing the address.'}" />
                                     </StackPanel>
                                     <Border Grid.Column="1" Background="White" CornerRadius="6" Padding="6" VerticalAlignment="Center">
                                         <Image x:Name="SecondScreenQr" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor" />
@@ -905,14 +905,14 @@
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,8">
-                                        <TextBlock Text="Ekranı çevir kısayolu" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Translate-the-screen shortcut'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <Border HorizontalAlignment="Right" Background="{DynamicResource textTertiaryBrush}" CornerRadius="4" Padding="6,2">
                                             <TextBlock Text="Num 9 / Alt+T" FontFamily="Consolas" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource textPrimaryBrush}" />
                                         </Border>
                                     </Grid>
                                     <Grid>
                                         <TextBlock x:Name="ObsText" Text="OBS overlay: http://localhost:8787/obs" FontSize="13" FontFamily="Consolas" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
-                    <Button Content="Kopyala" HorizontalAlignment="Right" Click="OnCopyObs" Style="{StaticResource PillButton}" />
+                    <Button Content="{t:T 'Copy'}" HorizontalAlignment="Right" Click="OnCopyObs" Style="{StaticResource PillButton}" />
                                     </Grid>
                                 </StackPanel>
                             </Border>
@@ -922,7 +922,7 @@
                         <!-- 5. SEKME: HIZLI REHBER                                     -->
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelGuide" Visibility="Collapsed">
-                            <TextBlock Text="Nasıl Kullanılır? (Hızlı Rehber)" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12" />
+                            <TextBlock Text="{t:T 'How to Use (Quick Guide)'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12" />
 
                             <!-- 1. PS5 & TV -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,8">
@@ -936,7 +936,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="PS5 &amp; TV" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="PS5 konsolunuzu açın ve TV'deki HDMI portuna geçin. PS5 doğrudan TV'ye bağlı kalır." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'Turn on your PS5 and switch the TV to its HDMI input. The PS5 stays connected directly to the TV.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -952,8 +952,8 @@
                                         <TextBlock Text="2" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="TV Uygulaması" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="TV'nizde GameTranslator uygulamasını açın. Bilgisayara aynı Wi-Fi üzerinden otomatik olarak bağlanır." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'TV App'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
+                                        <TextBlock Text="{t:T 'Open the GameTranslator app on your TV. It connects to the computer automatically over the same Wi-Fi.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -969,8 +969,8 @@
                                         <TextBlock Text="3" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Okuma Alanı" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="Oyununuzun altyazı konumuna göre 'Oyun Okuma Alanı' sekmesinden hazır şablon seçin veya mavi kutuyu ayarlayın." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'Reading Area'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
+                                        <TextBlock Text="{t:T 'Depending on where your game shows its subtitles, pick a preset in the \'Reading Area\' tab or adjust the blue box.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -986,8 +986,8 @@
                                         <TextBlock Text="4" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Başlat" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="Ana ekrandaki mavi '▶ Çeviriyi Başlat' butonuna tıklayın. Konsol görüntüsü taranıp altyazılar TV'ye Türkçe olarak yansır." FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'Start'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
+                                        <TextBlock Text="{t:T 'Click the blue \'▶ Start Translation\' button on the home screen. The console picture is scanned and the subtitles appear translated on the TV.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1003,117 +1003,117 @@
                                         <TextBlock Text="5" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="TV Görünümü" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="Altyazı rengini (sarı/beyaz), boyutunu ve konumunu zevkinize göre ayarlayın; TV ekranına anında yansır!" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'TV Appearance'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
+                                        <TextBlock Text="{t:T 'Set the subtitle color (yellow/white), size and position to your taste; the TV shows the change at once!'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
                             <!-- ===== Xbox rehberi (deneysel) ===== -->
                             <Grid x:Name="XboxGuideSection" Margin="0,18,0,8">
-                                <TextBlock Text="Xbox ile Kullanım" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'Using with Xbox'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
                                 <Border HorizontalAlignment="Right" Background="{DynamicResource accentSoftBrush}" CornerRadius="9" Padding="8,2" VerticalAlignment="Center">
                                     <TextBlock Text="BETA" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
                                 </Border>
                             </Grid>
                             <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="PS5'teki gibi: bir kez Microsoft hesabınla girip Xbox'ını seçersin, sonra yalnızca çeviriyi başlatırsın. Uygulama konsola kendisi bağlanır (Xbox'ın ev yayını, yani konsoldan uzaktan oynatma) ve oyun görüntüsünü oradan okur; pencere açılmaz. Giriş ve oynatıcı hesapsız sınandı; gerçek bir Xbox'ta henüz denenmedi. Çalışmayan bir şey olursa altyazi.log dosyasını paylaş." />
+                                       Text="{t:T 'Just like on PS5: you sign in once with your Microsoft account and choose your Xbox, then you only start translating. The app connects to the console by itself (Xbox home streaming, that is, remote play from the console) and reads the game picture from there; no window opens. Sign-in and the player were tested without an account; it has not been tried on a real Xbox yet. If something does not work, share the altyazi.log file.'}" />
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="1 · Xbox'ı hazırla (bir kez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '1 · Prepare the Xbox (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › &quot;Uzak özellikleri etkinleştir&quot;i aç. Güç seçeneklerinde &quot;Uyku&quot; modunu seç (&quot;Kapat (enerji tasarrufu)&quot; seçiliyken uzaktan bağlanılamaz). Konsol ve bilgisayar aynı ağda olsun." />
+                                               Text="{t:T 'On the Xbox, go to Settings › Devices &amp; connections › Remote features and turn on &quot;Enable remote features&quot;. Under Power options choose &quot;Sleep&quot; (you cannot connect remotely while &quot;Shutdown (energy saving)&quot; is selected). Keep the console and the computer on the same network.'}" />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="2 · Microsoft hesabınla giriş yap (bir kez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '2 · Sign in with your Microsoft account (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Bağlantı sekmesinde görüntü kaynağı olarak &quot;Xbox&quot;ı seç ve &quot;Microsoft hesabıyla giriş yap&quot;a bas. Uygulama 8 karakterlik bir kod gösterir ve tarayıcıda Microsoft'un sayfasını açar; kodu oraya yazıp konsoldaki hesabınla onayla. Onaylayınca uygulama kendiliğinden devam eder." />
+                                               Text="{t:T 'In the Connection tab choose &quot;Xbox&quot; as the video source and press &quot;Sign in with a Microsoft account&quot;. The app shows an 8-character code and opens Microsoft\'s page in your browser; type the code there and approve with the account you use on the console. Once you approve, the app continues by itself.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Parolanı Microsoft'a kendi tarayıcında girersin; uygulama onu görmez. Oturum bu bilgisayarda şifreli saklanır ve &quot;Hesabı unut&quot; ile silinir." />
-                                    <Button Content="Bağlantı sekmesini aç" Click="OnOpenXboxSource" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                               Text="{t:T 'You enter your password at Microsoft in your own browser; the app never sees it. The session is stored encrypted on this computer and &quot;Forget the account&quot; deletes it.'}" />
+                                    <Button Content="{t:T 'Open the Connection tab'}" Click="OnOpenXboxSource" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="3 · Xbox'ını seç (bir kez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '3 · Choose your Xbox (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Girişten sonra hesabındaki konsollar listelenir. Tek konsol varsa kendiliğinden seçilir; birden çoksa listeden seç. Soluk görünen konsolda uzak özellikler kapalıdır (1. adım). Konsol listede yoksa konsolda aynı Microsoft hesabıyla oturum açtığından emin ol ve &quot;Konsolları yenile&quot;ye bas." />
+                                               Text="{t:T 'After you sign in, the consoles on your account are listed. If there is only one it is chosen automatically; if there are several, pick one from the list. A console shown dimmed has remote features turned off (step 1). If the console is not in the list, make sure you are signed in on the console with the same Microsoft account and press &quot;Refresh consoles&quot;.'}" />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="4 · Her seferinde: yalnızca çeviriyi başlat" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '4 · Every time: just start translating'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Oyunda altyazıları aç ve ana ekrandan çeviriyi başlat. Uygulama konsola bağlanır (ilk bağlantı yarım dakikayı bulabilir), TV'de GameTranslator'ı açıp Xbox'ın HDMI girişini seçersin. Çeviriyi durdurunca bağlantı kapanır. Bağlantı koparsa uygulama 5 saniyede bir yeniden dener." />
+                                               Text="{t:T 'Turn on subtitles in the game and start translating from the home screen. The app connects to the console (the first connection can take half a minute); on the TV, open GameTranslator and select the Xbox\'s HDMI input. Stopping the translation closes the connection. If the connection drops, the app retries every 5 seconds.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Bilgisayar ekranında da görmek istersen TV Görünümü sekmesinde &quot;PC Ekranında Altyazı&quot;yı aç." />
+                                               Text="{t:T 'To see it on the computer screen too, turn on &quot;Subtitles on the PC Screen&quot; in the TV Appearance tab.'}" />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="Bilmen gerekenler" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'Good to know'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="• Bu yol kendi konsolundan yayındır; bulut oyunları (Xbox Cloud Gaming) Türkiye'de açık değil.&#x0a;• Xbox çalışan oyunun adını bildirmez: hazır Türkçe paketi kullanmak için oyunu ana ekrandaki &quot;Oyun&quot; satırından elle seç.&#x0a;• Uygulamaya gelen görüntü TV'dekinden biraz geride olur; çeviri de o kadar geç gelir.&#x0a;• Yayın görüntüsü sıkıştırılmıştır; küçük altyazıda okuma PS5'tekinden zayıf olabilir. Oyunda altyazı boyutunu büyüt.&#x0a;• Yayın sırasında TV'deki kumandanın çalışmaya devam edip etmediğini henüz denemedik.&#x0a;• Yakalama kartın varsa Xbox'ın HDMI'ını ona bağlayıp kaynak olarak &quot;Yakalama Kartı&quot;nı seçmek daha temiz ve gecikmesizdir.&#x0a;• Telefon uygulamasında da Xbox desteği var (Beta); ayrıntısı telefondaki rehberde." />
+                                               Text="{t:T '• This path streams from your own console; cloud games (Xbox Cloud Gaming) are not available in Turkey.&#x0a;• Xbox does not report the name of the running game: to use a ready-made Turkish pack, pick the game by hand from the &quot;Game&quot; row on the home screen.&#x0a;• The picture reaching the app is slightly behind the TV; the translation arrives that much later.&#x0a;• The stream picture is compressed; small subtitles may be read less reliably than on PS5. Increase the subtitle size in the game.&#x0a;• We have not yet tested whether the controller on the TV keeps working during streaming.&#x0a;• If you have a capture card, connecting the Xbox\'s HDMI to it and choosing &quot;Capture Card&quot; as the source is cleaner and has no delay.&#x0a;• The phone app also supports Xbox (Beta); see the guide on the phone for details.'}" />
                                 </StackPanel>
                             </Border>
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10">
                                 <StackPanel>
-                                    <TextBlock Text="Sorun olursa" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T 'If something goes wrong'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="&quot;Yeniden deneniyor&quot; yazıp bağlanmıyor: konsol &quot;Uyku&quot; modunda mı, uzak özellikler açık mı, konsol ile bilgisayar aynı ağda mı? Durumun yanındaki açıklama Xbox'ın verdiği sebebi gösterir." />
+                                               Text="{t:T 'It says &quot;Retrying&quot; and does not connect: is the console in &quot;Sleep&quot; mode, are remote features on, are the console and the computer on the same network? The note next to the status shows the reason the Xbox gave.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Giriş tamamlanmıyor: kod 15 dakika geçerlidir; süresi dolduysa &quot;Microsoft hesabıyla giriş yap&quot;a yeniden bas. Sayfa açılmadıysa &quot;Sayfayı yeniden aç&quot;ı kullan." />
+                                               Text="{t:T 'Sign-in does not finish: the code is valid for 15 minutes; if it has expired, press &quot;Sign in with a Microsoft account&quot; again. If the page did not open, use &quot;Open the page again&quot;.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Bağlı ama çeviri yok: oyunun altyazıları açık mı? Okuma Alanı sekmesindeki canlı görüntüde altyazı mavi kutunun içinde mi?" />
+                                               Text="{t:T 'Connected but no translation: are the game\'s subtitles on? In the live picture in the Reading Area tab, are the subtitles inside the blue box?'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Hiç bağlanamıyorsan yedek yol: Bağlantı sekmesinde &quot;Kendi açtığım pencereyi kullan&quot;ı işaretle; oyunu Xbox uygulamasında ya da tarayıcıda kendin açarsın, uygulama o pencereyi bulur (pencere görünür kalmalı)." />
+                                               Text="{t:T 'If you cannot connect at all, the fallback: tick &quot;Use a window I open myself&quot; in the Connection tab; you open the game yourself in the Xbox app or a browser and the app finds that window (the window must stay visible).'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Yanlış oyunun çevirileri geliyor: ana ekrandaki &quot;Oyun&quot; satırından doğru oyunu seç ya da &quot;Otomatik&quot;e al." />
+                                               Text="{t:T 'Translations from the wrong game show up: pick the right game from the &quot;Game&quot; row on the home screen, or set it to &quot;Automatic&quot;.'}" />
                                 </StackPanel>
                             </Border>
 
                             <!-- ===== TV'm desteklenmiyor: ikinci ekran ve diğer yollar ===== -->
                             <Grid x:Name="SecondScreenGuideSection" Margin="0,18,0,8">
-                                <TextBlock Text="TV'm Desteklenmiyor" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'My TV Is Not Supported'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
                             </Grid>
                             <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="GameTranslator'ın TV uygulaması LG, Samsung ve Android TV / Google TV'ye kurulur. Başka bir TV'de (Vestel, Arçelik, Beko, Grundig'in Linux modelleri, Philips Saphi, Titan OS, eski TV'ler) çeviri oyunun üstüne yazılamaz. PS5'te de Xbox'ta da aynı çözümler geçerli:" />
+                                       Text="{t:T 'GameTranslator\'s TV app installs on LG, Samsung and Android TV / Google TV. On any other TV (Vestel, Arçelik, Beko, Grundig\'s Linux models, Philips Saphi, Titan OS, older TVs) the translation cannot be drawn over the game. The same workarounds apply on both PS5 and Xbox:'}" />
 
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="1 · İkinci ekran (önerilen, ek donanım gerekmez)" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '1 · Second screen (recommended, no extra hardware)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Çeviriyi bir telefonda ya da tablette büyük yazıyla gösterirsin, cihazı TV'nin önüne koyarsın. Oyun TV'de her zamanki gibi oynanır; gecikme olmaz." />
+                                               Text="{t:T 'You show the translation in large text on a phone or tablet and put the device in front of the TV. The game plays on the TV as usual; there is no delay.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Bağlantı sekmesindeki &quot;TV'm desteklenmiyor: ikinci ekran&quot; kartında bir QR kod ve adres var. Telefon ya da tablet bu bilgisayarla aynı Wi-Fi'deyken kameradan QR kodu okut ya da adresi tarayıcıya yaz. Kurulum gerekmez; iPhone, iPad, Android ve başka bir bilgisayar da olur." />
+                                               Text="{t:T 'The &quot;My TV is not supported: second screen&quot; card in the Connection tab has a QR code and an address. With the phone or tablet on the same Wi-Fi as this computer, scan the QR code with its camera or type the address into its browser. Nothing to install; an iPhone, iPad, Android device or another computer all work.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Sayfada yazı boyutunu A− / A+ ile ayarlarsın; ekrana dokununca düğmeler görünür. Telefonunda GameTranslator varsa ana ekranındaki &quot;Bilgisayarın altyazısını göster&quot; adres yazmadan bağlanır." />
+                                               Text="{t:T 'On the page you set the text size with A− / A+; touch the screen to show the buttons. If GameTranslator is on your phone, &quot;Show the computer\'s subtitles&quot; on its home screen connects without typing the address.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Sayfa açılmıyorsa: iki cihaz aynı ağda mı (misafir ağı olmamalı)? Windows Güvenlik Duvarı GameTranslator'a izin veriyor mu? Çeviri açık mı (altyazı yalnız çeviri sürerken gelir)?" />
+                                               Text="{t:T 'If the page does not open: are both devices on the same network (not a guest network)? Does Windows Firewall allow GameTranslator? Is translation on (subtitles only arrive while translating)?'}" />
                                 </StackPanel>
                             </Border>
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="2 · Türkçe dublaj" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '2 · Turkish dubbing'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Çeviri sesli de okunabilir: TV Görünümü sekmesinde &quot;Türkçe Dublaj&quot;ı aç. Gözünü TV'den ayırmak istemiyorsan ikinci ekranla birlikte ya da onun yerine kullan." />
+                                               Text="{t:T 'The translation can also be read aloud: turn on &quot;Turkish Dubbing&quot; in the TV Appearance tab. If you would rather not take your eyes off the TV, use it together with the second screen or instead of it.'}" />
                                 </StackPanel>
                             </Border>
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10">
                                 <StackPanel>
-                                    <TextBlock Text="3 · Bilgisayarı TV'ye bağlamak" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
+                                    <TextBlock Text="{t:T '3 · Connecting the computer to the TV'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="Bilgisayarı HDMI kablosuyla TV'ye bağlayıp oyunu bilgisayar üzerinden TV'de gösterirsin; altyazı için TV Görünümü sekmesinde &quot;PC Ekranında Altyazı&quot;yı aç. Görüntü uzaktan oynatmayla gelirse hızlı oyunlarda gecikme hissedilir." />
+                                               Text="{t:T 'You connect the computer to the TV with an HDMI cable and show the game on the TV through the computer; for subtitles, turn on &quot;Subtitles on the PC Screen&quot; in the TV Appearance tab. If the picture comes over remote play, you will feel the delay in fast games.'}" />
                                     <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="Yakalama kartın varsa konsolun HDMI'ını ona bağlayıp kaynak olarak &quot;Yakalama Kartı&quot;nı seçmek daha az gecikmeli ve daha temizdir." />
+                                               Text="{t:T 'If you have a capture card, connecting the console\'s HDMI to it and choosing &quot;Capture Card&quot; as the source gives less delay and a cleaner picture.'}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1136,7 +1136,7 @@
                         </Border>
                         <TextBlock Text="GameTranslator" Style="{StaticResource LargeTitleText}" FontSize="24" VerticalAlignment="Center" />
                     </StackPanel>
-                    <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnSettingsButton" ToolTip="Ayarlar" AutomationProperties.Name="Ayarlar">
+                    <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnSettingsButton" ToolTip="{t:T 'Settings'}" AutomationProperties.Name="Ayarlar">
                         <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource cardStrongBrush}">
                             <TextBlock Text="{x:Static c:Glyphs.Settings}" Style="{StaticResource GlyphText}" FontSize="16" HorizontalAlignment="Center" Foreground="{DynamicResource textPrimaryBrush}" />
                         </Border>
@@ -1149,7 +1149,7 @@
                     <Ellipse Width="128" Height="128" Fill="{DynamicResource cardBrush}" Stroke="{DynamicResource hairlineBrush}" StrokeThickness="1" IsHitTestVisible="False" />
                     <Button x:Name="Toggle" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center" Click="OnToggle" Cursor="Hand"
                             IsEnabled="{Binding IsStarting, Converter={StaticResource Not}}" Background="{DynamicResource accentBrush}"
-                            ToolTip="Çeviriyi başlat ya da durdur">
+                            ToolTip="{t:T 'Start or stop translating'}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Grid>
@@ -1184,8 +1184,8 @@
                         <TextBlock x:Name="ToggleGlyph" Text="{x:Static c:Glyphs.Play}" Style="{StaticResource GlyphText}" FontSize="34" Foreground="White" />
                     </Button>
                 </Grid>
-                <TextBlock x:Name="ToggleText" Text="Çeviriyi Başlat" Style="{StaticResource LargeTitleText}" FontSize="22" TextAlignment="Center" HorizontalAlignment="Center" />
-                <TextBlock x:Name="HomeHint" Text="Oyunda altyazıları aç, sonra başlat." Style="{StaticResource HintText}" FontSize="14"
+                <TextBlock x:Name="ToggleText" Text="{t:T 'Start Translation'}" Style="{StaticResource LargeTitleText}" FontSize="22" TextAlignment="Center" HorizontalAlignment="Center" />
+                <TextBlock x:Name="HomeHint" Text="{t:T 'Turn on subtitles in the game, then start.'}" Style="{StaticResource HintText}" FontSize="14"
                            TextAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,16" />
 
                 <!-- PS5 → Bilgisayar → TV -->
@@ -1205,7 +1205,7 @@
                             <TextBlock Text="PS5" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Ellipse x:Name="HomePs5Dot" Width="7" Height="7" Fill="{DynamicResource idleBrush}" Margin="0,1,5,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="HomePs5Text" Text="Eşleşmedi" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
+                                <TextBlock x:Name="HomePs5Text" Text="{t:T 'Not paired'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
                             </StackPanel>
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="13" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Top" Margin="0,15,0,0" />
@@ -1213,10 +1213,10 @@
                             <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource accentBrush}" HorizontalAlignment="Center">
                                 <TextBlock Text="&#xE7F8;" Style="{StaticResource GlyphText}" FontSize="19" HorizontalAlignment="Center" Foreground="White" />
                             </Border>
-                            <TextBlock Text="Bilgisayar" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                            <TextBlock Text="{t:T 'Computer'}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Ellipse x:Name="HomePcDot" Width="7" Height="7" Fill="{DynamicResource idleBrush}" Margin="0,1,5,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="HomePcText" Text="Hazır" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
+                                <TextBlock x:Name="HomePcText" Text="{t:T 'Ready'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
                             </StackPanel>
                         </StackPanel>
                         <TextBlock Grid.Column="3" Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="13" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Top" Margin="0,15,0,0" />
@@ -1227,7 +1227,7 @@
                             <TextBlock Text="TV" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Ellipse x:Name="HomeTvDot" Width="7" Height="7" Fill="{DynamicResource idleBrush}" Margin="0,1,5,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="HomeTvText" Text="Bağlı değil" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
+                                <TextBlock x:Name="HomeTvText" Text="{t:T 'Not connected'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -1252,8 +1252,8 @@
                 <Border Style="{StaticResource Glass}" Padding="16,14" Margin="0,0,0,14" MinHeight="84"
                         Visibility="{Binding IsRunning, Converter={StaticResource VisibleIf}}">
                     <StackPanel>
-                        <TextBlock Text="SON ÇEVİRİ" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,8" />
-                        <TextBlock Text="Oyunda altyazı çıkınca çevirisi burada ve TV'de görünür." Style="{StaticResource HintText}" FontSize="14" TextWrapping="Wrap"
+                        <TextBlock Text="{t:T 'LAST TRANSLATION'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,8" />
+                        <TextBlock Text="{t:T 'When a subtitle shows up in the game, its translation appears here and on the TV.'}" Style="{StaticResource HintText}" FontSize="14" TextWrapping="Wrap"
                                    Visibility="{Binding LastTranslation, Converter={StaticResource VisibleIf}, ConverterParameter=invert}" />
                         <TextBlock Text="{Binding LastTranslation}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" LineHeight="23"
                                    Visibility="{Binding LastTranslation, Converter={StaticResource VisibleIf}}" />
@@ -1264,23 +1264,23 @@
 
                 <!-- Çeviri kapalıyken: nasıl kullanılır -->
                 <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource VisibleIf}, ConverterParameter=invert}">
-                    <TextBlock Text="NASIL KULLANILIR" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="16,0,0,8" />
+                    <TextBlock Text="{t:T 'HOW TO USE'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource textSecondaryBrush}" Margin="16,0,0,8" />
                     <Border Style="{StaticResource Glass}" Padding="16,6" Margin="0,0,0,14">
                         <StackPanel>
                             <Grid Margin="0,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource cardStrongBrush}"><TextBlock Text="1" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                                <TextBlock Grid.Column="1" Text="Oyunda altyazıları aç." FontSize="14" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <TextBlock Grid.Column="1" Text="{t:T 'Turn on subtitles in the game.'}" FontSize="14" VerticalAlignment="Center" Margin="12,0,0,0" />
                             </Grid>
                             <Grid Margin="0,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource cardStrongBrush}"><TextBlock Text="2" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                                <TextBlock Grid.Column="1" Text="Yukarıdaki düğmeyle çeviriyi başlat." FontSize="14" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <TextBlock Grid.Column="1" Text="{t:T 'Start translating with the button above.'}" FontSize="14" VerticalAlignment="Center" Margin="12,0,0,0" />
                             </Grid>
                             <Grid Margin="0,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource cardStrongBrush}"><TextBlock Text="3" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                                <TextBlock Grid.Column="1" Text="TV'de GameTranslator'ı aç; çeviri oyunun üstünde görünür." FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <TextBlock Grid.Column="1" Text="{t:T 'Open GameTranslator on the TV; the translation appears over the game.'}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -1292,9 +1292,9 @@
                         <Button Style="{StaticResource RowButton}" Click="OnGameShortcut">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Oyun" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'Game'}" FontSize="14" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <TextBlock x:Name="HomeGameText" Text="Otomatik" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="HomeGameText" Text="{t:T 'Automatic'}" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
                                 </StackPanel>
                             </Grid>
@@ -1303,9 +1303,9 @@
                         <Button Style="{StaticResource RowButton}" Click="OnOcrShortcut">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Altyazının okunduğu yer" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'Where the subtitles are read'}" FontSize="14" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <TextBlock x:Name="HomePresetText" Text="Otomatik" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="HomePresetText" Text="{t:T 'Automatic'}" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBlock Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" />
                                 </StackPanel>
                             </Grid>
@@ -1314,7 +1314,7 @@
                         <Button Style="{StaticResource RowButton}" Click="OnDisplayShortcut">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="TV'deki görünüm" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'Appearance on the TV'}" FontSize="14" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                             </Grid>
                         </Button>
@@ -1322,7 +1322,7 @@
                         <Button Style="{StaticResource RowButton}" Click="OnGuideShortcut">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Rehber ve sorun giderme" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Text="{t:T 'Guide and troubleshooting'}" FontSize="14" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="11" Margin="8,1,0,0" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                             </Grid>
                         </Button>

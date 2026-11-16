@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // CouchSubs'tan alındı (Xbox desteği, Beta; cdbced1, yazan: Berkovant). Copyright (C) 2026 Sinan Yorulmaz ve katkıda bulunanlar.
 
+using GameTranslator.Core;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
@@ -30,11 +31,11 @@ internal sealed class XboxBridge : IDisposable
     private void EnsureStarted()
     {
         if (process is { HasExited: false }) return;
-        foreach (var item in pending.Values) item.TrySetException(new IOException("Xbox bileşeni yeniden başladı."));
+        foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox component restarted."]));
         pending.Clear();
         process?.Dispose();
         var script = Path.Combine(Folder, "bridge.cjs");
-        if (!File.Exists(script)) throw new FileNotFoundException("Xbox bileşeni bu kurulumda yok.", script);
+        if (!File.Exists(script)) throw new FileNotFoundException(Localizer.Current["The Xbox component is missing from this installation."], script);
         var executable = Path.Combine(Folder, "node.exe");
         // Kaynak koddan derlenen kopya geliştiricinin Node'unu kullanır; kurulum paketi node.exe'yi taşır.
         if (!File.Exists(executable)) executable = "node";
@@ -44,7 +45,7 @@ internal sealed class XboxBridge : IDisposable
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
         };
         info.ArgumentList.Add(script);
-        process = Process.Start(info) ?? throw new InvalidOperationException("Xbox bileşeni başlatılamadı.");
+        process = Process.Start(info) ?? throw new InvalidOperationException(Localizer.Current["The Xbox component could not be started."]);
         _ = ReadRepliesAsync(process);
         _ = process.StandardError.ReadToEndAsync();
         loadedToken = null;
@@ -74,7 +75,7 @@ internal sealed class XboxBridge : IDisposable
         {
             if (ReferenceEquals(process, running))
             {
-                foreach (var item in pending.Values) item.TrySetException(new IOException("Xbox bileşeni kapandı."));
+                foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox component closed."]));
                 pending.Clear();
             }
         }
@@ -107,7 +108,7 @@ internal sealed class XboxBridge : IDisposable
         catch (TimeoutException)
         {
             pending.TryRemove(id, out _);
-            throw new TimeoutException($"Xbox servisi '{command}' isteğine yanıt vermedi.");
+            throw new TimeoutException(Localizer.Current.Format("The Xbox service did not answer the '%@' request.", command));
         }
     }
 
@@ -132,7 +133,7 @@ internal sealed class XboxBridge : IDisposable
         process?.Dispose();
         process = null;
         loadedToken = null;
-        foreach (var item in pending.Values) item.TrySetException(new IOException("Xbox oturumu sıfırlandı."));
+        foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox session was reset."]));
         pending.Clear();
     }
 }

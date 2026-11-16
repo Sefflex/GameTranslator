@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+using GameTranslator.Core;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -165,7 +166,7 @@ public static class Registration
         if (nodeExe == null || script == null)
         {
             RemotePlayLog.Write(0, "ps5-register betiği veya node.exe bulunamadı.");
-            throw new RegistrationException(RegistrationFailure.Failed, null, "Sistemde ps5-register betiği veya node.exe bulunamadı.");
+            throw new RegistrationException(RegistrationFailure.Failed, null, Localizer.Current["The ps5-register script or node.exe was not found on this system."]);
         }
 
         string b64Account = Convert.ToBase64String(accountId);
@@ -195,14 +196,14 @@ public static class Registration
         }
         catch (Exception ex)
         {
-            throw new RegistrationException(RegistrationFailure.Failed, null, $"ps5-register başlatılamadı: {ex.Message}");
+            throw new RegistrationException(RegistrationFailure.Failed, null, Localizer.Current.Format("ps5-register could not be started: %@", ex.Message));
         }
 
         bool exited = process.WaitForExit(35000);
         if (!exited)
         {
             try { process.Kill(); } catch { }
-            throw new RegistrationException(RegistrationFailure.NoAnswer, null, "PS5 eşleştirme zaman aşımına uğradı (35 sn). Lütfen konsolun açık ve 'Cihaz Eşleştir' ekranında olduğunu kontrol edin.");
+            throw new RegistrationException(RegistrationFailure.NoAnswer, null, Localizer.Current["PS5 pairing timed out (35 s). Please check that the console is on and showing the 'Pair Device' screen."]);
         }
 
         string? lastDoneLine = null;
@@ -248,14 +249,14 @@ public static class Registration
             try
             {
                 using var doc = JsonDocument.Parse(lastErrorLine);
-                string msg = doc.RootElement.GetProperty("message").GetString() ?? "Bilinmeyen eşleştirme hatası";
+                string msg = doc.RootElement.GetProperty("message").GetString() ?? Localizer.Current["Unknown pairing error"];
                 throw new RegistrationException(RegistrationFailure.Failed, null, msg);
             }
             catch (RegistrationException) { throw; }
             catch { }
         }
 
-        throw new RegistrationException(RegistrationFailure.Failed, null, "PS5 eşleştirme tamamlanamadı. Konsolun açık ve PIN kodunun doğru olduğunu kontrol edin.");
+        throw new RegistrationException(RegistrationFailure.Failed, null, Localizer.Current["PS5 pairing could not be completed. Check that the console is on and the PIN code is correct."]);
     }
 
     /// <summary>Onaltılık anahtar metnini 16 bayta çözer (kısaysa sıfırla doldurur).</summary>

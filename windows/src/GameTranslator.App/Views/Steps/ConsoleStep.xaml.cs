@@ -53,7 +53,7 @@ public partial class ConsoleStep : UserControl
         catch (Exception)
         {
             NotFound.Visibility = ManualHost.Visibility = Visibility.Visible;
-            Error.Text = "Ağ taramasında konsol bulunamadı. Lütfen PS5 IP adresini elle girin.";
+            Error.Text = Localizer.Current["No console was found by the network scan. Please enter the PS5's IP address by hand."];
         }
         Search.IsEnabled = true;
         UpdateConnect();

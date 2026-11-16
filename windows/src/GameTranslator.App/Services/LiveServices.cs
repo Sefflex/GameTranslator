@@ -242,7 +242,7 @@ public sealed class LiveServices : IAppServices
             await WithKeyFileAsync<object?>(devKey, async file =>
             {
                 if (BundledTvPackage is not { } package || BundledTvAppVersion is not { } version)
-                    throw new DevModeException(DevModeError.InstallFailed, "uygulamanın yanında LG paketi (tv-app/*.ipk) yok");
+                    throw new DevModeException(DevModeError.InstallFailed, Localizer.Current["the LG package (tv-app/*.ipk) is missing next to the app"]);
                 await Installer(host, file).InstallAsync(package, version);
                 return null;
             });

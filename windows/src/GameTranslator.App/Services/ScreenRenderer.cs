@@ -14,7 +14,7 @@ using GameTranslator.Shell;
 namespace GameTranslator.App.Services;
 
 /// <summary>
-/// Geliştirme aracı: <c>GameTranslator.exe --render-screens klasör</c> bütün ekranları açık ve koyu temada PNG'ye
+/// Geliştirme aracı: <c>GameTranslator.exe --render-screens klasör</c> bütün ekranları iki arayüz dilinde (tr, en), açık ve koyu temada PNG'ye
 /// döker ve kapanır. Ekranların görünümü Windows makinesi olmadan (sürekli tümleştirmede) böyle denetlenir.
 /// </summary>
 public static class ScreenRenderer
@@ -31,38 +31,51 @@ public static class ScreenRenderer
             File.AppendAllText(log, $"[dispatcher] {e.Exception}\n\n");
             e.Handled = true;
         };
-        foreach (var dark in new[] { false, true })
+        // Her ekran iki arayüz dilinde çizilir (dosya adı sonu -tr / -en): İngilizce metnin sığmadığı yer böyle görülür.
+        var before = Localizer.Current.Language;
+        foreach (var language in new[] { "tr", "en" })
         {
-            ThemeManager.Apply(app.Resources, dark);
-            var suffix = dark ? "koyu" : "acik";
-            for (var step = 1; step <= 4; step++)
+            Localizer.Use(language);
+            foreach (var dark in new[] { false, true })
             {
-                var controller = Demo(OnboardingStep.Welcome);
-                var n = step;
-                Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}.png"));
+                ThemeManager.Apply(app.Resources, dark);
+                var suffix = dark ? "koyu" : "acik";
+                for (var step = 1; step <= 4; step++)
+                {
+                    var controller = Demo(OnboardingStep.Welcome);
+                    var n = step;
+                    Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
+                }
+                Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
+                // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan)
+                foreach (var tab in new[] { "alan", "modeller", "rehber" })
+                {
+                    var name = tab;
+                    Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));
+                }
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}-{language}.png"));
+                // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowSecondScreenGuide(); return v; }, 1180, 2100, Path.Combine(folder, $"ikinci-ekran-rehber-{suffix}-{language}.png"));
+                // Giriş yapılmış hâli: konsol listesi
+                Save(() =>
+                {
+                    var controller = Demo(OnboardingStep.Done);
+                    controller.CompleteXboxLoginAsync().GetAwaiter().GetResult();
+                    var v = new MainView(controller);
+                    v.ShowXboxSourceTab();
+                    return v;
+                }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-giris-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}-{language}.png"));
+                // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
+                Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}-{language}.png"));
+                Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}-{language}.png"));
+                Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}-{language}.png"));
+                Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}-{language}.png"));
             }
-            Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
-            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}.png"));
-            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}.png"));
-            // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
-            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}.png"));
-            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowSecondScreenGuide(); return v; }, 1180, 2100, Path.Combine(folder, $"ikinci-ekran-rehber-{suffix}.png"));
-            // Giriş yapılmış hâli: konsol listesi
-            Save(() =>
-            {
-                var controller = Demo(OnboardingStep.Done);
-                controller.CompleteXboxLoginAsync().GetAwaiter().GetResult();
-                var v = new MainView(controller);
-                v.ShowXboxSourceTab();
-                return v;
-            }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-giris-{suffix}.png"));
-            Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}.png"));
-            // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
-            Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
-            Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}.png"));
-            Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}.png"));
-            Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}.png"));
         }
+        Localizer.Use(before);
         app.Shutdown();
     }
 

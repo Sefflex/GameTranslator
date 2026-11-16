@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+using GameTranslator.Core;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -42,17 +43,17 @@ public partial class GamePickerWindow : Window
         var selected = CommunityPatchManager.Shared.SelectedGameId;
         List.Children.Clear();
         if (query.Length == 0)
-            Add(null, "Otomatik", "Oyun ilk birkaç cümleden anlaşılır (önerilen)", selected is null);
+            Add(null, Localizer.Current["Automatic"], Localizer.Current["The game is recognized from its first few lines (recommended)"], selected is null);
         foreach (var (id, title, lines) in games)
         {
             if (query.Length > 0 && !Turkish.CompareInfo.IsPrefix(title, query, CompareOptions.IgnoreCase) &&
                 Turkish.CompareInfo.IndexOf(title, query, CompareOptions.IgnoreCase) < 0) continue;
-            Add(id, title, $"{lines.ToString("N0", Turkish)} hazır replik", id == selected);
+            Add(id, title, Localizer.Current.Format("%@ ready lines", lines.ToString("N0", Localizer.Current.Language == "tr" ? Turkish : CultureInfo.InvariantCulture)), id == selected);
         }
         if (List.Children.Count == 0)
             List.Children.Add(new TextBlock
             {
-                Text = "Bu adla bir oyun paketi yok. Paketi olmayan oyunlarda Otomatik'te kal; çeviri modeli çevirir.",
+                Text = Localizer.Current["There is no game pack with this name. For games without a pack, stay on Automatic; the translation model translates them."],
                 Style = (Style)FindResource("HintText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12),
             });
     }

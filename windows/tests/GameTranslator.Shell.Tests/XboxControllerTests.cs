@@ -247,23 +247,37 @@ public class XboxControllerTests
         controller.Dispose();
     }
 
+    /// <summary>Xbox durum metinleri katalogdan gelir; Türkçe arayüzde eskiden koda gömülü olan metnin aynısı görünür.</summary>
+    [Fact]
+    public void StatusTextsKeepTheirTurkishWording()
+    {
+        var tr = GameTranslator.Core.Localizer.ForLanguage("tr");
+        Assert.Equal("Xbox bağlanmadı", tr["Xbox not connected"]);
+        Assert.Equal("Konsol seçilmedi", tr["No console selected"]);
+        Assert.Equal("Salon Xbox hazır", tr.Format("%@ is ready", "Salon Xbox"));
+        Assert.Equal("Bağlı", tr["Connected"]);
+        Assert.Equal("Bağlanıyor…", tr["Connecting…"]);
+        Assert.Equal("Yeniden deneniyor: konsol kapalı", tr.Format("Retrying: %@", "konsol kapalı"));
+        Assert.Equal("Yeniden deneniyor…", tr["Retrying…"]);
+    }
+
     [Fact]
     public async Task StatusTellsWhatIsMissingAndWhenItIsReady()
     {
         var (controller, _, xbox, _) = Make();
-        Assert.Equal("Xbox bağlanmadı", controller.Ps5StatusText);
+        Assert.Equal("Xbox not connected", controller.Ps5StatusText);
         await controller.BeginXboxLoginAsync();
         await controller.CompleteXboxLoginAsync();
-        Assert.Equal("Konsol seçilmedi", controller.Ps5StatusText);
+        Assert.Equal("No console selected", controller.Ps5StatusText);
         controller.SelectXboxConsole(xbox.Consoles[0]);
-        Assert.Equal("Salon Xbox hazır", controller.Ps5StatusText);
+        Assert.Equal("Salon Xbox is ready", controller.Ps5StatusText);
 
         await controller.StartAsync();
         var stream = xbox.Streams[0].Stream;
         stream.Emit(SessionState.Streaming);
-        Assert.Equal("Bağlı", controller.Ps5StatusText);
+        Assert.Equal("Connected", controller.Ps5StatusText);
         stream.Emit(SessionState.Disconnected(DisconnectKind.Other, "konsol kapalı"));
-        Assert.Equal("Yeniden deneniyor: konsol kapalı", controller.Ps5StatusText);
+        Assert.Equal("Retrying: konsol kapalı", controller.Ps5StatusText);
         controller.Dispose();
     }
 

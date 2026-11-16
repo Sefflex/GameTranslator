@@ -122,7 +122,7 @@ public partial class MainView : UserControl
         if (s.AutoRegion)
         {
             selectedPreset = "Auto";
-            ShortcutPresetText.Text = "Otomatik";
+            ShortcutPresetText.Text = Localizer.Current["Automatic"];
         }
 
         CropTopLabel.Text = $"%{Math.Round(s.Region.Top * 100)}";
@@ -170,8 +170,8 @@ public partial class MainView : UserControl
             SourceWindowPickerCard.Visibility = Visibility.Visible;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Visible;
             PopulateSourceWindows();
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "📹 Yakalama Kartı Canlı Akış";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Yakalama Kartı Bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["📹 Capture Card Live Stream"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the Capture Card"];
         }
         else if (s.VideoSource == VideoSourceType.DesktopScreen)
         {
@@ -179,8 +179,8 @@ public partial class MainView : UserControl
             SourceWindowPickerCard.Visibility = Visibility.Visible;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Visible;
             PopulateSourceWindows();
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "🖥️ Masaüstü / OBS Canlı Akış";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Masaüstü Akışı Bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["🖥️ Desktop / OBS Live Stream"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the Desktop Stream"];
         }
         else if (s.VideoSource == VideoSourceType.Xbox)
         {
@@ -192,8 +192,8 @@ public partial class MainView : UserControl
             SourceRadioRemotePlay.IsChecked = true;
             SourceWindowPickerCard.Visibility = Visibility.Collapsed;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Collapsed;
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "PS5 görüntüsü";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Görüntü bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["PS5 picture"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the picture"];
         }
 
         if (controller.HasGeminiKey && GeminiKeyInput != null)
@@ -272,7 +272,7 @@ public partial class MainView : UserControl
         Toggle.Background = new SolidColorBrush(
             running ? Color.FromRgb(220, 38, 38) : Color.FromRgb(10, 132, 255));
         ToggleGlyph.Text = running ? Glyphs.Stop : Glyphs.Play;
-        ToggleText.Text = running ? "Çeviriyi Durdur" : "Çeviriyi Başlat";
+        ToggleText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
 
         bool hasFrame = LiveStreamImage?.Source != null;
         bool isStreaming = running && hasFrame;
@@ -280,17 +280,17 @@ public partial class MainView : UserControl
         StreamThumbnailDot.Fill = new SolidColorBrush(isStreaming
             ? Color.FromRgb(16, 185, 129)
             : (running ? Color.FromRgb(245, 158, 11) : Color.FromRgb(156, 163, 175)));
-        StreamThumbnailBadge.Text = isStreaming ? "CANLI" : (running ? "BAĞLANIYOR" : "KAPALI");
+        StreamThumbnailBadge.Text = isStreaming ? Localizer.Current["LIVE"] : (running ? Localizer.Current["CONNECTING"] : Localizer.Current["OFF"]);
         StreamThumbnailBadge.Foreground = new SolidColorBrush(isStreaming ? Color.FromRgb(56, 189, 248) : Color.FromArgb(140, 255, 255, 255));
-        ThumbnailStatusText.Text = isStreaming ? "PS5 Canlı Akışı Aktif" : (running ? "PS5 Yayını Bekleniyor..." : "Görüntü bekleniyor");
-        LiveBadgeText.Text = isStreaming ? "Canlı" : (running ? "Bekleniyor" : "Beklemede");
+        ThumbnailStatusText.Text = isStreaming ? Localizer.Current["PS5 Live Stream Active"] : (running ? Localizer.Current["Waiting for the PS5 Stream..."] : Localizer.Current["Waiting for the picture"]);
+        LiveBadgeText.Text = isStreaming ? Localizer.Current["Live"] : (running ? Localizer.Current["Waiting"] : Localizer.Current["Idle"]);
 
         // PS5 Durum Satırı
         if (Ps5StatusDot != null && Ps5StatusLabel != null)
         {
             var paired = controller.Console != null;
             Ps5StatusDot.Fill = new SolidColorBrush(paired ? Color.FromRgb(16, 185, 129) : Color.FromRgb(156, 163, 175));
-            Ps5StatusLabel.Text = paired ? $"Eşleşti ({controller.Console!.Host})" : "Eşleşmedi";
+            Ps5StatusLabel.Text = paired ? Localizer.Current.Format("Paired (%@)", controller.Console!.Host) : Localizer.Current["Not paired"];
         }
 
         // TV Durum Satırı (Bağlandı: Yeşil | Bekleniyor: Sarı)
@@ -299,12 +299,12 @@ public partial class MainView : UserControl
             var tvConnected = controller.TvClients > 0;
             TvStatusDot.Fill = new SolidColorBrush(tvConnected ? Color.FromRgb(16, 185, 129) : (controller.Tv != null ? Color.FromRgb(245, 158, 11) : Color.FromRgb(148, 163, 184)));
             TvStatusLabel.Text = tvConnected
-                ? (controller.TvClients == 1 ? $"{controller.Tv?.Name ?? "TV"} (Bağlandı)" : $"{controller.TvClients} TV Bağlandı")
-                : (controller.Tv != null ? $"{controller.Tv.Name} (Bağlantı Bekleniyor)" : "TV uygulaması bekleniyor");
+                ? (controller.TvClients == 1 ? Localizer.Current.Format("%@ (Connected)", controller.Tv?.Name ?? "TV") : Localizer.Current.Format("%@ TVs Connected", controller.TvClients))
+                : (controller.Tv != null ? Localizer.Current.Format("%@ (Waiting)", controller.Tv.Name) : Localizer.Current["Waiting for the TV app"]);
 
             if (TvActionButton != null)
             {
-                TvActionButton.Content = "Ayarla";
+                TvActionButton.Content = Localizer.Current["Set up"];
             }
         }
 
@@ -317,8 +317,8 @@ public partial class MainView : UserControl
             if (StreamPlaceholder != null)
             {
                 StreamPlaceholder.Visibility = Visibility.Visible;
-                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = "Görüntü yok";
-                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = "Görüntüyü görmek için çeviriyi başlat.";
+                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = Localizer.Current["No picture"];
+                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = Localizer.Current["Start translating to see the picture."];
             }
             if (ThumbnailPlaceholder != null) ThumbnailPlaceholder.Visibility = Visibility.Visible;
         }
@@ -327,8 +327,8 @@ public partial class MainView : UserControl
             if (LiveStreamImage?.Source == null && StreamPlaceholder != null)
             {
                 StreamPlaceholder.Visibility = Visibility.Visible;
-                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = "PS5 Canlı Yayını Bekleniyor...";
-                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = "PS5 konsolunuza bağlanılıyor, görüntü otomatik olarak buraya yansıyacaktır.";
+                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = Localizer.Current["Waiting for the PS5 Live Stream..."];
+                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = Localizer.Current["Connecting to your PS5; the picture will appear here automatically."];
             }
         }
     }
@@ -348,27 +348,27 @@ public partial class MainView : UserControl
         var paired = controller.Console != null;
         var tvOn = controller.TvClients > 0;
 
-        ToggleText.Text = running ? "Çeviri açık" : "Çeviri kapalı";
-        (HomePs5Text.Text, HomePs5Dot.Fill) = !paired ? ("Eşleşmedi", red)
-            : streaming || phase == SessionPhase.Streaming ? ("Bağlı", green)
-            : running ? ("Bağlanıyor", orange)
-            : ("Eşleşti", idle);
-        (HomePcText.Text, HomePcDot.Fill) = running ? ("Çeviriyor", green) : ("Hazır", idle);
-        (HomeTvText.Text, HomeTvDot.Fill) = tvOn ? ("Bağlı", green) : running ? ("Bekleniyor", orange) : ("Bağlı değil", idle);
+        ToggleText.Text = running ? Localizer.Current["Translation is on"] : Localizer.Current["Translation is off"];
+        (HomePs5Text.Text, HomePs5Dot.Fill) = !paired ? (Localizer.Current["Not paired"], red)
+            : streaming || phase == SessionPhase.Streaming ? (Localizer.Current["Connected"], green)
+            : running ? (Localizer.Current["Connecting"], orange)
+            : (Localizer.Current["Paired"], idle);
+        (HomePcText.Text, HomePcDot.Fill) = running ? (Localizer.Current["Translating"], green) : (Localizer.Current["Ready"], idle);
+        (HomeTvText.Text, HomeTvDot.Fill) = tvOn ? (Localizer.Current["Connected"], green) : running ? (Localizer.Current["Waiting"], orange) : (Localizer.Current["Not connected"], idle);
         HomeTvText.ToolTip = controller.Tv?.Name;
         HomePs5Text.ToolTip = controller.Console?.Host;
 
-        HomeHint.Text = !running ? "Oyunda altyazıları aç, sonra başlat."
-            : !tvOn ? "TV'de GameTranslator'ı aç; çeviri oyunun üstünde görünür."
-            : "Oynayabilirsin; çeviri TV'de oyunun üstünde görünür.";
+        HomeHint.Text = !running ? Localizer.Current["Turn on subtitles in the game, then start."]
+            : !tvOn ? Localizer.Current["Open GameTranslator on the TV; the translation appears over the game."]
+            : Localizer.Current["You can play; the translation appears over the game on the TV."];
 
         // Uyarı yalnız bir şey yolunda değilken.
         (string Title, string Text)? notice = !paired
-            ? ("PS5 eşleştirilmedi", "Ayarlar'daki Bağlantı sekmesinden PS5'i bir kez eşleştir.")
+            ? (Localizer.Current["PS5 is not paired"], Localizer.Current["Pair the PS5 once in the Connection tab in Settings."])
             : phase == SessionPhase.Disconnected && controller.SessionState.Reason is { Kind: not DisconnectKind.Stopped }
-                ? ("PS5'e bağlanılamadı", controller.Ps5StatusText)
+                ? (Localizer.Current["Could not connect to the PS5"], controller.Ps5StatusText)
                 : running && !tvOn && controller.Tv is null
-                    ? ("TV seçilmedi", "Ayarlar'daki Bağlantı sekmesinden TV'ni ekle; çeviri şimdilik bilgisayarda görünür.")
+                    ? (Localizer.Current["No TV selected"], Localizer.Current["Add your TV in the Connection tab in Settings; for now the translation appears on the computer."])
                     : null;
         HomeNotice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         if (notice is { } n)
@@ -411,20 +411,20 @@ public partial class MainView : UserControl
             if (StreamThumbnailDot != null) StreamThumbnailDot.Fill = new SolidColorBrush(Color.FromRgb(16, 185, 129));
             if (StreamThumbnailBadge != null)
             {
-                StreamThumbnailBadge.Text = "1080p CANLI";
+                StreamThumbnailBadge.Text = Localizer.Current["1080p LIVE"];
                 StreamThumbnailBadge.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
             }
             if (ThumbnailStatusText != null)
             {
                 ThumbnailStatusText.Text = controller.Settings.VideoSource switch
                 {
-                    VideoSourceType.DesktopScreen => "Masaüstü Akışı Aktif",
-                    VideoSourceType.CaptureCard => "Yakalama Kartı Aktif",
-                    VideoSourceType.Xbox => "Xbox Akışı Aktif",
-                    _ => "PS5 Canlı Akışı Aktif"
+                    VideoSourceType.DesktopScreen => Localizer.Current["Desktop Stream Active"],
+                    VideoSourceType.CaptureCard => Localizer.Current["Capture Card Active"],
+                    VideoSourceType.Xbox => Localizer.Current["Xbox Stream Active"],
+                    _ => Localizer.Current["PS5 Live Stream Active"]
                 };
             }
-            if (LiveBadgeText != null) LiveBadgeText.Text = "Canlı";
+            if (LiveBadgeText != null) LiveBadgeText.Text = Localizer.Current["Live"];
         }
         catch { }
         finally
@@ -506,6 +506,20 @@ public partial class MainView : UserControl
         PanelDisplay.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Ekran görüntüsü aracı için: Okuma Alanı ("alan"), Modeller ("modeller") ya da Rehber ("rehber") sekmesi.</summary>
+    public void ShowTab(string tab)
+    {
+        var (button, shown) = tab switch
+        {
+            "modeller" => (TabModels, (FrameworkElement)PanelModels),
+            "rehber" => (TabGuide, PanelGuide),
+            _ => (TabOcrArea, PanelOcrArea),
+        };
+        ShowSettings(button);
+        foreach (var panel in new FrameworkElement[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem, PanelGuide })
+            panel.Visibility = panel == shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnBackHome(object sender, RoutedEventArgs e)
     {
         SettingsLayer.Visibility = Visibility.Collapsed;
@@ -534,7 +548,7 @@ public partial class MainView : UserControl
         var selected = pm.SelectedGameId;
         // Paketler henüz yükleniyor: ad yükleme bitince gelen olayla yazılır, arayüz beklemez.
         // Otomatik'te PS5'in bildirdiği oyun da yazılır ("Otomatik · Mafia: The Old Country").
-        var name = selected is null ? (pm.RunningGame?.Name is { } running ? $"Otomatik · {running}" : "Otomatik")
+        var name = selected is null ? (pm.RunningGame?.Name is { } running ? $"{Localizer.Current["Automatic"]} · {running}" : Localizer.Current["Automatic"])
             : pm.PacksReady ? pm.Games.FirstOrDefault(g => g.Id == selected).Title ?? selected
             : "…";
         if (HomeGameText != null) HomeGameText.Text = name;
@@ -555,7 +569,7 @@ public partial class MainView : UserControl
         {
             case "Auto":
                 // Altyazının yeri kendiliğinden bulunur; aşağıdaki kutu yalnız elle seçimde kullanılır.
-                ShortcutPresetText.Text = "Otomatik";
+                ShortcutPresetText.Text = Localizer.Current["Automatic"];
                 controller.Settings = controller.Settings with { AutoRegion = true };
                 loading = false;
                 return;
@@ -564,31 +578,31 @@ public partial class MainView : UserControl
                 CropBottomSlider.Value = 0.85;
                 CropLeftSlider.Value = 0.16;
                 CropRightSlider.Value = 0.84;
-                ShortcutPresetText.Text = "Alt Orta (Standart)";
+                ShortcutPresetText.Text = Localizer.Current["Bottom Center (Standard)"];
                 break;
             case "BottomWide":
                 CropTopSlider.Value = 0.65;
                 CropBottomSlider.Value = 0.94;
                 CropLeftSlider.Value = 0.08;
                 CropRightSlider.Value = 0.92;
-                ShortcutPresetText.Text = "Geniş Alt Bant";
+                ShortcutPresetText.Text = Localizer.Current["Wide Bottom Band"];
                 break;
             case "FullBottom":
                 CropTopSlider.Value = 0.50;
                 CropBottomSlider.Value = 0.98;
                 CropLeftSlider.Value = 0.02;
                 CropRightSlider.Value = 0.98;
-                ShortcutPresetText.Text = "Tüm Alt Yarı";
+                ShortcutPresetText.Text = Localizer.Current["Whole Bottom Half"];
                 break;
             case "TopBanner":
                 CropTopSlider.Value = 0.03;
                 CropBottomSlider.Value = 0.22;
                 CropLeftSlider.Value = 0.08;
                 CropRightSlider.Value = 0.92;
-                ShortcutPresetText.Text = "Üst Bölge (Görevler)";
+                ShortcutPresetText.Text = Localizer.Current["Top Area (Quests)"];
                 break;
             case "Custom":
-                ShortcutPresetText.Text = "Özel Kutu";
+                ShortcutPresetText.Text = Localizer.Current["Custom Box"];
                 break;
         }
 
@@ -605,7 +619,7 @@ public partial class MainView : UserControl
     {
         if (loading) return;
         selectedPreset = "Custom";
-        ShortcutPresetText.Text = "Özel Kutu";
+        ShortcutPresetText.Text = Localizer.Current["Custom Box"];
 
         controller.Settings = controller.Settings with
         {
@@ -665,15 +679,15 @@ public partial class MainView : UserControl
             if (!ChiakiLauncher.LaunchOrBringToFront(host, name))
             {
                 MessageBox.Show(
-                    "Chiaki uygulaması bulunamadı. Lütfen 'chiaki/chiaki.exe' dosyasının uygulama klasöründe olduğunu kontrol edin.",
-                    "Chiaki Bulunamadı",
+                    Localizer.Current["The Chiaki app was not found. Please check that 'chiaki/chiaki.exe' is in the app folder."],
+                    Localizer.Current["Chiaki Not Found"],
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Chiaki başlatılamadı: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current.Format("Chiaki could not be started: %@", ex.Message), Localizer.Current["Error"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -744,15 +758,14 @@ public partial class MainView : UserControl
             }
 
             MessageBox.Show(
-                "Hedef pencere veya canlı görüntü kaynağı bulunamadı.\n\n" +
-                "Lütfen oyun pencerenizin veya PS5 akışınızın açık olduğundan emin olun.",
-                "Görüntü Alınamadı",
+                Localizer.Current["The target window or live video source was not found.\n\nPlease make sure your game window or PS5 stream is open."],
+                Localizer.Current["Could Not Get the Picture"],
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Görüntü yakalama hatası: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current.Format("Capture error: %@", ex.Message), Localizer.Current["Error"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -854,7 +867,7 @@ public partial class MainView : UserControl
         }
         UiLanguageBox.Items.Clear();
         var chosen = Localizer.UiLanguages.Any(l => l.Code == s.UiLanguage) ? s.UiLanguage : "auto";
-        foreach (var (code, name) in new[] { ("auto", ui == "tr" ? "Otomatik (Windows'un dili)" : "Automatic (Windows language)") }.Concat(Localizer.UiLanguages))
+        foreach (var (code, name) in new[] { ("auto", Localizer.Current["Automatic (Windows language)"]) }.Concat(Localizer.UiLanguages))
         {
             var item = new ComboBoxItem { Content = name, Tag = code };
             UiLanguageBox.Items.Add(item);
@@ -893,18 +906,15 @@ public partial class MainView : UserControl
         var notes = new List<string>();
         var language = Languages.OrDefault(s.TargetLanguage);
         if (!controller.TurkishExtras)
-            notes.Add(turkishUi
-                ? "Hazır oyun paketleri, terim sözlüğü ve Türkçe dublaj yalnız İngilizce oyunları Türkçeye çevirirken kullanılır; bu dil çiftinde her satır çeviri motoruyla çevrilir."
-                : "Ready-made game packs, the term glossary and Turkish dubbing are only used when translating English games into Turkish; for this language pair every line goes through the translation engine.");
+            notes.Add(Localizer.Current["Ready-made game packs, the term glossary and Turkish dubbing are only used when translating English games into Turkish; for this language pair every line goes through the translation engine."]);
         if (!controller.EngineCoversTarget)
         {
-            var engine = s.Engine == TranslationEngine.DeepL ? "DeepL" : turkishUi ? "Cihaz üstü model" : "The on-device model";
-            notes.Add(turkishUi
-                ? $"{engine} {language.TurkishName} diline çevirmiyor; bu dilde çeviriyi Google yapar (internet gerekir). Daha iyi sonuç için Modeller sekmesinden Gemini'yi seçebilirsin."
-                : $"{engine} does not translate into {language.EnglishName}; Google translates instead (needs internet). For better results choose Gemini in the Models tab.");
+            var engine = s.Engine == TranslationEngine.DeepL ? "DeepL" : Localizer.Current["The on-device model"];
+            notes.Add(Localizer.Current.Format("%1$@ does not translate into %2$@; Google translates instead (needs internet). For better results choose Gemini in the Models tab.",
+                engine, turkishUi ? language.TurkishName : language.EnglishName));
         }
         if (uiLanguageChanged)
-            notes.Add(turkishUi ? "Uygulama dili, GameTranslator'ı kapatıp yeniden açınca değişir." : "The app language changes after you close and reopen GameTranslator.");
+            notes.Add(Localizer.Current["The app language changes after you close and reopen GameTranslator."]);
         TargetLanguageNote.Text = string.Join("\n", notes);
         TargetLanguageNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -953,7 +963,7 @@ public partial class MainView : UserControl
     private void UpdatePcSesiButton()
     {
         if (PcSesiButton == null) return;
-        PcSesiButton.Content = isMutePc ? "Sessiz" : "Açık";
+        PcSesiButton.Content = isMutePc ? Localizer.Current["Muted"] : Localizer.Current["On"];
         var color = isMutePc ? Color.FromRgb(239, 68, 68) : Color.FromRgb(16, 185, 129);
         PcSesiButton.Foreground = new SolidColorBrush(color);
         PcSesiButton.Background = new SolidColorBrush(Color.FromArgb(31, color.R, color.G, color.B));
@@ -998,9 +1008,9 @@ public partial class MainView : UserControl
         shownSecondScreenUrl = url;
         if (url is null)
         {
-            SecondScreenUrlText.Text = "Ağ bağlantısı bulunamadı";
+            SecondScreenUrlText.Text = Localizer.Current["No network connection found"];
             SecondScreenQr.Source = null;
-            SecondScreenHint.Text = "Bilgisayar Wi-Fi'ye ya da kabloyla ağa bağlı olmalı; bağlanınca adres burada görünür.";
+            SecondScreenHint.Text = Localizer.Current["The computer must be connected to Wi-Fi or a wired network; the address appears here once it is."];
             return;
         }
         SecondScreenUrlText.Text = url;
@@ -1026,7 +1036,7 @@ public partial class MainView : UserControl
     private void OnCopySecondScreen(object sender, RoutedEventArgs e)
     {
         if (controller.SecondScreenUrl is not { } url) return;
-        try { Clipboard.SetText(url); SecondScreenHint.Text = "Adres kopyalandı. Telefonun ya da tabletin tarayıcısına yapıştır (aynı Wi-Fi'de olmalı)."; }
+        try { Clipboard.SetText(url); SecondScreenHint.Text = Localizer.Current["Address copied. Paste it into the browser on your phone or tablet (it must be on the same Wi-Fi)."]; }
         catch (System.Runtime.InteropServices.ExternalException) { }
     }
 
@@ -1075,15 +1085,15 @@ public partial class MainView : UserControl
 
     private void UpdatePcBarLabels(PcBarSettings bar)
     {
-        PcBarOpacityLabel.Text = bar.Opacity == 0 ? "Yok" : $"%{bar.Opacity}";
-        PcBarWidthLabel.Text = bar.Box is { } box ? $"Elle · %{Math.Round(box.Width * 100)}" : bar.WidthPercent <= 0 ? "Otomatik" : $"%{bar.WidthPercent}";
+        PcBarOpacityLabel.Text = bar.Opacity == 0 ? Localizer.Current["None"] : $"%{bar.Opacity}";
+        PcBarWidthLabel.Text = bar.Box is { } box ? $"{Localizer.Current["Manual"]} · %{Math.Round(box.Width * 100)}" : bar.WidthPercent <= 0 ? Localizer.Current["Automatic"] : $"%{bar.WidthPercent}";
         PcBarPaddingLabel.Text = $"{bar.Padding} px";
         PcBarCornerLabel.Text = $"{bar.Corner} px";
         if (PcBarBoxHint != null)
         {
             PcBarBoxHint.Text = bar.Box is null
-                ? "İpucu: \"Altyazıyı Konumlandır\"a basıp kutuyu kenarından tutarak istediğin boyuta çekebilir, ortasından tutup istediğin yere taşıyabilirsin."
-                : "Barın yeri ve boyutu elle verildi: her satır tam o kutuda çıkar. Değiştirmek için \"Altyazıyı Konumlandır\", kendiliğinden yerleşime dönmek için \"Sıfırla\".";
+                ? Localizer.Current["Tip: press \"Position the Subtitle\", then drag the box by its edge to resize it or by its middle to move it wherever you like."]
+                : Localizer.Current["The bar's position and size were set by hand: every line appears exactly in that box. Use \"Position the Subtitle\" to change it, or \"Reset\" to go back to automatic placement."];
         }
     }
 
@@ -1138,7 +1148,7 @@ public partial class MainView : UserControl
         // Ayar değişirken sonucu görmek için ekranda kısa bir örnek satır (katman açıksa; konumlandırma kutusu açıkken
         // değişiklik zaten kutunun kendisinde görünür)
         if (DesktopSubtitleOverlay.IsOverlayEnabled && !DesktopSubtitleOverlay.IsPositioning)
-            DesktopSubtitleOverlay.Display("Örnek altyazı: bar böyle görünecek.", 2500, controller.Settings.Style, controller.LastSubtitleBox);
+            DesktopSubtitleOverlay.Display(Localizer.Current["Sample subtitle: this is how the bar will look."], 2500, controller.Settings.Style, controller.LastSubtitleBox);
     }
 
     /// <summary>Kullanıcı kutuyu fareyle çizip çift tıkladı: yeni yer ve boyut kaydedilir, kaydırıcılar ona göre gösterilir.</summary>
@@ -1147,7 +1157,7 @@ public partial class MainView : UserControl
         controller.Settings = controller.Settings with { PcBar = bar };
         ShowPcBar(bar);
         if (DesktopSubtitleOverlay.IsOverlayEnabled)
-            DesktopSubtitleOverlay.Display("Örnek altyazı: bar bundan sonra burada çıkacak.", 3000, controller.Settings.Style, controller.LastSubtitleBox);
+            DesktopSubtitleOverlay.Display(Localizer.Current["Sample subtitle: from now on the bar will appear here."], 3000, controller.Settings.Style, controller.LastSubtitleBox);
     }
 
     private void OnDragOverlayPosition(object sender, RoutedEventArgs e)
@@ -1181,7 +1191,7 @@ public partial class MainView : UserControl
         }
         if (OverlayToggleButton != null)
         {
-            OverlayToggleButton.Content = enabled ? "Açık (Ekranda)" : "Kapalı";
+            OverlayToggleButton.Content = enabled ? Localizer.Current["On (On Screen)"] : Localizer.Current["Off"];
         }
     }
 
@@ -1196,7 +1206,7 @@ public partial class MainView : UserControl
         {
             if (!controller.HasGeminiKey)
             {
-                MessageBox.Show("Google Gemini modelini kullanabilmek için lütfen aşağıya bir Gemini API anahtarı girip 'Kaydet ve Aktif Et' butonuna basın.", "API Anahtarı Gerekli", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Localizer.Current["To use the Google Gemini model, please enter a Gemini API key below and press the 'Save and Activate' button."], Localizer.Current["API Key Required"], MessageBoxButton.OK, MessageBoxImage.Information);
                 UpdateModelSelectionUi();
                 return;
             }
@@ -1206,7 +1216,7 @@ public partial class MainView : UserControl
         {
             if (!controller.HasDeepLKey)
             {
-                MessageBox.Show("DeepL modelini kullanabilmek için lütfen aşağıya bir DeepL API anahtarı girip 'Kaydet ve Aktif Et' butonuna basın.", "API Anahtarı Gerekli", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Localizer.Current["To use the DeepL model, please enter a DeepL API key below and press the 'Save and Activate' button."], Localizer.Current["API Key Required"], MessageBoxButton.OK, MessageBoxImage.Information);
                 UpdateModelSelectionUi();
                 return;
             }
@@ -1226,7 +1236,7 @@ public partial class MainView : UserControl
         var key = GeminiKeyInput.Password?.Trim();
         if (string.IsNullOrWhiteSpace(key))
         {
-            MessageBox.Show("Lütfen geçerli bir Google Gemini API anahtarı girin.", "Anahtar Eksik", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current["Please enter a valid Google Gemini API key."], Localizer.Current["Key Missing"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1236,11 +1246,11 @@ public partial class MainView : UserControl
             controller.Settings = controller.Settings with { Engine = TranslationEngine.Gemini, OnlineTranslation = true };
             UpdateModelSelectionUi();
             controller.SendTestSubtitle();
-            MessageBox.Show("Google Gemini API anahtarı başarıyla doğrulandı ve aktif model olarak ayarlandı!", "Gemini Aktif", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["The Google Gemini API key was verified and set as the active model!"], Localizer.Current["Gemini Active"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else
         {
-            MessageBox.Show("Girilen Google Gemini API anahtarı geçersiz veya Google sunucusuna bağlanılamadı. Lütfen anahtarınızı kontrol edin.", "Bağlantı Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Localizer.Current["The Google Gemini API key you entered is not valid, or Google's server could not be reached. Please check your key."], Localizer.Current["Connection Error"], MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1249,7 +1259,7 @@ public partial class MainView : UserControl
         var key = DeepLKeyInput.Password?.Trim();
         if (string.IsNullOrWhiteSpace(key))
         {
-            MessageBox.Show("Lütfen geçerli bir DeepL API anahtarı girin.", "Anahtar Eksik", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current["Please enter a valid DeepL API key."], Localizer.Current["Key Missing"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1259,11 +1269,11 @@ public partial class MainView : UserControl
             controller.Settings = controller.Settings with { Engine = TranslationEngine.DeepL, OnlineTranslation = true };
             UpdateModelSelectionUi();
             controller.SendTestSubtitle();
-            MessageBox.Show("DeepL API anahtarı doğrulandı ve aktif model olarak ayarlandı!", "DeepL Aktif", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["The DeepL API key was verified and set as the active model!"], Localizer.Current["DeepL Active"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else
         {
-            MessageBox.Show("Girilen DeepL API anahtarı geçersiz veya sunucuya bağlanılamadı.", "Bağlantı Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Localizer.Current["The DeepL API key you entered is not valid, or the server could not be reached."], Localizer.Current["Connection Error"], MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1343,15 +1353,15 @@ public partial class MainView : UserControl
     {
         if (history.Count == 0)
         {
-            MessageBox.Show("Dışa aktarılacak altyazı geçmişi henüz yok.", "Geçmiş Boş", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["There is no subtitle history to export yet."], Localizer.Current["History Is Empty"], MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var dlg = new SaveFileDialog { Filter = "Metin Dosyası (*.txt)|*.txt", FileName = "GameTranslator_Altyazi_Gecmisi.txt" };
+        var dlg = new SaveFileDialog { Filter = Localizer.Current["Text File (*.txt)|*.txt"], FileName = Localizer.Current["GameTranslator_Subtitle_History"] + ".txt" };
         if (dlg.ShowDialog() == true)
         {
             var lines = history.Select(h => $"{h.Time}\tTV: {h.Turkish}\tPS5: {h.English}");
             File.WriteAllLines(dlg.FileName, lines);
-            MessageBox.Show("Altyazı geçmişi başarıyla kaydedildi!", "Dışa Aktarıldı", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["The subtitle history was saved!"], Localizer.Current["Exported"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -1359,15 +1369,15 @@ public partial class MainView : UserControl
     {
         if (history.Count == 0)
         {
-            MessageBox.Show("Dışa aktarılacak altyazı geçmişi henüz yok.", "Geçmiş Boş", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["There is no subtitle history to export yet."], Localizer.Current["History Is Empty"], MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var dlg = new SaveFileDialog { Filter = "JSON Dosyası (*.json)|*.json", FileName = "GameTranslator_Altyazi_Gecmisi.json" };
+        var dlg = new SaveFileDialog { Filter = Localizer.Current["JSON File (*.json)|*.json"], FileName = Localizer.Current["GameTranslator_Subtitle_History"] + ".json" };
         if (dlg.ShowDialog() == true)
         {
             var json = JsonSerializer.Serialize(history, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(dlg.FileName, json);
-            MessageBox.Show("Altyazı geçmişi JSON formatında kaydedildi!", "Dışa Aktarıldı", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(Localizer.Current["The subtitle history was saved as JSON!"], Localizer.Current["Exported"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -1376,7 +1386,7 @@ public partial class MainView : UserControl
     private void OnCopyObs(object sender, RoutedEventArgs e)
     {
         Clipboard.SetText($"http://localhost:{controller.ServerPort}/obs");
-        MessageBox.Show("OBS URL adresi panoya kopyalandı:\nhttp://localhost:" + controller.ServerPort + "/obs", "Kopyalandı", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show(Localizer.Current.Format("The OBS URL was copied to the clipboard:\n%@", $"http://localhost:{controller.ServerPort}/obs"), Localizer.Current["Copied"], MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void OnAbout(object sender, RoutedEventArgs e)
@@ -1386,7 +1396,7 @@ public partial class MainView : UserControl
 
     private void OnResetAll(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("GameTranslator ayarları sıfırlansın mı?", "Ayarları Sıfırla",
+        if (MessageBox.Show(Localizer.Current["Reset GameTranslator's settings?"], Localizer.Current["Reset Settings"],
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             controller.ResetSettings();
@@ -1439,8 +1449,8 @@ public partial class MainView : UserControl
             SourceWindowPickerCard.Visibility = Visibility.Visible;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Visible;
             PopulateSourceWindows();
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "📹 Yakalama Kartı Canlı Akış";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Yakalama Kartı Bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["📹 Capture Card Live Stream"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the Capture Card"];
         }
         else if (SourceRadioDesktop.IsChecked == true)
         {
@@ -1448,16 +1458,16 @@ public partial class MainView : UserControl
             SourceWindowPickerCard.Visibility = Visibility.Visible;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Visible;
             PopulateSourceWindows();
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "🖥️ Masaüstü / OBS Canlı Akış";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Masaüstü Akışı Bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["🖥️ Desktop / OBS Live Stream"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the Desktop Stream"];
         }
         else
         {
             newSource = VideoSourceType.RemotePlay;
             SourceWindowPickerCard.Visibility = Visibility.Collapsed;
             if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Collapsed;
-            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "PS5 görüntüsü";
-            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Görüntü bekleniyor";
+            if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["PS5 picture"];
+            if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the picture"];
         }
 
         controller.Settings = controller.Settings with { VideoSource = newSource };
@@ -1474,8 +1484,8 @@ public partial class MainView : UserControl
         SourceWindowPickerCard.Visibility = Visibility.Collapsed;
         if (QuickSourcePickerCard != null) QuickSourcePickerCard.Visibility = Visibility.Collapsed;
         if (SourceXboxCard != null) SourceXboxCard.Visibility = Visibility.Visible;
-        if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = "Xbox görüntüsü";
-        if (ThumbnailStatusText != null) ThumbnailStatusText.Text = "Xbox penceresi bekleniyor";
+        if (StreamThumbnailTitle != null) StreamThumbnailTitle.Text = Localizer.Current["Xbox picture"];
+        if (ThumbnailStatusText != null) ThumbnailStatusText.Text = Localizer.Current["Waiting for the Xbox window"];
         UpdateXboxStatus();
     }
 
@@ -1536,29 +1546,29 @@ public partial class MainView : UserControl
         if (external)
         {
             if (WindowCaptureService.FindXboxWindow(out var title) == IntPtr.Zero)
-                SetXboxStatus("Xbox penceresi bulunamadı (oyunu Xbox uygulamasında ya da xbox.com/play'de aç)", "warningBrush");
+                SetXboxStatus(Localizer.Current["Xbox window not found (open the game in the Xbox app or at xbox.com/play)"], "warningBrush");
             else
-                SetXboxStatus(XboxWindow.GameName(title) is { } found ? $"Bulundu: {found}" : $"Bulundu: {title}", "successBrush");
+                SetXboxStatus(XboxWindow.GameName(title) is { } found ? Localizer.Current.Format("Found: %@", found) : Localizer.Current.Format("Found: %@", title), "successBrush");
             return;
         }
 
         var signedIn = controller.HasXboxAccount;
         var console = controller.SelectedXboxConsole;
         if (xboxError is not null) SetXboxStatus(xboxError, "dangerBrush");
-        else if (xboxLoggingIn) SetXboxStatus("Microsoft girişi bekleniyor", "warningBrush");
-        else if (!signedIn) SetXboxStatus("Xbox bağlanmadı", "textSecondaryBrush");
-        else if (console is null) SetXboxStatus(xboxLoadingConsoles ? "Konsollar aranıyor…" : "Xbox'ını seç", "warningBrush");
-        else SetXboxStatus(controller.IsRunning ? $"{console.Name}: {controller.Ps5StatusText}" : $"Hazır: {console.Name}. Çeviriyi başlatınca bağlanır.", "successBrush");
+        else if (xboxLoggingIn) SetXboxStatus(Localizer.Current["Waiting for the Microsoft sign-in"], "warningBrush");
+        else if (!signedIn) SetXboxStatus(Localizer.Current["Xbox not connected"], "textSecondaryBrush");
+        else if (console is null) SetXboxStatus(xboxLoadingConsoles ? Localizer.Current["Looking for consoles…"] : Localizer.Current["Choose your Xbox"], "warningBrush");
+        else SetXboxStatus(controller.IsRunning ? $"{console.Name}: {controller.Ps5StatusText}" : Localizer.Current.Format("Ready: %@. Connects when you start translating.", console.Name), "successBrush");
 
         XboxLoginPanel.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
         XboxLoginButton.IsEnabled = !xboxLoggingIn;
-        XboxLoginButton.Content = xboxLoggingIn ? "Giriş bekleniyor…" : "Microsoft hesabıyla giriş yap";
+        XboxLoginButton.Content = xboxLoggingIn ? Localizer.Current["Waiting for sign-in…"] : Localizer.Current["Sign in with a Microsoft account"];
         XboxCodePanel.Visibility = xboxLoggingIn && xboxLogin is not null ? Visibility.Visible : Visibility.Collapsed;
         if (xboxLogin is not null) XboxCodeText.Text = xboxLogin.Code;
         XboxConsolePanel.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
         XboxSteps.Text = signedIn && console is not null
-            ? "Kurulu. Yalnızca çeviriyi başlat: uygulama konsola kendisi bağlanır, pencere açılmaz. Konsol \"Uyku\" modunda ve uzak özellikler açık olmalı."
-            : "Bir kez: Microsoft hesabınla giriş yap ve Xbox'ını seç. Sonraki seferlerde yalnızca çeviriyi başlatırsın; uygulama konsola kendisi bağlanır, pencere açılmaz.";
+            ? Localizer.Current["Set up. Just start translating: the app connects to the console by itself and no window opens. The console must be in \"Sleep\" mode with remote features turned on."]
+            : Localizer.Current["Once: sign in with your Microsoft account and choose your Xbox. After that you only start translating; the app connects to the console by itself and no window opens."];
         if (signedIn && !xboxConsolesLoaded && !xboxLoadingConsoles) _ = LoadXboxConsolesAsync();
     }
 
@@ -1578,7 +1588,7 @@ public partial class MainView : UserControl
         }
         catch (Exception error)
         {
-            xboxError = "Microsoft girişi tamamlanamadı: " + error.Message;
+            xboxError = Localizer.Current.Format("Could not finish the Microsoft sign-in: %@", error.Message);
         }
         finally
         {
@@ -1591,7 +1601,7 @@ public partial class MainView : UserControl
     private void OnXboxCopyCode(object sender, RoutedEventArgs e)
     {
         if (xboxLogin is null) return;
-        try { Clipboard.SetText(xboxLogin.Code); XboxCodeHint.Text = "Kod kopyalandı. Onayın bekleniyor…"; }
+        try { Clipboard.SetText(xboxLogin.Code); XboxCodeHint.Text = Localizer.Current["Code copied. Waiting for your approval…"]; }
         catch (System.Runtime.InteropServices.ExternalException) { }
     }
 
@@ -1625,7 +1635,7 @@ public partial class MainView : UserControl
             {
                 var entry = new ComboBoxItem
                 {
-                    Content = item.StreamingEnabled ? $"{item.Name} ({item.Model})" : $"{item.Name} ({item.Model}) · uzak özellikler kapalı",
+                    Content = item.StreamingEnabled ? $"{item.Name} ({item.Model})" : Localizer.Current.Format("%1$@ (%2$@) · remote features off", item.Name, item.Model),
                     Tag = item, IsEnabled = item.StreamingEnabled,
                 };
                 XboxConsoleBox.Items.Add(entry);
@@ -1633,16 +1643,16 @@ public partial class MainView : UserControl
             }
             loading = was;
             XboxConsoleHint.Text = consoles.Count == 0
-                ? "Bu hesapta Xbox bulunamadı. Konsolda aynı Microsoft hesabıyla oturum açtığından emin ol, sonra \"Konsolları yenile\"ye bas."
+                ? Localizer.Current["No Xbox was found on this account. Make sure you are signed in on the console with the same Microsoft account, then press \"Refresh consoles\"."]
                 : usable.Count < consoles.Count
-                    ? "Soluk görünen konsolda uzak özellikler kapalı: Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › \"Uzak özellikleri etkinleştir\"."
+                    ? Localizer.Current["A console shown dimmed has remote features turned off: on the Xbox, Settings › Devices & connections › Remote features › \"Enable remote features\"."]
                     : "";
             XboxConsoleHint.Visibility = XboxConsoleHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception error)
         {
             xboxConsolesLoaded = true;   // hata her güncellemede yeniden denenmesin; kullanıcı "yenile"ye basar
-            xboxError = "Konsollar alınamadı: " + error.Message;
+            xboxError = Localizer.Current.Format("Could not get the consoles: %@", error.Message);
         }
         finally
         {
@@ -1661,7 +1671,7 @@ public partial class MainView : UserControl
 
     private void OnXboxForget(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Microsoft oturumu ve seçili Xbox bu bilgisayardan silinsin mi? Yeniden bağlanırken giriş yapman gerekir.", "Xbox",
+        if (MessageBox.Show(Localizer.Current["Delete the Microsoft session and the selected Xbox from this computer? You will need to sign in again to reconnect."], "Xbox",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         controller.ForgetXbox();
         xboxError = null;
@@ -1694,8 +1704,8 @@ public partial class MainView : UserControl
             var titles = WindowCaptureService.GetTopLevelWindowTitles();
             if (titles.Count > 0)
             {
-                var h1 = new ComboBoxItem { Content = "── 🪟 Açık Oyun Pencereleri & OBS ──", IsEnabled = false, FontWeight = FontWeights.Bold };
-                var h1q = new ComboBoxItem { Content = "── 🪟 Açık Oyun Pencereleri & OBS ──", IsEnabled = false, FontWeight = FontWeights.Bold };
+                var h1 = new ComboBoxItem { Content = Localizer.Current["── 🪟 Open Game Windows & OBS ──"], IsEnabled = false, FontWeight = FontWeights.Bold };
+                var h1q = new ComboBoxItem { Content = Localizer.Current["── 🪟 Open Game Windows & OBS ──"], IsEnabled = false, FontWeight = FontWeights.Bold };
                 SourceWindowComboBox?.Items.Add(h1);
                 QuickSourceWindowComboBox?.Items.Add(h1q);
 
@@ -1717,16 +1727,16 @@ public partial class MainView : UserControl
 
             // 2. Fiziksel Monitörler (Tüm Masaüstü)
             var monitors = WindowCaptureService.GetDisplayMonitors();
-            var h2 = new ComboBoxItem { Content = "── 🖥️ Tüm Ekran / Monitörler ──", IsEnabled = false, FontWeight = FontWeights.Bold };
-            var h2q = new ComboBoxItem { Content = "── 🖥️ Tüm Ekran / Monitörler ──", IsEnabled = false, FontWeight = FontWeights.Bold };
+            var h2 = new ComboBoxItem { Content = Localizer.Current["── 🖥️ Whole Screen / Monitors ──"], IsEnabled = false, FontWeight = FontWeights.Bold };
+            var h2q = new ComboBoxItem { Content = Localizer.Current["── 🖥️ Whole Screen / Monitors ──"], IsEnabled = false, FontWeight = FontWeights.Bold };
             SourceWindowComboBox?.Items.Add(h2);
             QuickSourceWindowComboBox?.Items.Add(h2q);
 
             foreach (var mon in monitors)
             {
                 var tag = $"monitor:{mon.Index}";
-                var item1 = new ComboBoxItem { Content = $"🖥️ {mon.Name} (Tüm Ekran)", Tag = tag };
-                var item2 = new ComboBoxItem { Content = $"🖥️ {mon.Name} (Tüm Ekran)", Tag = tag };
+                var item1 = new ComboBoxItem { Content = Localizer.Current.Format("🖥️ %@ (Whole Screen)", mon.Name), Tag = tag };
+                var item2 = new ComboBoxItem { Content = Localizer.Current.Format("🖥️ %@ (Whole Screen)", mon.Name), Tag = tag };
                 SourceWindowComboBox?.Items.Add(item1);
                 QuickSourceWindowComboBox?.Items.Add(item2);
 
@@ -1877,14 +1887,14 @@ public partial class MainView : UserControl
     {
         try
         {
-            if (PatchStatusText != null) PatchStatusText.Text = "⏳ Paketler taranıyor ve güncellemeler denetleniyor...";
+            if (PatchStatusText != null) PatchStatusText.Text = Localizer.Current["⏳ Scanning packs and checking for updates..."];
             var res = await CommunityPatchManager.Shared.ScanAndReloadAsync();
             UpdatePatchUi();
-            MessageBox.Show(res.Message, "Oyun Paketleri Tarandı", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(res.Message, Localizer.Current["Game Packs Scanned"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Paket tarama hatası: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current.Format("Pack scan error: %@", ex.Message), Localizer.Current["Error"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -1894,19 +1904,19 @@ public partial class MainView : UserControl
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Oyun Yamaları (*.json;*.txt;*.srt)|*.json;*.txt;*.srt|Tüm Dosyalar (*.*)|*.*",
-                Title = "Oyun Yaması Dosyası Seçin"
+                Filter = Localizer.Current["Game Patches (*.json;*.txt;*.srt)|*.json;*.txt;*.srt|All Files (*.*)|*.*"],
+                Title = Localizer.Current["Choose a Game Patch File"]
             };
             if (dialog.ShowDialog() == true)
             {
                 var res = CommunityPatchManager.Shared.ImportFile(dialog.FileName);
                 UpdatePatchUi();
-                MessageBox.Show(res.Message, res.Success ? "Yama Başarıyla Yüklendi" : "Yükleme Hatası", MessageBoxButton.OK, res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                MessageBox.Show(res.Message, res.Success ? Localizer.Current["Patch Loaded"] : Localizer.Current["Load Error"], MessageBoxButton.OK, res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Dosya yükleme hatası: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current.Format("File load error: %@", ex.Message), Localizer.Current["Error"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

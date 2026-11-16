@@ -203,7 +203,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Xbox ile çeviri başlatılabilir mi: Microsoft girişi yapılmış ve konsol seçilmiş.</summary>
     public bool XboxReady => xboxToken is not null && xboxConsole is not null;
 
-    private IXboxService XboxOrThrow() => services.Xbox ?? throw new InvalidOperationException("Xbox yayını bu sürümde kullanılamıyor.");
+    private IXboxService XboxOrThrow() => services.Xbox ?? throw new InvalidOperationException(text["Xbox streaming is not available in this version."]);
 
     /// <summary>Cihaz koduyla Microsoft girişini başlatır ve giriş sayfasını tarayıcıda açar; kod kullanıcıya gösterilir.</summary>
     public async Task<XboxLoginChallenge> BeginXboxLoginAsync()
@@ -237,7 +237,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     /// <summary>Hesaptaki Xbox konsolları.</summary>
     public Task<IReadOnlyList<XboxConsole>> DiscoverXboxConsolesAsync() =>
-        XboxOrThrow().DiscoverAsync(xboxToken ?? throw new InvalidOperationException("Microsoft girişi tamamlanmadı."));
+        XboxOrThrow().DiscoverAsync(xboxToken ?? throw new InvalidOperationException(text["The Microsoft sign-in is not finished."]));
 
     public void SelectXboxConsole(XboxConsole selected)
     {
@@ -263,11 +263,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     private string XboxStatusText() => sessionState.Phase switch
     {
-        _ when !isRunning => xboxConsole is null ? (xboxToken is null ? "Xbox bağlanmadı" : "Konsol seçilmedi") : $"{xboxConsole.Name} hazır",
-        SessionPhase.Streaming => "Bağlı",
-        SessionPhase.Connecting => "Bağlanıyor…",
-        _ when !string.IsNullOrWhiteSpace(sessionState.Reason?.Detail) => $"Yeniden deneniyor: {sessionState.Reason.Detail}",
-        _ => "Yeniden deneniyor…",
+        _ when !isRunning => xboxConsole is null ? (xboxToken is null ? text["Xbox not connected"] : text["No console selected"]) : text.Format("%@ is ready", xboxConsole.Name),
+        SessionPhase.Streaming => text["Connected"],
+        SessionPhase.Connecting => text["Connecting…"],
+        _ when !string.IsNullOrWhiteSpace(sessionState.Reason?.Detail) => text.Format("Retrying: %@", sessionState.Reason.Detail),
+        _ => text["Retrying…"],
     };
 
     /// <summary>Seçili kaynağa göre görüntü oturumu: Xbox ev yayını ya da PS5 / pencere / yakalama kartı.</summary>
@@ -294,8 +294,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             if (UsesXboxStream) return XboxStatusText();
             if (isRunning) return StatusText(sessionState, isRunning, text);
-            if (console is not null) return $"Eşleşti ({console.Host})";
-            return "Eşleşmedi";
+            if (console is not null) return text.Format("Paired (%@)", console.Host);
+            return text["Not paired"];
         }
     }
     public StatusTone Ps5Tone => isRunning ? Ps5ToneFor(sessionState, isRunning)
@@ -307,9 +307,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            if (tvClients > 0) return tvClients == 1 ? $"{tv?.Name ?? "TV"} (Bağlandı)" : $"{tvClients} TV Bağlandı";
-            if (tv is not null) return $"{tv.Name} (Bağlantı Bekleniyor)";
-            return "TV uygulaması bekleniyor";
+            if (tvClients > 0) return tvClients == 1 ? text.Format("%@ (Connected)", tv?.Name ?? "TV") : text.Format("%@ TVs Connected", tvClients);
+            if (tv is not null) return text.Format("%@ (Waiting)", tv.Name);
+            return text["Waiting for the TV app"];
         }
     }
     public string LastSource { get => lastSource; private set => Set(ref lastSource, value); }
@@ -393,7 +393,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public async Task<string> InstallAndroidTvAppAsync(string host, Action<TvInstallEvent> onEvent)
     {
         var app = services.BundledApp(TvBrand.AndroidTv)
-                  ?? throw new FileNotFoundException("Android TV APK paketi (tv-app\\gametranslator-androidtv_1.0.0.apk) bulunamadı.");
+                  ?? throw new FileNotFoundException(text["The Android TV APK package (tv-app\\gametranslator-androidtv_1.0.0.apk) was not found."]);
         var version = await services.InstallAndroidAppAsync(host, app, onEvent);
         var target = new LgTv("Android TV", host, TvBrand.AndroidTv);
         tv = target;
@@ -983,11 +983,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.Clear();
         var reason = (error as TranslatorException)?.Status switch
         {
-            TranslatorStatus.NeedsDownload => "ücretsiz çeviri modeli henüz inmedi.",
-            TranslatorStatus.EngineFailed => "ücretsiz çeviri başlatılamadı.",
-            _ => "bir sorun oldu, yeniden dene.",
+            TranslatorStatus.NeedsDownload => text["the free translation model is not downloaded yet."],
+            TranslatorStatus.EngineFailed => text["the free translation could not start."],
+            _ => text["something went wrong, try again."],
         };
-        server.SendSubtitle($"Ekran çevrilemedi: {reason}", 6000);
+        server.SendSubtitle(text.Format("Couldn't translate the screen: %@", reason), 6000);
     }
 
     private void HideScreen()
