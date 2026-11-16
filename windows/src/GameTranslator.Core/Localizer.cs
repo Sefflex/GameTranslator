@@ -29,8 +29,8 @@ public sealed class Localizer
     public static IReadOnlyList<(string Code, string Name)> UiLanguages { get; } = [("tr", "Türkçe"), ("en", "English")];
 
     /// <summary>
-    /// Ayardaki arayüz dilini uygular: "auto" (ya da boş, tanınmayan) Windows'un diline göre, "tr" / "en" o dil. Pencereler
-    /// açılmadan önce çağrılmalıdır; açık pencerelerin metni değişmez (ayar yeniden açılışta geçerli olur).
+    /// Ayardaki arayüz dilini uygular: "auto" (ya da boş, tanınmayan) Windows'un diline göre, "tr" / "en" o dil. Açık
+    /// ekranların metni kendiliğinden değişmez; çağıran ekranı yeniden kurar (ShellWindow.OnUiLanguageChanged).
     /// </summary>
     public static void Use(string? uiLanguage)
     {

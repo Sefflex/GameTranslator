@@ -52,7 +52,17 @@ public partial class ShellWindow : Window
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             controller.Dispose();
         };
+        Controls.LanguageButton.UiLanguageChanged += OnUiLanguageChanged;
+        Closed += (_, _) => Controls.LanguageButton.UiLanguageChanged -= OnUiLanguageChanged;
         ShowScreen(force: true);
+    }
+
+    /// <summary>Arayüz dili değişti: ekran yeni dille yeniden kurulur; kurulum sihirbazı kaldığı adımda açılır.</summary>
+    private void OnUiLanguageChanged()
+    {
+        var step = (Host.Content as OnboardingView)?.CurrentStep;
+        ShowScreen(force: true);
+        if (step is int n && Host.Content is OnboardingView view) view.ShowStep(n);
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)

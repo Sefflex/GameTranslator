@@ -1136,6 +1136,7 @@
                         </Border>
                         <TextBlock Text="GameTranslator" Style="{StaticResource LargeTitleText}" FontSize="24" VerticalAlignment="Center" />
                     </StackPanel>
+                    <c:LanguageButton x:Name="LanguageSwitch" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,58,0" />
                     <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnSettingsButton" ToolTip="{t:T 'Settings'}" AutomationProperties.Name="Ayarlar">
                         <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource cardStrongBrush}">
                             <TextBlock Text="{x:Static c:Glyphs.Settings}" Style="{StaticResource GlyphText}" FontSize="16" HorizontalAlignment="Center" Foreground="{DynamicResource textPrimaryBrush}" />

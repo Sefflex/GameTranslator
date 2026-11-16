@@ -42,12 +42,16 @@ public partial class OnboardingView : UserControl
             selectedTvPlatform = "PC";
         }
         InitializeComponent();
+        LanguageSwitch.Controller = controller;
         UpdateTvPlatformSelection();
         UpdateStepView();
     }
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) her adımı ayrı çizebilsin diye.</summary>
     internal void ShowStep(int step) => SetStep(step);
+
+    /// <summary>Arayüz dili değişip ekran yeniden kurulurken aynı adımda kalınsın diye.</summary>
+    internal int CurrentStep => currentStep;
 
     private void SetStep(int step)
     {

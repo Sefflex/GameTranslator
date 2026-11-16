@@ -335,6 +335,37 @@ void main() {
       await close(tester);
     });
 
+    // İlk ekrandaki dünya simgeli düğme: dillerin kendi adları, başlık iki dilde, seçim hemen geçerli ve kaydedilir.
+    testWidgets('the globe button on the first screen switches app and translation language', (tester) async {
+      stored = settingsJson();
+      L10n.debugSet('tr');
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Center(child: LanguageGlobeButton()))));
+      expect(find.text('Türkçe'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('lang-globe')));
+      await tester.pumpAndSettle();
+      expect(find.text('Uygulama dili · App language'), findsOneWidget);
+      expect(find.text('Çeviri dili · Translate into'), findsOneWidget);
+      expect(find.text('日本語'), findsOneWidget);
+      expect(find.text('العربية'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('lang-target-ja')));
+      await tester.pumpAndSettle();
+      expect(saved.last['targetLanguage'], 'ja');
+
+      await tester.tap(find.byKey(const ValueKey('lang-ui-en')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(L10n.lang, 'en');
+      expect(saved.last['uiLanguage'], 'en');
+      expect(saved.last['targetLanguage'], 'ja');
+      // İngilizcede başlık tek dilde; düğmenin üstündeki ad da değişti
+      expect(find.text('App language'), findsOneWidget);
+      expect(find.text('Translate into'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text('English'), findsOneWidget);
+      await close(tester);
+    });
+
     testWidgets('translated text in a language picker keeps native names', (tester) async {
       L10n.debugSet('tr');
       expect(targetLanguageOptions()['ja'], '日本語 · Japonca');

@@ -55,6 +55,8 @@ public partial class MainView : UserControl
         InitializeComponent();
 
         HistoryListBox.ItemsSource = history;
+        LanguageSwitch.Controller = controller;
+        LanguageSwitch.TargetChanged += () => ShowLanguages(controller.Settings);
         controller.PropertyChanged += OnChanged;
         connectionWatch.Tick += async (_, _) => await controller.CheckConnectionsAsync();
 
@@ -884,14 +886,14 @@ public partial class MainView : UserControl
         UpdateTargetLanguageNote();
     }
 
-    private bool uiLanguageChanged;
-
     private void OnUiLanguage(object sender, SelectionChangedEventArgs e)
     {
         if (loading || UiLanguageBox.SelectedItem is not ComboBoxItem { Tag: string code }) return;
         controller.Settings = controller.Settings with { UiLanguage = code };
-        uiLanguageChanged = true;
-        UpdateTargetLanguageNote();
+        var before = Localizer.Current.Language;
+        Localizer.Use(code);
+        // Dil hemen değişir: pencere ekranı yeni dille yeniden kurar (ana ekrana dönülür)
+        if (Localizer.Current.Language != before) Dispatcher.BeginInvoke(Controls.LanguageButton.NotifyUiLanguageChanged);
     }
 
     /// <summary>
@@ -913,8 +915,6 @@ public partial class MainView : UserControl
             notes.Add(Localizer.Current.Format("%1$@ does not translate into %2$@; Google translates instead (needs internet). For better results choose Gemini in the Models tab.",
                 engine, turkishUi ? language.TurkishName : language.EnglishName));
         }
-        if (uiLanguageChanged)
-            notes.Add(Localizer.Current["The app language changes after you close and reopen GameTranslator."]);
         TargetLanguageNote.Text = string.Join("\n", notes);
         TargetLanguageNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

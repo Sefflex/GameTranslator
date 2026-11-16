@@ -50,6 +50,7 @@ class _SettingsTabState extends State<SettingsTab> {
   void initState() {
     super.initState();
     load();
+    languageChanges.addListener(load);
     // Bölge ayarlanırken oyun görüntüsü güncel kalsın.
     previewTimer = Timer.periodic(const Duration(seconds: 2), (_) => refreshPreview());
   }
@@ -57,6 +58,7 @@ class _SettingsTabState extends State<SettingsTab> {
   @override
   void dispose() {
     saveTimer?.cancel();
+    languageChanges.removeListener(load);
     previewTimer?.cancel();
     final current = settings;
     if (current != null) Bridge.saveSettings(current);

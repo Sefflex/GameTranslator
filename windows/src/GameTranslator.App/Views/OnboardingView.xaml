@@ -34,7 +34,8 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource accentSoftBrush}" CornerRadius="12" Padding="10,3" Margin="0,0,10,0">
+                        <c:LanguageButton x:Name="LanguageSwitch" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Border Background="{DynamicResource accentSoftBrush}" CornerRadius="12" Padding="10,3" Margin="0,0,10,0" VerticalAlignment="Center">
                             <TextBlock x:Name="StepBadgeText" Text="" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" />
                         </Border>
                     </StackPanel>

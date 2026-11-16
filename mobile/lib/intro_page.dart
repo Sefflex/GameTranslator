@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
+import 'language_section.dart';
 import 'main.dart';
 import 'ui.dart';
 
@@ -46,9 +47,12 @@ class _IntroPageState extends State<IntroPage> {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
+            Row(
+              children: [
+                // Dil düğmesi ilk ekranda: uygulamanın dilini okuyamayan kullanıcı buradan kendi dilini seçer
+                const Padding(padding: EdgeInsets.fromLTRB(16, 6, 0, 0), child: LanguageGlobeButton()),
+                const Spacer(),
+                Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: AnimatedOpacity(
                   opacity: last ? 0 : 1,
@@ -56,6 +60,7 @@ class _IntroPageState extends State<IntroPage> {
                   child: TextButton(onPressed: last ? null : () => widget.onDone(), child: Text(widget.replay ? t('intro.close') : t('intro.skip'), style: const TextStyle(color: Tokens.textSecondary, fontSize: 17, fontWeight: FontWeight.w500))),
                 ),
               ),
+              ],
             ),
             Expanded(
               child: PageView(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
 import 'guide_page.dart';
 import 'l10n.dart';
+import 'language_section.dart';
 import 'main.dart';
 import 'pc_screen_page.dart';
 import 'screen_page.dart';
@@ -201,7 +202,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     final tvOn = state.tvClients > 0;
     return LargeTitleList(
       title: 'GameTranslator',
-      trailing: const GtLogo(size: 38, glow: false),
+      trailing: const Row(mainAxisSize: MainAxisSize.min, children: [LanguageGlobeButton(), SizedBox(width: 10), GtLogo(size: 38, glow: false)]),
       children: [
         const SizedBox(height: 22),
         Center(
