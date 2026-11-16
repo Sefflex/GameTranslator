@@ -398,38 +398,6 @@
                                     <Slider x:Name="CropRightSlider" Minimum="0.55" Maximum="1.0" Value="0.84" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
                                 </StackPanel>
                             </Grid>
-
-                            <!-- Ek okuma alanları (Alan 1-3): tuşla bir kez ya da sürekli okunur -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,8,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T 'Extra reading areas'}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource textPrimaryBrush}" />
-                                    <TextBlock Text="{t:T 'For text outside the subtitles, such as a quest panel or an info box. You can draw up to three areas. Each one is translated when you press its key while playing (Num 1, 2 or 3), or by itself if you turn on continuous reading.'}" Style="{StaticResource HintText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,8" />
-                                    <TextBlock x:Name="ExtraLiveCount" Style="{StaticResource ErrorText}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
-                                    <Border Style="{StaticResource SegmentGroup}" Margin="0,0,0,10" HorizontalAlignment="Left">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="ExtraArea1" Content="{t:T 'Area 1 (Num 1)'}" GroupName="extraArea" Style="{StaticResource SegmentButton}" Checked="OnExtraArea" Tag="1" />
-                                            <RadioButton x:Name="ExtraArea2" Content="{t:T 'Area 2 (Num 2)'}" GroupName="extraArea" Style="{StaticResource SegmentButton}" Checked="OnExtraArea" Tag="2" />
-                                            <RadioButton x:Name="ExtraArea3" Content="{t:T 'Area 3 (Num 3)'}" GroupName="extraArea" Style="{StaticResource SegmentButton}" Checked="OnExtraArea" Tag="3" />
-                                        </StackPanel>
-                                    </Border>
-                                    <CheckBox x:Name="ExtraUse" Content="{t:T 'Use this area'}" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,10" Checked="OnExtraUse" Unchecked="OnExtraUse" />
-                                    <StackPanel x:Name="ExtraOptions" Visibility="Collapsed">
-                                        <CheckBox x:Name="ExtraLiveCheck" Content="{t:T 'Read this area continuously (no key needed)'}" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,6" Checked="OnExtraLive" Unchecked="OnExtraLive" />
-                                        <TextBlock Text="{t:T 'Warning: every area that is read continuously is one more text recognition pass. Subtitles may come a little later, more so on a slow computer. If you only look at the area now and then, leave this off and use its Num key.'}" Style="{StaticResource ErrorText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,12" />
-                                        <TextBlock Text="{t:T 'Show the result'}" FontSize="13" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,6" />
-                                        <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <RadioButton x:Name="ExtraTv" Content="{t:T 'On the TV'}" GroupName="extraAreaTarget" Style="{StaticResource SegmentButton}" Checked="OnExtraTarget" Tag="Tv" />
-                                                <RadioButton x:Name="ExtraPc" Content="{t:T 'On the PC'}" GroupName="extraAreaTarget" Style="{StaticResource SegmentButton}" Checked="OnExtraTarget" Tag="Pc" />
-                                                <RadioButton x:Name="ExtraBoth" Content="{t:T 'On both'}" GroupName="extraAreaTarget" Style="{StaticResource SegmentButton}" Checked="OnExtraTarget" Tag="Both" />
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock Text="{t:T 'Drag on the picture to draw the area. Drag the edges to resize it, or the inside to move it.'}" Style="{StaticResource HintText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,14,0,0" />
-                                        <c:RegionPicker x:Name="ExtraPicker" RegionChanged="OnExtraRegion" MaxWidth="560" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                        <Button Content="{t:T 'Refresh picture (Num 8)'}" Click="OnExtraRefresh" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
                         </StackPanel>
 
                         <!-- ========================================================= -->

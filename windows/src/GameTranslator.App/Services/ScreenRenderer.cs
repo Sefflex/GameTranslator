@@ -55,15 +55,6 @@ public static class ScreenRenderer
                     var name = tab;
                     Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));
                 }
-                // Okuma Alanı sekmesi, bir ek alan açık ve sürekli okunurken (yavaşlama uyarısı görünür)
-                Save(() =>
-                {
-                    var demo = Demo(OnboardingStep.Done);
-                    demo.Settings = demo.Settings.WithExtraRegion(1, new CropRegion(0.05, 0.28, 0.60, 0.97)).WithExtraLive(1, true);
-                    var v = new MainView(demo);
-                    v.ShowTab("alan");
-                    return v;
-                }, 1180, 1700, Path.Combine(folder, $"ek-alan-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}-{language}.png"));
                 // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü

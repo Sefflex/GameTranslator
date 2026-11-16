@@ -61,13 +61,6 @@ public sealed record UserSettings
     public ResultTarget ExtraTarget1 { get; init; } = ResultTarget.Tv;
     public ResultTarget ExtraTarget2 { get; init; } = ResultTarget.Tv;
     public ResultTarget ExtraTarget3 { get; init; } = ResultTarget.Tv;
-    /// <summary>
-    /// Ek bölge tuş beklemeden sürekli okunur: yazısı değişince kendiliğinden çevrilir (<see cref="LiveAreaWatcher"/>).
-    /// Her sürekli alan ayrı bir yazı tanıma turu demektir; altyazı okumasını yavaşlatabilir (arayüz bunu söyler).
-    /// </summary>
-    public bool ExtraLive1 { get; init; }
-    public bool ExtraLive2 { get; init; }
-    public bool ExtraLive3 { get; init; }
     /// <summary>Serbest alan çevirisinin (Num 5) sonucu nerede gösterilir.</summary>
     public ResultTarget FreeAreaTarget { get; init; } = ResultTarget.Tv;
     public SubtitleStyle Style { get; init; } = new();
@@ -115,20 +108,6 @@ public sealed record UserSettings
         3 => this with { ExtraRegion3 = region },
         _ => this,
     };
-
-    /// <summary>Ek bölge açık ve sürekli okunuyor mu.</summary>
-    public bool ExtraLive(int slot) => ExtraRegion(slot) is not null && slot switch { 1 => ExtraLive1, 2 => ExtraLive2, 3 => ExtraLive3, _ => false };
-
-    public UserSettings WithExtraLive(int slot, bool live) => slot switch
-    {
-        1 => this with { ExtraLive1 = live },
-        2 => this with { ExtraLive2 = live },
-        3 => this with { ExtraLive3 = live },
-        _ => this,
-    };
-
-    /// <summary>Sürekli okunan ek alan sayısı (arayüzdeki yavaşlama uyarısı için).</summary>
-    public int LiveExtraCount => Enumerable.Range(1, ExtraRegionCount).Count(ExtraLive);
 
     /// <summary>Ek bölgenin çevirisinin gösterileceği yer.</summary>
     public ResultTarget ExtraTarget(int slot) => slot switch { 1 => ExtraTarget1, 2 => ExtraTarget2, 3 => ExtraTarget3, _ => ResultTarget.Tv };

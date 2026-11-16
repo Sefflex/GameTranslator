@@ -121,8 +121,6 @@ public partial class MainView : UserControl
         CropLeftSlider.Value = s.Region.Left;
         CropRightSlider.Value = s.Region.Right;
 
-        ShowExtraArea(extraSlot);
-
         if (s.AutoRegion)
         {
             selectedPreset = "Auto";
@@ -632,80 +630,6 @@ public partial class MainView : UserControl
         };
         UpdateOcrBox();
     }
-
-    // --- Ek okuma alanları (Alan 1-3) ---
-
-    /// <summary>Ek alanların ilk çizimde önerilen yerleri: sağ üst (görev paneli), sağ alt (bilgi kutusu), orta.</summary>
-    private static readonly CropRegion[] ExtraDefaults = [new(0.05, 0.28, 0.60, 0.97), new(0.72, 0.95, 0.60, 0.97), new(0.35, 0.65, 0.30, 0.70)];
-    private int extraSlot = 1;
-
-    /// <summary>Seçili ek alanın denetimlerini ayardaki değerlerle doldurur (olay tetiklemeden).</summary>
-    private void ShowExtraArea(int slot)
-    {
-        if (ExtraUse == null || ExtraPicker == null) return;
-        extraSlot = Math.Clamp(slot, 1, UserSettings.ExtraRegionCount);
-        var was = loading;
-        loading = true;
-        var s = controller.Settings;
-        (extraSlot switch { 2 => ExtraArea2, 3 => ExtraArea3, _ => ExtraArea1 }).IsChecked = true;
-        var region = s.ExtraRegion(extraSlot);
-        ExtraUse.IsChecked = region is not null;
-        ExtraOptions.Visibility = region is null ? Visibility.Collapsed : Visibility.Visible;
-        ExtraPicker.DefaultRegion = ExtraDefaults[extraSlot - 1];
-        ExtraPicker.ShowRegion(region ?? ExtraDefaults[extraSlot - 1]);
-        ExtraPicker.Frame = controller.LastFrame;
-        ExtraLiveCheck.IsChecked = s.ExtraLive(extraSlot);
-        (s.ExtraTarget(extraSlot) switch { ResultTarget.Pc => ExtraPc, ResultTarget.Both => ExtraBoth, _ => ExtraTv }).IsChecked = true;
-        loading = was;
-        UpdateExtraLiveCount();
-    }
-
-    /// <summary>Kaç alanın sürekli okunduğunu ve bunun çeviriyi yavaşlatabileceğini söyler.</summary>
-    private void UpdateExtraLiveCount()
-    {
-        var count = controller.Settings.LiveExtraCount;
-        ExtraLiveCount.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ExtraLiveCount.Text = count == 1
-            ? Localizer.Current["1 extra area is read continuously now; translation may slow down."]
-            : Localizer.Current.Format("%lld extra areas are read continuously now; translation may slow down.", count);
-    }
-
-    private void OnExtraArea(object sender, RoutedEventArgs e)
-    {
-        if (!loading && sender is RadioButton { Tag: string tag }) ShowExtraArea(int.Parse(tag));
-    }
-
-    private void OnExtraUse(object sender, RoutedEventArgs e)
-    {
-        if (loading) return;
-        var on = ExtraUse.IsChecked == true;
-        var slot = extraSlot;
-        var region = ExtraPicker.Region;
-        // Alan kapatılınca sürekli okuması da kapanır
-        controller.Settings = on ? controller.Settings.WithExtraRegion(slot, region) : controller.Settings.WithExtraRegion(slot, null).WithExtraLive(slot, false);
-        ShowExtraArea(slot);
-    }
-
-    private void OnExtraRegion(object? sender, CropRegion region)
-    {
-        if (loading || controller.Settings.ExtraRegion(extraSlot) is null) return;
-        controller.Settings = controller.Settings.WithExtraRegion(extraSlot, region);
-    }
-
-    private void OnExtraLive(object sender, RoutedEventArgs e)
-    {
-        if (loading) return;
-        controller.Settings = controller.Settings.WithExtraLive(extraSlot, ExtraLiveCheck.IsChecked == true);
-        UpdateExtraLiveCount();
-    }
-
-    private void OnExtraTarget(object sender, RoutedEventArgs e)
-    {
-        if (loading || sender is not RadioButton { Tag: string tag }) return;
-        controller.Settings = controller.Settings.WithExtraTarget(extraSlot, Enum.Parse<ResultTarget>(tag));
-    }
-
-    private void OnExtraRefresh(object sender, RoutedEventArgs e) => ExtraPicker.Frame = controller.LastFrame;
 
     private void OnOcrCanvasSizeChanged(object sender, SizeChangedEventArgs e)
     {

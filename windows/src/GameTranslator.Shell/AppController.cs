@@ -848,41 +848,6 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         return (await RunRegionAsync(frame, region, target != ResultTarget.Pc, target != ResultTarget.Tv)).Outcome;
     }
 
-    // Sürekli okunan ek alanlar: kareler geldikçe sırayla, aralıklı okunur; yazı değişip durulunca bir kez çevrilir.
-    private readonly LiveAreaWatcher areaWatcher = new(UserSettings.ExtraRegionCount);
-    private int areaWatching;
-
-    private async void TryWatchAreas(Frame frame)
-    {
-        var current = settings;
-        if (!isRunning || current.LiveExtraCount == 0) return;
-        if (Volatile.Read(ref areaWatching) == 1) return;
-        var slot = areaWatcher.NextDue(current.ExtraLive, Environment.TickCount64);
-        if (slot == 0 || Interlocked.Exchange(ref areaWatching, 1) == 1) return;
-        try
-        {
-            var reader = activeReader;
-            if (reader is null || current.ExtraRegion(slot) is not { } region) return;
-            var area = RegionCropper.Crop(frame, region);
-            // Hızlı okuma (büyütme denemesi yok): alan boşsa işlemciyi yormasın
-            var reading = (await Task.Run(() => reader.ReadLines(area, false)).ConfigureAwait(false)).WithoutButtonPrompts();
-            if (!areaWatcher.ShouldTranslate(slot, string.Join('\n', reading.Lines.Select(line => line.Text)))) return;
-            var target = current.ExtraTarget(slot);
-            var outcome = (await RunRegionAsync(frame, region, target != ResultTarget.Pc, target != ResultTarget.Tv, quiet: true).ConfigureAwait(false)).Outcome;
-            SubtitleLog.Write($"ek alan {slot} (sürekli): {outcome}");
-            // Çevirmen meşguldü ya da hata verdi: sonraki okumada yeniden denenir
-            if (outcome is ExtraRegionOutcome.Busy or ExtraRegionOutcome.Failed or ExtraRegionOutcome.TranslatorUnavailable) areaWatcher.Forget(slot);
-        }
-        catch
-        {
-            // Tek bir okumanın hatası izlemeyi durdurmaz.
-        }
-        finally
-        {
-            Volatile.Write(ref areaWatching, 0);
-        }
-    }
-
     /// <summary>
     /// Serbest alan (Num 5): verilen karedeki alanı bir kez okuyup çevirir. Sonuç, ayardaki hedefe göre TV'ye de gönderilir;
     /// bilgisayarda gösterilmek üzere her durumda döner (serbest alan penceresi kendisi gösterir).
@@ -890,8 +855,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public Task<(ExtraRegionOutcome Outcome, RegionTranslation.Result? Result)> TranslateAreaAsync(Frame frame, CropRegion region) =>
         RunRegionAsync(frame, region, settings.FreeAreaTarget != ResultTarget.Pc, false);
 
-    /// <param name="quiet">Yazı bulunamazsa "bu alanda yazı yok" iletisi gösterilmez (sürekli okuma için).</param>
-    private async Task<(ExtraRegionOutcome Outcome, RegionTranslation.Result? Result)> RunRegionAsync(Frame frame, CropRegion region, bool toTv, bool toPcPopup, bool quiet = false)
+    private async Task<(ExtraRegionOutcome Outcome, RegionTranslation.Result? Result)> RunRegionAsync(Frame frame, CropRegion region, bool toTv, bool toPcPopup)
     {
         var reader = activeReader;
         if (!isRunning || reader is null) return (ExtraRegionOutcome.NotRunning, null);
@@ -915,7 +879,6 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             }
             if (result is null)
             {
-                if (quiet) return (ExtraRegionOutcome.NoText, null);
                 var message = text["No text found in this area."];
                 if (toTv)
                 {
@@ -1103,7 +1066,6 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             }
 
             sleep.Begin();
-            areaWatcher.Reset();
             IsRunning = true;
             _ = WatchRunningGameAsync();
             UpdateTroubleClocks();
@@ -1568,8 +1530,6 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private async void HandleFrame(Frame frame)
     {
         post(() => LastFrame = frame);
-        // Sürekli okunan ek alanlar altyazı duraklatılmışken de izlenir.
-        TryWatchAreas(frame);
         // Duraklatıldıysa kare yalnız ek bölgeler ve serbest alan için saklanır; altyazı okunmaz.
         if (subtitlesPaused) return;
         TryFindSubtitles(frame);
