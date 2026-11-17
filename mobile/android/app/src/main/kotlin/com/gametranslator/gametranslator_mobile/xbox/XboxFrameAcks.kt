@@ -31,13 +31,20 @@ internal fun interface DecodedFrameListener {
  * `captureTimeNs`'i olarak verir (sdk/android/src/jni/video_decoder_wrapper.cc: `capture_time_ms_ = RtpTimestamp() /
  * kNumRtpTicksPerMillisec`); görüntü alıcısına (VideoSink) giden karede ise gösterim zamanı vardır.
  */
-internal class XboxDecoderFactory(private val listener: DecodedFrameListener) : VideoDecoderFactory {
+internal class XboxDecoderFactory(
+    private val listener: DecodedFrameListener,
+    /**
+     * Donanım çözücüsü hiç kullanılmaz: bu cihazda önceki Xbox oturumu yerel çökmeyle bittiyse (bkz. CrashLog). Android'in
+     * yazılım H.264 çözücüsü daha çok işlemci harcar ama üreticinin donanım çözücüsünden geçmez.
+     */
+    private val softwareOnly: Boolean = false,
+) : VideoDecoderFactory {
     private val hardware = HardwareVideoDecoderFactory(null as EglBase.Context?)
     private val software = SoftwareVideoDecoderFactory()
     private val platform = PlatformSoftwareVideoDecoderFactory(null)
 
     override fun createDecoder(info: VideoCodecInfo): VideoDecoder? {
-        val hw = hardware.createDecoder(info)?.let { ReportingDecoder(it, listener) }
+        val hw = if (softwareOnly) null else hardware.createDecoder(info)?.let { ReportingDecoder(it, listener) }
         // SoftwareVideoDecoderFactory'ninkiler yereldir (C++); onlardan kare bilgisi alınamaz.
         val sw = software.createDecoder(info) ?: platform.createDecoder(info)?.let { ReportingDecoder(it, listener) }
         return if (hw != null && sw != null) VideoDecoderFallback(sw, hw) else hw ?: sw
@@ -45,7 +52,7 @@ internal class XboxDecoderFactory(private val listener: DecodedFrameListener) : 
 
     override fun getSupportedCodecs(): Array<VideoCodecInfo> = LinkedHashSet<VideoCodecInfo>().apply {
         addAll(software.supportedCodecs)
-        addAll(hardware.supportedCodecs)
+        if (!softwareOnly) addAll(hardware.supportedCodecs)
         addAll(platform.supportedCodecs)
     }.toTypedArray()
 }

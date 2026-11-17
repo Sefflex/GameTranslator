@@ -35,6 +35,8 @@ class XboxStreamSession(
     private val listener: Listener,
     /** Dinleyiciye iki kare arasında en az bu kadar süre bırakılır (yazı okuma saniyede birkaç kare ister). */
     private val frameIntervalMs: Long = 200L,
+    /** Görüntü yalnız yazılım çözücüsüyle çözülür (bkz. XboxDecoderFactory). */
+    private val softwareDecoder: Boolean = false,
 ) {
     /** Oturumun kendi iş parçacıklarından çağrılır. [dispose] sonrasında çağrı gelmez (son kare çağrısı sürüyor olabilir). */
     interface Listener {
@@ -233,7 +235,10 @@ class XboxStreamSession(
             .setAudioDeviceModule(audio)
             // EGL bağlamı yok: donanım çözücüsü kareyi bellekte verir, düzlemler doğrudan okunur.
             // Kare onayı için çözülen karenin RTP zaman damgası gerekir; çözücü seçimi DefaultVideoDecoderFactory'ninki.
-            .setVideoDecoderFactory(XboxDecoderFactory(decoded))
+            .setVideoDecoderFactory(XboxDecoderFactory(decoded, softwareDecoder).also {
+                log("görüntü çözücü: " + if (softwareDecoder) "yazılım (önceki çökme nedeniyle)" else "donanım, olmazsa yazılım")
+                log("çözücünün bildirdiği biçimler: " + it.supportedCodecs.joinToString { codec -> codec.name }.ifEmpty { "yok" })
+            })
             .setVideoEncoderFactory(SoftwareVideoEncoderFactory())
             .createPeerConnectionFactory()
             .also { audio.release() }

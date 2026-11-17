@@ -21,6 +21,9 @@ object CrashLog {
     private const val FILE = "last-crash.txt"
     private const val PREFS = "crash-log"
     private const val KEY_REPORTED = "reported-exit"
+    private const val KEY_XBOX_OPEN = "xbox-open"
+    private const val KEY_TRACE = "reported-native-crash"
+    private const val KEY_XBOX_SAFE = "xbox-safe-decoder"
     private const val MAX_TRACE_LINES = 24
 
     @Volatile private var installed = false
@@ -75,15 +78,53 @@ object CrashLog {
             }
         } catch (ignored: Throwable) {
         }
-        lastExit(app)?.let { exit ->
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val history = exits(app, 16)
+        history.firstOrNull()?.let { exit ->
             if (prefs.getLong(KEY_REPORTED, 0L) != exit.atMs) {
                 prefs.edit().putLong(KEY_REPORTED, exit.atMs).apply()
                 if (exit.abnormal) lines += "önceki kapanma (${stamp(exit.atMs)}): ${exit.reason}" + (exit.detail?.let { " — $it" } ?: "")
             }
         }
+        // Son yerel çökmenin ayrıntısı bir kez yazılır. En son kapanma olması gerekmez: kullanıcı çökmeden sonra
+        // uygulamayı açıp kapatmış ya da çökme bu ayrıntıyı yazmayan eski sürümde olmuş olabilir.
+        history.firstOrNull { it.native }?.let { crash ->
+            if (prefs.getLong(KEY_TRACE, 0L) != crash.atMs) {
+                prefs.edit().putLong(KEY_TRACE, crash.atMs).apply()
+                lines += "yerel çökme ayrıntısı (${stamp(crash.atMs)}):"
+                lines += crash.trace().ifEmpty { listOf("  döküm yok (Android 12 öncesi ya da sistem saklamamış)") }
+            }
+            // Yerel çökme görülen cihazda Xbox görüntüsü yazılım çözücüsüyle açılır: en olası neden üreticinin donanım
+            // görüntü çözücüsü. Daha çok işlemci harcar ama o yoldan geçmez. (Yalnız Xbox oturumlarını etkiler.)
+            if (!prefs.getBoolean(KEY_XBOX_SAFE, false)) {
+                prefs.edit().putBoolean(KEY_XBOX_SAFE, true).apply()
+                lines += "yerel çökme görüldü" + (if (prefs.getBoolean(KEY_XBOX_OPEN, false)) " (Xbox oturumu açıkken)" else "") +
+                    ": bundan sonra Xbox görüntüsü yazılım çözücüsüyle açılacak"
+            }
+        }
+        prefs.edit().putBoolean(KEY_XBOX_OPEN, false).apply()
+        lines += device()
         return lines
     }
+
+    @Volatile private var deviceLogged = false
+
+    /** Cihaz bilgisi süreçte bir kez yazılır: çökme bildirimlerinde hangi cihaz ve Android sürümü olduğu görülsün. */
+    private fun device(): List<String> {
+        if (deviceLogged) return emptyList()
+        deviceLogged = true
+        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
+        return listOf("cihaz: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), yonga $soc")
+    }
+
+    /** Xbox oturumu açıldı / düzgün kapandı. Açıkken süreç ölürse işaret kalır ve [collect] bunu görür. */
+    fun markXboxOpen(context: Context, open: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_XBOX_OPEN, open).apply()
+    }
+
+    /** Xbox görüntüsü yazılım çözücüsüyle mi açılsın (önceki Xbox oturumunda yerel çökme olduysa). */
+    fun xboxSafeDecoder(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_XBOX_SAFE, false)
 
     /** Uygulama az önce (son [withinMs] içinde) çökerek mi kapandı: sistemin yeniden başlattığı hizmet döngüye girmesin. */
     fun crashedRecently(context: Context, withinMs: Long = 120_000L): Boolean {
@@ -91,7 +132,8 @@ object CrashLog {
         return exit.abnormal && System.currentTimeMillis() - exit.atMs < withinMs
     }
 
-    internal data class Exit(val atMs: Long, val reason: String, val detail: String?, val abnormal: Boolean)
+    internal class Exit(val atMs: Long, val reason: String, val detail: String?, val abnormal: Boolean,
+        val native: Boolean = false, val trace: () -> List<String> = { emptyList() })
 
     /** Kapanma nedeninin günlükteki adı; olağan kapanmalar (kullanıcı kapattı, sistem güncelledi...) [abnormal] değildir. */
     internal fun classify(reason: Int): Pair<String, Boolean> = when (reason) {
@@ -104,15 +146,30 @@ object CrashLog {
         else -> "olağan ($reason)" to false
     }
 
-    private fun lastExit(app: Context): Exit? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+    private fun lastExit(app: Context): Exit? = exits(app, 1).firstOrNull()
+
+    /** Sürecin son kapanmaları, en yenisi başta (Android 11+; öncesinde boş). */
+    private fun exits(app: Context, max: Int): List<Exit> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
         return try {
             val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val info: ApplicationExitInfo = manager.getHistoricalProcessExitReasons(app.packageName, 0, 1).firstOrNull() ?: return null
-            val (name, abnormal) = classify(info.reason)
-            Exit(info.timestamp, name, info.description?.take(200), abnormal)
+            manager.getHistoricalProcessExitReasons(app.packageName, 0, max).map { info: ApplicationExitInfo ->
+                val (name, abnormal) = classify(info.reason)
+                val native = info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                // Android 12+: yerel çökmenin dökümü; günlüğe yalnız özeti (sinyal, kitaplık ve işlev adları) yazılır.
+                val trace: () -> List<String> = {
+                    if (native && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            info.traceInputStream?.use { com.gametranslator.gametranslator_mobile.core.TombstoneSummary.summarize(it.readBytes()) } ?: emptyList()
+                        } catch (error: Throwable) {
+                            listOf("  çökme dökümü okunamadı: ${error.javaClass.simpleName}")
+                        }
+                    } else emptyList()
+                }
+                Exit(info.timestamp, name, info.description?.take(200), abnormal, native, trace)
+            }
         } catch (error: Throwable) {
-            null
+            emptyList()
         }
     }
 }

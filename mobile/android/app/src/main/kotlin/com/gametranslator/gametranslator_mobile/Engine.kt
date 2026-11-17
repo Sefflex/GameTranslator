@@ -625,8 +625,10 @@ object Engine : Native.SessionListener {
             override fun onFrame(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, strideY: Int, strideU: Int, strideV: Int, width: Int, height: Int) {
                 if (current) onXboxFrame(y, u, v, strideY, strideU, strideV, width, height)
             }
-        }, 1000L / MAX_FPS)
+        }, 1000L / MAX_FPS, CrashLog.xboxSafeDecoder(app))
         xbox = created
+        // Oturum açıkken süreç ölürse işaret kalır; sonraki açılışta çökmenin Xbox sırasında olduğu anlaşılır.
+        CrashLog.markXboxOpen(app, true)
         created.start()
     }
 
@@ -634,6 +636,7 @@ object Engine : Native.SessionListener {
         val open = xbox
         xbox = null
         open?.dispose()
+        if (open != null) appContext?.let { CrashLog.markXboxOpen(it, false) }
     }
 
     /** WebRTC'nin çözücü iş parçacığından çağrılır; kare PS5'teki gibi [frame]'e yazılır ve okumaya verilir. */
