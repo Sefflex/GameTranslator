@@ -269,7 +269,10 @@ public sealed class DesktopSubtitleOverlay : Window
 
         SourceInitialized += (_, _) =>
         {
-            ApplyClickThrough(true);
+            // Pencerenin tutamacı ilk görünür olduğunda oluşur. Uygulama açıldıktan sonra hiç altyazı çıkmadan
+            // "Altyazıyı Konumlandır"a basılırsa tutamaç tam konumlandırma başlarken oluşur; burada koşulsuz
+            // "tıklamalar içinden geçsin" denirse kutu ne sürüklenebiliyor ne çift tıklanabiliyordu.
+            ApplyClickThrough(!_isPositioningMode);
         };
     }
 
@@ -336,6 +339,8 @@ public sealed class DesktopSubtitleOverlay : Window
             Top = work.Bottom - Height - Math.Max(40, work.Height * 0.07);
         }
         Visibility = Visibility.Visible;
+        // Tutamaç şimdi oluştuysa stil yukarıdaki çağrıda uygulanamamıştı
+        ApplyClickThrough(false);
     }
 
     /// <summary>Konumlandırma kutusunun belirgin çerçevesi (kullanıcının çerçeve ayarı ne olursa olsun görünür).</summary>
