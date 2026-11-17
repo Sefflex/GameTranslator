@@ -30,6 +30,7 @@ public class LocalizationCoverageTests
     [
         ("Dubbing.cs", "Merhaba, oyundaki karakterleri", "Türkçe dublaj sesinin deneme cümlesi: seslendirilen metin, arayüz değil"),
         ("AppController.cs", "elendi(", "altyazi.log'a yazılan aday dökümünün etiketi (günlük satırı)"),
+        ("MainView.Guide.cs", "GameTranslator's TV app installs on LG", "rehberin İngilizce katalog anahtarı; 'ç' marka adından (Arçelik), ekranda text[...] ile çevrilir"),
     ];
 
     /// <summary>Günlük çağrıları: geliştirici günlüğü çevrilmez.</summary>
