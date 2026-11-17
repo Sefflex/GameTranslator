@@ -86,18 +86,32 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
         _ = Task.Run(() => RunAsync(token));
     }
 
+    /// <summary>Aygıt koptuğunda tamamlanır; tek döngü (RunAsync) bunu bekler. Eskiden kopma yeni bir döngü başlatıyordu,
+    /// kart başka uygulamadayken döngüler çoğalıp saniyede onlarca kez açmayı deniyordu.</summary>
+    private TaskCompletionSource<string>? lost;
+
     private async Task RunAsync(CancellationToken token)
     {
         while (running && !token.IsCancellationRequested)
         {
+            var signal = lost = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
-                await OpenAsync();
-                return;   // açıldı; kareler FrameArrived'dan gelir, aygıt düşerse OnFailed yeniden başlatır
+                await OpenAsync(signal);
+                // Açıldı; kareler FrameArrived'dan gelir. Aygıt kopana ya da oturum kapanana kadar beklenir.
+                var reason = await signal.Task.WaitAsync(token);
+                await CloseAsync();
+                streaming = false;
+                StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.Network, reason));
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
             }
             catch (Exception error)
             {
                 await CloseAsync();
+                streaming = false;
                 SubtitleLog.Write($"yakalama kartı açılamadı: {error.Message}");
                 StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.NotFound, error.Message));
             }
@@ -106,10 +120,12 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
         }
     }
 
-    private async Task OpenAsync()
+    private async Task OpenAsync(TaskCompletionSource<string> signal)
     {
         var groups = await MediaFrameSourceGroup.FindAllAsync();
         var usable = groups.Where(g => g.SourceInfos.Any(IsColorVideo)).ToList();
+        SubtitleLog.Write("yakalama aygıtları: " + (usable.Count == 0 ? "yok" : string.Join(", ", usable.Select(g => $"\"{g.DisplayName}\""))) +
+                          $" | istenen: {(wantedName is null ? "otomatik" : $"\"{wantedName}\"")}");
         var group = (wantedName is null ? null : usable.FirstOrDefault(g => string.Equals(g.DisplayName, wantedName, StringComparison.OrdinalIgnoreCase)))
                     ?? (wantedName is null ? usable.FirstOrDefault(g => new CaptureDevice(g.Id, g.DisplayName).LooksLikeCaptureCard) ?? usable.FirstOrDefault() : null)
                     ?? throw new InvalidOperationException(Localizer.Current["No capture card was found. Check the USB cable and close other apps using the card."]);
@@ -137,15 +153,90 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
             try { await source.SetFormatAsync(format); } catch { }
         }
 
-        reader = await capture.CreateFrameReaderAsync(source, MediaEncodingSubtypes.Bgra8);
+        var current = source.CurrentFormat;
+        SubtitleLog.Write($"yakalama kartı: \"{group.DisplayName}\" {(exclusive ? "tam denetim" : "paylaşımlı (kartı başka uygulama tutuyor)")}, " +
+                          $"biçim {current?.Subtype} {current?.VideoFormat.Width}x{current?.VideoFormat.Height}, " +
+                          $"desteklenen: {string.Join(" ", source.SupportedFormats.Select(f => $"{f.Subtype}/{f.VideoFormat.Width}x{f.VideoFormat.Height}").Distinct().Take(8))}");
+
+        await StartReaderAsync(source, MediaEncodingSubtypes.Bgra8);
+        if (!await FramesWithinAsync(5000, signal))
+        {
+            SubtitleLog.Write($"yakalama kartı: BGRA dönüşümüyle 5 sn'de görüntü gelmedi (gelen olay {arrived}, boş {empty}); kartın kendi biçimiyle ({current?.Subtype}) yeniden deneniyor");
+            await StopReaderAsync();
+            await StartReaderAsync(source, current?.Subtype);
+            if (!await FramesWithinAsync(5000, signal))
+            {
+                SubtitleLog.Write($"yakalama kartı: kendi biçimiyle de görüntü gelmedi (gelen olay {arrived}, boş {empty})" + (exclusive ? "" : " - kartı başka uygulama tutuyor"));
+                throw new InvalidOperationException(NoPictureMessage(null));
+            }
+        }
+        SubtitleLog.Write($"yakalama kartı açıldı: \"{group.DisplayName}\" görüntü geliyor");
+    }
+
+    private int arrived, empty, delivered;
+
+    /// <summary>Kart görüntü vermediğinde kullanıcıya gösterilecek neden: kartı tutan uygulama adıyla; yoksa Windows'un hatası ya da genel öneri.</summary>
+    private static string NoPictureMessage(string? windowsError)
+    {
+        var holders = CardApps();
+        SubtitleLog.Write("yakalama kartı görüntü vermiyor" + (holders.Length > 0 ? $", açık uygulamalar: {string.Join(", ", holders)}" : "") +
+                          (windowsError is null ? "" : $", Windows: {windowsError}"));
+        if (holders.Contains("OBS"))
+            return Localizer.Current["The capture card is being used by OBS. Turn on OBS's WebSocket server (Tools › WebSocket Server Settings › Enable WebSocket server) and the picture is taken from OBS; OBS can stay open."];
+        if (holders.Length > 0)
+            return Localizer.Current.Format("The capture card is being used by %@. Close it and the picture will appear here within a few seconds.", string.Join(", ", holders));
+        return windowsError ?? Localizer.Current["The capture card opened but sends no picture. Close the card's own app and OBS, check that the console is on, and turn off HDCP on the PS5."];
+    }
+
+    /// <summary>Kartı tutabilen açık uygulamalar (OBS, Streamlabs, Elgato'nun uygulamaları, XSplit).</summary>
+    private static string[] CardApps()
+    {
+        (string Process, string Name)[] known =
+        [
+            ("obs64", "OBS"), ("obs32", "OBS"), ("obs", "OBS"), ("Streamlabs OBS", "Streamlabs"), ("Streamlabs Desktop", "Streamlabs"),
+            ("4KCaptureUtility", "Elgato 4K Capture Utility"), ("GameCapture", "Elgato Game Capture"), ("Elgato Studio", "Elgato Studio"),
+            ("Camera Hub", "Elgato Camera Hub"), ("XSplit.Core", "XSplit"), ("RECentral", "AVerMedia RECentral"), ("StreamEngine", "AVerMedia Streaming Center"),
+        ];
+        try
+        {
+            return known.Where(k => System.Diagnostics.Process.GetProcessesByName(k.Process).Length > 0).Select(k => k.Name).Distinct().ToArray();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private async Task StartReaderAsync(MediaFrameSource source, string? subtype)
+    {
+        arrived = empty = delivered = 0;
+        reader = subtype is null ? await capture!.CreateFrameReaderAsync(source) : await capture!.CreateFrameReaderAsync(source, subtype);
         reader.AcquisitionMode = MediaFrameReaderAcquisitionMode.Realtime;
         reader.FrameArrived += OnFrameArrived;
         var status = await reader.StartAsync();
         if (status != MediaFrameReaderStartStatus.Success)
             throw new InvalidOperationException(Localizer.Current.Format("The capture card did not start (%@). Close other apps using the card (OBS, the card's own app) and try again.", status.ToString()));
+    }
 
-        var size = source.CurrentFormat?.VideoFormat;
-        SubtitleLog.Write($"yakalama kartı açıldı: \"{group.DisplayName}\" {size?.Width}x{size?.Height}" + (exclusive ? "" : " (paylaşımlı; başka uygulama da kullanıyor)"));
+    private async Task StopReaderAsync()
+    {
+        if (reader is not { } old) return;
+        reader = null;
+        old.FrameArrived -= OnFrameArrived;
+        try { await old.StopAsync(); } catch { }
+        old.Dispose();
+    }
+
+    /// <summary>Belirtilen süre içinde kare geldi mi; aygıt bu arada koparsa hemen hayır.</summary>
+    private async Task<bool> FramesWithinAsync(int milliseconds, TaskCompletionSource<string> signal)
+    {
+        for (var waited = 0; waited < milliseconds && running && !signal.Task.IsCompleted; waited += 100)
+        {
+            if (delivered > 0) return true;
+            await Task.Delay(100);
+        }
+        if (signal.Task.IsCompleted && delivered == 0) throw new InvalidOperationException(NoPictureMessage(signal.Task.Result));
+        return delivered > 0;
     }
 
     private static MediaCaptureInitializationSettings Settings(MediaFrameSourceGroup group, MediaCaptureSharingMode mode) => new()
@@ -168,11 +259,15 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
         try
         {
             // Motor saniyede en çok 15 kare ister
+            arrived++;
             var now = Environment.TickCount64;
             if (now - lastFrameAt < 66) return;
             using var reference = sender.TryAcquireLatestFrame();
-            var bitmap = reference?.VideoMediaFrame?.SoftwareBitmap;
-            if (bitmap is null) return;
+            var video = reference?.VideoMediaFrame;
+            // Bazı kartlar kareyi ekran kartı belleğinde verir: işlemci belleğine kopyalanır
+            var bitmap = video?.SoftwareBitmap
+                         ?? (video?.Direct3DSurface is { } surface ? SoftwareBitmap.CreateCopyFromSurfaceAsync(surface).AsTask().GetAwaiter().GetResult() : null);
+            if (bitmap is null) { empty++; return; }
             lastFrameAt = now;
 
             using var bgra = bitmap.BitmapPixelFormat == BitmapPixelFormat.Bgra8
@@ -184,6 +279,7 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
             bgra.CopyToBuffer(pixels.AsBuffer());
             var frame = new Frame(pixels, width, height, width * 4);
 
+            delivered++;
             if (!streaming)
             {
                 streaming = true;
@@ -219,32 +315,15 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
     private void OnFailed(MediaCapture sender, MediaCaptureFailedEventArgs args)
     {
         SubtitleLog.Write($"yakalama kartı koptu: {args.Message}");
-        if (!running) return;
-        _ = Task.Run(async () =>
-        {
-            await CloseAsync();
-            streaming = false;
-            StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.Network, args.Message));
-            if (running && cts is { } source) await RunAsync(source.Token);
-        });
+        // Yeni döngü başlatılmaz: çalışan döngüye haber verilir, o kapatıp 3 saniye sonra yeniden dener
+        lost?.TrySetResult(args.Message);
     }
 
     private async Task CloseAsync()
     {
-        var oldReader = reader;
         var oldCapture = capture;
-        reader = null;
+        try { await StopReaderAsync(); } catch { }
         capture = null;
-        try
-        {
-            if (oldReader is not null)
-            {
-                oldReader.FrameArrived -= OnFrameArrived;
-                await oldReader.StopAsync();
-                oldReader.Dispose();
-            }
-        }
-        catch { }
         try
         {
             if (oldCapture is not null)

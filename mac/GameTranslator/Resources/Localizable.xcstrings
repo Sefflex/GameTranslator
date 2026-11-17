@@ -18794,6 +18794,230 @@
           }
         }
       }
+    },
+    "The capture card opened but sends no picture. Close the card's own app and OBS, check that the console is on, and turn off HDCP on the PS5.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The capture card opened but sends no picture. Close the card's own app and OBS, check that the console is on, and turn off HDCP on the PS5."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartı açıldı ama görüntü göndermiyor. Kartın kendi uygulamasını ve OBS'i kapat, konsolun açık olduğunu kontrol et ve PS5'te HDCP'yi kapat."
+          }
+        }
+      }
+    },
+    "Opening the capture card; the picture will appear here automatically.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the capture card; the picture will appear here automatically."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartı açılıyor; görüntü burada kendiliğinden belirecek."
+          }
+        }
+      }
+    },
+    "The capture card is being used by %@. Close it and the picture will appear here within a few seconds.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The capture card is being used by %@. Close it and the picture will appear here within a few seconds."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartını şu an %@ kullanıyor. Kapatınca görüntü birkaç saniye içinde burada belirir."
+          }
+        }
+      }
+    },
+    "OBS is not running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS is not running."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS açık değil."
+          }
+        }
+      }
+    },
+    "OBS is running but its WebSocket server is off. In OBS: Tools › WebSocket Server Settings › Enable WebSocket server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS is running but its WebSocket server is off. In OBS: Tools › WebSocket Server Settings › Enable WebSocket server."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS açık ama WebSocket sunucusu kapalı. OBS'te: Araçlar › WebSocket Sunucu Ayarları › WebSocket sunucusunu etkinleştir."
+          }
+        }
+      }
+    },
+    "OBS did not accept the password. Restart OBS and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS did not accept the password. Restart OBS and try again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS şifreyi kabul etmedi. OBS'i yeniden başlatıp tekrar dene."
+          }
+        }
+      }
+    },
+    "Could not connect to OBS: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not connect to OBS: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS'e bağlanılamadı: %@"
+          }
+        }
+      }
+    },
+    "OBS closed the connection.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS closed the connection."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS bağlantıyı kapattı."
+          }
+        }
+      }
+    },
+    "OBS has no source named \"%@\".": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS has no source named \"%@\"."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS'te \"%@\" adlı bir kaynak yok."
+          }
+        }
+      }
+    },
+    "OBS has no video source. Add your capture card to OBS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS has no video source. Add your capture card to OBS."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS'te video kaynağı yok. Yakalama kartını OBS'e ekle."
+          }
+        }
+      }
+    },
+    "── 🎬 OBS ──": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "── 🎬 OBS ──"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "── 🎬 OBS ──"
+          }
+        }
+      }
+    },
+    "🎬 OBS: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎬 OBS: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎬 OBS: %@"
+          }
+        }
+      }
+    },
+    "The capture card is being used by OBS. Turn on OBS's WebSocket server (Tools › WebSocket Server Settings › Enable WebSocket server) and the picture is taken from OBS; OBS can stay open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The capture card is being used by OBS. Turn on OBS's WebSocket server (Tools › WebSocket Server Settings › Enable WebSocket server) and the picture is taken from OBS; OBS can stay open."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartını OBS kullanıyor. OBS'in WebSocket sunucusunu aç (Araçlar › WebSocket Sunucu Ayarları › WebSocket sunucusunu etkinleştir), görüntü OBS'ten alınır; OBS açık kalabilir."
+          }
+        }
+      }
+    },
+    "Streaming with OBS? Keep it open: choose your card here and the picture is taken from OBS without touching your stream. In OBS, turn on Tools › WebSocket Server Settings › Enable WebSocket server once.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streaming with OBS? Keep it open: choose your card here and the picture is taken from OBS without touching your stream. In OBS, turn on Tools › WebSocket Server Settings › Enable WebSocket server once."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS ile yayın mı yapıyorsun? OBS açık kalsın: kartını burada seç, görüntü yayınına dokunmadan OBS'ten alınır. OBS'te bir kez Araçlar › WebSocket Sunucu Ayarları › WebSocket sunucusunu etkinleştir'i aç."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

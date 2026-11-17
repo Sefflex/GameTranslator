@@ -159,10 +159,24 @@ public sealed class LiveServices : IAppServices
             // Yakalama kartı kamera gibi doğrudan okunur: listeden seçilmişse o aygıt; kaynak "yakalama kartı" olup
             // hiçbir şey seçilmemişse bağlı ilk kart. Pencere ya da ekran seçildiyse eskisi gibi o yakalanır.
             var target = settings.DesktopWindowName;
+            if (target?.StartsWith(ObsStreamSession.Prefix, StringComparison.Ordinal) == true)
+                return new ObsStreamSession(target[ObsStreamSession.Prefix.Length..]);
+            // Kart OBS'te açıksa (yayıncılar) kart doğrudan açılamaz: görüntü OBS'ten alınır, yayın etkilenmez
             if (target?.StartsWith(CaptureDeviceStreamSession.Prefix, StringComparison.Ordinal) == true)
-                return new CaptureDeviceStreamSession(target[CaptureDeviceStreamSession.Prefix.Length..]);
-            if (settings.VideoSource == VideoSourceType.CaptureCard && string.IsNullOrEmpty(target) && CaptureDeviceStreamSession.List().Count > 0)
-                return new CaptureDeviceStreamSession(null);
+            {
+                var device = target[CaptureDeviceStreamSession.Prefix.Length..];
+                if (ObsStreamSession.HoldsDevice(device))
+                {
+                    SubtitleLog.Write($"görüntü kaynağı: \"{device}\" OBS'te açık, görüntü OBS'ten alınacak");
+                    return new ObsStreamSession(null, device);
+                }
+                return new CaptureDeviceStreamSession(device);
+            }
+            if (settings.VideoSource == VideoSourceType.CaptureCard && string.IsNullOrEmpty(target))
+            {
+                if (ObsStreamSession.HoldsDevice(null)) return new ObsStreamSession(null);
+                if (CaptureDeviceStreamSession.List().Count > 0) return new CaptureDeviceStreamSession(null);
+            }
             return new DesktopCaptureStreamSession(target, settings.ScreenIndex);
         }
 

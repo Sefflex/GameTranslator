@@ -330,7 +330,10 @@ public partial class MainView : UserControl
             : (running ? Color.FromRgb(245, 158, 11) : Color.FromRgb(156, 163, 175)));
         StreamThumbnailBadge.Text = isStreaming ? Localizer.Current["LIVE"] : (running ? Localizer.Current["CONNECTING"] : Localizer.Current["OFF"]);
         StreamThumbnailBadge.Foreground = new SolidColorBrush(isStreaming ? Color.FromRgb(56, 189, 248) : Color.FromArgb(140, 255, 255, 255));
-        ThumbnailStatusText.Text = isStreaming ? Localizer.Current["PS5 Live Stream Active"] : (running ? Localizer.Current["Waiting for the PS5 Stream..."] : Localizer.Current["Waiting for the picture"]);
+        var captureCard = controller.Settings.VideoSource == VideoSourceType.CaptureCard;
+        ThumbnailStatusText.Text = isStreaming
+            ? (captureCard ? Localizer.Current["Capture Card Active"] : Localizer.Current["PS5 Live Stream Active"])
+            : (running ? (captureCard ? Localizer.Current["Waiting for the Capture Card"] : Localizer.Current["Waiting for the PS5 Stream..."]) : Localizer.Current["Waiting for the picture"]);
         LiveBadgeText.Text = isStreaming ? Localizer.Current["Live"] : (running ? Localizer.Current["Waiting"] : Localizer.Current["Idle"]);
 
         // PS5 Durum Satırı
@@ -375,8 +378,11 @@ public partial class MainView : UserControl
             if (LiveStreamImage?.Source == null && StreamPlaceholder != null)
             {
                 StreamPlaceholder.Visibility = Visibility.Visible;
-                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = Localizer.Current["Waiting for the PS5 Live Stream..."];
-                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = Localizer.Current["Connecting to your PS5; the picture will appear here automatically."];
+                var fromCard = controller.Settings.VideoSource == VideoSourceType.CaptureCard;
+                if (StreamPlaceholderTitle != null) StreamPlaceholderTitle.Text = fromCard ? Localizer.Current["Waiting for the Capture Card"] : Localizer.Current["Waiting for the PS5 Live Stream..."];
+                if (StreamPlaceholderSubtitle != null) StreamPlaceholderSubtitle.Text = fromCard
+                    ? controller.SessionState.Reason?.Detail ?? Localizer.Current["Opening the capture card; the picture will appear here automatically."]
+                    : Localizer.Current["Connecting to your PS5; the picture will appear here automatically."];
             }
         }
     }
@@ -1794,6 +1800,32 @@ public partial class MainView : UserControl
                 }
             }
 
+            // 0b. OBS açıksa içindeki video kaynakları (kart OBS'teyken görüntü oradan alınır); WebSocket kapalıysa nasıl açılacağı
+            if (controller.Settings.VideoSource is VideoSourceType.CaptureCard or VideoSourceType.DesktopScreen && ObsClient.IsObsRunning())
+            {
+                var (obsSources, obsProblem) = ObsStreamSession.ListSources();
+                SourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = Localizer.Current["── 🎬 OBS ──"], IsEnabled = false, FontWeight = FontWeights.Bold });
+                QuickSourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = Localizer.Current["── 🎬 OBS ──"], IsEnabled = false, FontWeight = FontWeights.Bold });
+                if (obsProblem is not null)
+                {
+                    SourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = obsProblem, IsEnabled = false });
+                    QuickSourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = obsProblem, IsEnabled = false });
+                }
+                foreach (var name in obsSources)
+                {
+                    var tag = ObsStreamSession.Prefix + name;
+                    var item1 = new ComboBoxItem { Content = Localizer.Current.Format("🎬 OBS: %@", name), Tag = tag };
+                    var item2 = new ComboBoxItem { Content = Localizer.Current.Format("🎬 OBS: %@", name), Tag = tag };
+                    SourceWindowComboBox?.Items.Add(item1);
+                    QuickSourceWindowComboBox?.Items.Add(item2);
+                    if (currentTarget == tag)
+                    {
+                        toSelectMain = item1;
+                        toSelectQuick = item2;
+                    }
+                }
+            }
+
             // 1. Açık Pencereler & OBS Projektörleri (Öncelikli Seçim!)
             var titles = WindowCaptureService.GetTopLevelWindowTitles();
             if (titles.Count > 0)
@@ -1877,9 +1909,13 @@ public partial class MainView : UserControl
                 QuickSourceWindowComboBox.SelectedItem = toSelectQuick;
             }
 
-            // Eğer ayarda henüz bir hedef kayıtlı değilse, seçilen öğeyi kaydet
-            if (string.IsNullOrEmpty(currentTarget) && toSelectMain?.Tag is string defTarget)
+            // Listede seçili görünen, kullanılan olsun: ayarda hedef yoksa ya da yakalama kartı kaynağında kayıtlı hedef
+            // (ör. artık açık olmayan Elgato uygulaması penceresi) listede bulunamadıysa seçilen öğe kaydedilir. Eskiden
+            // liste kartı seçili gösterip ayarda eski pencere kalıyordu; görüntü hiç gelmiyordu.
+            if (toSelectMain?.Tag is string defTarget && defTarget != currentTarget &&
+                (string.IsNullOrEmpty(currentTarget) || controller.Settings.VideoSource == VideoSourceType.CaptureCard))
             {
+                SubtitleLog.Write($"görüntü kaynağı: kayıtlı hedef \"{currentTarget}\" listede yok, \"{defTarget}\" seçildi");
                 controller.Settings = controller.Settings with { DesktopWindowName = defTarget };
             }
         }
