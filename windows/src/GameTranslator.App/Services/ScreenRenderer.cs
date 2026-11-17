@@ -44,7 +44,9 @@ public static class ScreenRenderer
                 {
                     var controller = Demo(OnboardingStep.Welcome);
                     var n = step;
-                    Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
+                    // Sihirbaz pencerenin gerçek boyutunda (1120×820) ve izin verilen en küçük boyutta (960×640) çizilir
+                    Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 1120, 820, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
+                    Save(() => { var v = new OnboardingView(Demo(OnboardingStep.Welcome)); v.ShowStep(n); return v; }, 960, 640, Path.Combine(folder, $"adim-{step}-kucuk-{suffix}-{language}.png"));
                 }
                 Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
                 // Ana ekranın tamamı (altındaki destek kartıyla)
