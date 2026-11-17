@@ -315,10 +315,11 @@ public partial class MainView : UserControl
     private void Refresh()
     {
         var running = controller.IsRunning;
-        Toggle.Background = new SolidColorBrush(
-            running ? Color.FromRgb(220, 38, 38) : Color.FromRgb(10, 132, 255));
+        // Çalışırken ana düğme gri (ikincil), kapalıyken mavi
+        Toggle.SetResourceReference(BackgroundProperty, running ? "cardStrongBrush" : "accentBrush");
+        Toggle.SetResourceReference(ForegroundProperty, running ? "textPrimaryBrush" : "onAccentBrush");
         ToggleGlyph.Text = running ? Glyphs.Stop : Glyphs.Play;
-        ToggleText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
+        ToggleButtonText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
 
         bool hasFrame = LiveStreamImage?.Source != null;
         bool isStreaming = running && hasFrame;
@@ -394,10 +395,13 @@ public partial class MainView : UserControl
         var paired = controller.Console != null;
         var tvOn = controller.TvClients > 0;
 
-        ToggleText.Text = running ? Localizer.Current["Translation is on"] : Localizer.Current["Translation is off"];
+        // Apple tarzı: başlık tek cümle, nokta ile biter
+        ToggleText.Text = (running ? Localizer.Current["Translation is on"] : Localizer.Current["Translation is off"]).TrimEnd('.') + ".";
         ToggleButtonText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
-        ToggleButtonGlyph.Text = running ? Glyphs.Stop : Glyphs.Play;
-        HomeConsoleLabel.Text = controller.Settings.VideoSource == VideoSourceType.Xbox ? "Xbox" : "PS5";
+        var xbox = controller.Settings.VideoSource == VideoSourceType.Xbox;
+        HomeConsoleLabel.Text = xbox ? "Xbox" : "PS5";
+        HomeConsoleDetail.Text = xbox ? controller.SelectedXboxConsole?.Name ?? "" : controller.Console?.Host ?? "";
+        HomeTvDetail.Text = controller.Tv?.Name ?? "";
         (HomePs5Text.Text, HomePs5Dot.Fill) = !paired ? (Localizer.Current["Not paired"], red)
             : streaming || phase == SessionPhase.Streaming ? (Localizer.Current["Connected"], green)
             : running ? (Localizer.Current["Connecting"], orange)

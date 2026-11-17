@@ -8,6 +8,7 @@
 
     <theme:VisibleIf x:Key="VisibleIf" />
     <theme:Not x:Key="Not" />
+    <theme:HalfHeight x:Key="HalfHeight" />
 
     <FontFamily x:Key="TextFont">pack://application:,,,/Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">pack://application:,,,/Assets/Fonts/#Inter, Segoe UI Variable Display, Segoe UI</FontFamily>
@@ -71,8 +72,8 @@
         <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
         <Setter Property="FontSize" Value="{DynamicResource buttonFontSize}" />
         <Setter Property="FontWeight" Value="{DynamicResource buttonFontWeight}" />
-        <Setter Property="MinHeight" Value="36" />
-        <Setter Property="Padding" Value="16,7" />
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Padding" Value="20,7" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
@@ -80,7 +81,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource radius.control}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfHeight}}"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
@@ -111,8 +112,7 @@
     <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
         <Setter Property="Background" Value="{DynamicResource cardStrongBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource textPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource hairlineBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
     <!-- Renkli yazılı düz düğme (iOS'taki metin düğmesi). -->
     <Style x:Key="TintButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
@@ -152,6 +152,45 @@
     <Style x:Key="StatusPill" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource cardStrongBrush}" /><Setter Property="CornerRadius" Value="999" />
         <Setter Property="Padding" Value="11,5" /><Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Apple sitesindeki gibi çerçevesiz mavi bağlantı ("Daha fazla bilgi ›") -->
+    <Style x:Key="AppleLink" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" /><Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{DynamicResource accentTextBrush}" /><Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Box" Background="Transparent" Padding="0,4">
+                        <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.8" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.8" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Üst menü bağlantısı: soluk yazı, üstüne gelince ya da seçiliyken parlak -->
+    <Style x:Key="TopNavLink" TargetType="Button" BasedOn="{StaticResource AppleLink}">
+        <Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource textSecondaryBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource textPrimaryBrush}" /></Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Ana ekran kartındaki büyük başlık ve açıklama -->
+    <Style x:Key="HeroTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" /><Setter Property="FontSize" Value="56" />
+        <Setter Property="FontWeight" Value="Bold" /><Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="CardName" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="24" /><Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="CardDetail" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="14" /><Setter Property="Foreground" Value="{DynamicResource textSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,4,0,0" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
     <Style x:Key="RowButton" TargetType="Button">
@@ -246,7 +285,7 @@
     <!-- Ayarlar'ın sol menüsündeki bölüm satırı: simge (Tag) + ad; seçili olan belirgin zeminli -->
     <Style x:Key="NavItem" TargetType="RadioButton">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource textSecondaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,4" />
         <Setter Property="Template">
@@ -463,8 +502,7 @@
     <!-- Cam yüzeyler: kart (Glass), içe gömük alan (Well), hap rozet (Pill). -->
     <Style x:Key="Glass" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource cardBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource hairlineBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{DynamicResource radius.card}" />
         <Setter Property="Padding" Value="18,16" />
     </Style>
