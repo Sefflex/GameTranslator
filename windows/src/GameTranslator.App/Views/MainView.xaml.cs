@@ -91,6 +91,8 @@ public partial class MainView : UserControl
 
         Refresh();
         FillGames();
+        // Bilgisayardaki altyazı katmanı kayıtlı ayardan; hiç seçilmemişse "bilgisayar ekranı" hedefinde açık
+        DesktopSubtitleOverlay.IsOverlayEnabled = controller.Settings.PcOverlay ?? (controller.Tv?.Name == PcScreenTarget);
         UpdateOverlayStatusUi(DesktopSubtitleOverlay.IsOverlayEnabled);
         // Sürüm: ana ekranın altında ve Ayarlar'ın kenar çubuğunda (destek isterken hangi sürüm olduğu sorulur)
         HomeVersionText.Text = Localizer.Current.Format("Version %@", AppInfo.Version);
@@ -391,6 +393,19 @@ public partial class MainView : UserControl
     /// Ana ekranın durumu (mobildeki gibi): tek cümlelik ipucu, PS5 → Bilgisayar → TV zinciri ve yalnız bir sorun
     /// varken görünen uyarı.
     /// </summary>
+    /// <summary>Kurulumda "Bilgisayar ekranı" seçilince kaydedilen hedefin adı (TV yerine bu bilgisayar ve OBS).</summary>
+    internal const string PcScreenTarget = "PC & OBS";
+
+    /// <summary>Ayardaki görüntü hedefi okunur biçimde: "device:Elgato" → "Elgato", "obs:Kart" → "OBS: Kart".</summary>
+    private static string SourceLabel(string? target) => target switch
+    {
+        null or "" => Localizer.Current["Automatic"],
+        _ when target.StartsWith(ObsStreamSession.Prefix, StringComparison.Ordinal) => "OBS: " + target[ObsStreamSession.Prefix.Length..],
+        _ when target.StartsWith(CaptureDeviceStreamSession.Prefix, StringComparison.Ordinal) => target[CaptureDeviceStreamSession.Prefix.Length..],
+        _ when target.StartsWith("window:", StringComparison.Ordinal) => target["window:".Length..],
+        _ => target,
+    };
+
     private void RefreshHome(bool running, bool streaming)
     {
         if (HomeHint == null) return;
@@ -399,34 +414,45 @@ public partial class MainView : UserControl
         var idle = (Brush)FindResource("idleBrush");
         var red = (Brush)FindResource("dangerBrush");
         var phase = controller.SessionState.Phase;
-        var paired = controller.Console != null;
+        // Yakalama kartı / ekran kaynağında PS5 eşleştirmesi gerekmez
+        var fromCard = controller.Settings.VideoSource is VideoSourceType.CaptureCard or VideoSourceType.DesktopScreen;
+        var paired = controller.Console != null || fromCard;
         var tvOn = controller.TvClients > 0;
+        var pcScreen = controller.Tv?.Name == PcScreenTarget;
+        var onPc = DesktopSubtitleOverlay.IsOverlayEnabled;
 
         // Apple tarzı: başlık tek cümle, nokta ile biter
         ToggleText.Text = (running ? Localizer.Current["Translation is on"] : Localizer.Current["Translation is off"]).TrimEnd('.') + ".";
         ToggleButtonText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
         var xbox = controller.Settings.VideoSource == VideoSourceType.Xbox;
-        HomeConsoleLabel.Text = xbox ? "Xbox" : "PS5";
-        HomeConsoleDetail.Text = xbox ? controller.SelectedXboxConsole?.Name ?? "" : controller.Console?.Host ?? "";
-        HomeTvDetail.Text = controller.Tv?.Name ?? "";
+        var card = controller.Settings.VideoSource is VideoSourceType.CaptureCard or VideoSourceType.DesktopScreen;
+        HomeConsoleLabel.Text = xbox ? "Xbox" : card ? Localizer.Current["Capture Card"] : "PS5";
+        HomeConsoleDetail.Text = xbox ? controller.SelectedXboxConsole?.Name ?? "" : card ? SourceLabel(controller.Settings.DesktopWindowName) : controller.Console?.Host ?? "";
+        HomeTvDetail.Text = controller.Tv?.Name == PcScreenTarget ? Localizer.Current["Computer screen"] : controller.Tv?.Name ?? "";
         (HomePs5Text.Text, HomePs5Dot.Fill) = !paired ? (Localizer.Current["Not paired"], red)
             : streaming || phase == SessionPhase.Streaming ? (Localizer.Current["Connected"], green)
             : running ? (Localizer.Current["Connecting"], orange)
             : (Localizer.Current["Paired"], idle);
         (HomePcText.Text, HomePcDot.Fill) = running ? (Localizer.Current["Translating"], green) : (Localizer.Current["Ready"], idle);
-        (HomeTvText.Text, HomeTvDot.Fill) = tvOn ? (Localizer.Current["Connected"], green) : running ? (Localizer.Current["Waiting"], orange) : (Localizer.Current["Not connected"], idle);
+        // "Bilgisayar ekranı" hedefinde TV beklenmez: altyazının bu ekranda açık olup olmadığı yazılır
+        (HomeTvText.Text, HomeTvDot.Fill) = pcScreen
+            ? (onPc ? (Localizer.Current["On screen"], green) : tvOn ? (Localizer.Current["Connected"], green) : (Localizer.Current["Off"], running ? orange : idle))
+            : tvOn ? (Localizer.Current["Connected"], green) : running ? (Localizer.Current["Waiting"], orange) : (Localizer.Current["Not connected"], idle);
         HomeTvText.ToolTip = controller.Tv?.Name;
         HomePs5Text.ToolTip = controller.Console?.Host;
 
         HomeHint.Text = !running ? Localizer.Current["Turn on subtitles in the game, then start."]
+            : pcScreen && onPc ? Localizer.Current["You can play; the translation appears over the game on this screen."]
+            : pcScreen && !tvOn ? Localizer.Current["Turn on \"Subtitles on the PC Screen\" in Subtitle Appearance to see the translation on this screen."]
             : !tvOn ? Localizer.Current["Open GameTranslator on the TV; the translation appears over the game."]
             : Localizer.Current["You can play; the translation appears over the game on the TV."];
 
         // Uyarı yalnız bir şey yolunda değilken.
         (string Title, string Text)? notice = !paired
             ? (Localizer.Current["PS5 is not paired"], Localizer.Current["Pair the PS5 once in the Connection tab in Settings."])
-            : phase == SessionPhase.Disconnected && controller.SessionState.Reason is { Kind: not DisconnectKind.Stopped }
-                ? (Localizer.Current["Could not connect to the PS5"], controller.Ps5StatusText)
+            : phase == SessionPhase.Disconnected && controller.SessionState.Reason is { Kind: not DisconnectKind.Stopped } reason
+                ? (fromCard ? (Localizer.Current["No picture from the capture card"], reason.Detail ?? controller.Ps5StatusText)
+                            : (Localizer.Current["Could not connect to the PS5"], controller.Ps5StatusText))
                 : running && !tvOn && controller.Tv is null
                     ? (Localizer.Current["No TV selected"], Localizer.Current["Add your TV in the Connection tab in Settings; for now the translation appears on the computer."])
                     : null;
@@ -1259,7 +1285,9 @@ public partial class MainView : UserControl
         {
             var isEnabled = cb.IsChecked == true;
             DesktopSubtitleOverlay.IsOverlayEnabled = isEnabled;
+            if (controller.Settings.PcOverlay != isEnabled) controller.Settings = controller.Settings with { PcOverlay = isEnabled };
             UpdateOverlayStatusUi(isEnabled);
+            Refresh();
         }
     }
 

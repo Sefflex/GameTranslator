@@ -329,7 +329,9 @@ public partial class OnboardingView : UserControl
                     break;
                 case "PC":
                 default:
-                    _ = controller.PairAsync(new LgTv("PC & OBS", "127.0.0.1", TvBrand.AndroidTv));
+                    if (controller.Settings.PcOverlay is null) controller.Settings = controller.Settings with { PcOverlay = true };
+                    DesktopSubtitleOverlay.IsOverlayEnabled = controller.Settings.PcOverlay == true;
+                    _ = controller.PairAsync(new LgTv(MainView.PcScreenTarget, "127.0.0.1", TvBrand.AndroidTv));
                     break;
             }
         }
@@ -591,9 +593,12 @@ public partial class OnboardingView : UserControl
     {
         selectedTvPlatform = "PC";
         UpdateTvPlatformSelection();
+        // Bilgisayar ekranında oynayan çeviriyi görsün: altyazı katmanı açılır ve hatırlanır
+        controller.Settings = controller.Settings with { PcOverlay = true };
+        DesktopSubtitleOverlay.IsOverlayEnabled = true;
         try
         {
-            await controller.PairAsync(new LgTv("PC & OBS", "127.0.0.1", TvBrand.AndroidTv));
+            await controller.PairAsync(new LgTv(MainView.PcScreenTarget, "127.0.0.1", TvBrand.AndroidTv));
         }
         catch { }
         TvStatusFeedback.Text = Localizer.Current["✓ Computer & OBS mode saved."];

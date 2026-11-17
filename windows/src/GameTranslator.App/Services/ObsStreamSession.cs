@@ -169,7 +169,7 @@ public sealed class ObsClient : IAsyncDisposable
 
 /// <summary>
 /// Görüntüyü OBS'teki bir kaynaktan (genellikle yakalama kartı) alan IStreamSession: kart OBS'te kalır, yayın sürer.
-/// OBS'ten saniyede ~8 kez kaynağın anlık görüntüsü istenir (GetSourceScreenshot, en çok 1920 genişlik). Yayın sahnesi
+/// OBS'ten saniyede ~8 kez kaynağın anlık görüntüsü istenir (GetSourceScreenshot, 1280 genişlik: ölçümde alma 32 ms, 1920'de 74 ms). Yayın sahnesi
 /// değil kaynağın kendisi alındığı için bindirmeler altyazı okumayı bozmaz. OBS kapanırsa 3 saniyede bir yeniden denenir.
 /// </summary>
 public sealed class ObsStreamSession : IStreamSession
@@ -292,7 +292,7 @@ public sealed class ObsStreamSession : IStreamSession
             {
                 ["sourceName"] = source,
                 ["imageFormat"] = "jpg",
-                ["imageWidth"] = 1920,
+                ["imageWidth"] = 1280,
                 ["imageCompressionQuality"] = 92,
             }, token);
             var frame = Decode(data?["imageData"]?.GetValue<string>());

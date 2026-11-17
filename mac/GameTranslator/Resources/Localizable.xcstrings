@@ -19018,6 +19018,70 @@
           }
         }
       }
+    },
+    "On screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekranda"
+          }
+        }
+      }
+    },
+    "You can play; the translation appears over the game on this screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can play; the translation appears over the game on this screen."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oynayabilirsin; çeviri bu ekranda oyunun üstünde görünür."
+          }
+        }
+      }
+    },
+    "Turn on \"Subtitles on the PC Screen\" in Subtitle Appearance to see the translation on this screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on \"Subtitles on the PC Screen\" in Subtitle Appearance to see the translation on this screen."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviriyi bu ekranda görmek için Altyazı Görünümü'nde \"PC Ekranında Altyazı\"yı aç."
+          }
+        }
+      }
+    },
+    "No picture from the capture card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No picture from the capture card"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartından görüntü gelmiyor"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

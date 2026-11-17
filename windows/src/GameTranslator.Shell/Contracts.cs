@@ -90,6 +90,11 @@ public sealed record UserSettings
     public string? DesktopWindowName { get; init; }
     public int ScreenIndex { get; init; } = 0;
     /// <summary>
+    /// Bilgisayar ekranındaki altyazı katmanı açık mı. Eskiden kaydedilmiyordu, her açılışta kapalı başlıyordu: bilgisayar
+    /// ekranında oynayan çeviriyi hiç görmüyordu. null: hiç seçilmemiş; hedef "PC &amp; OBS" ise açık sayılır.
+    /// </summary>
+    public bool? PcOverlay { get; init; }
+    /// <summary>
     /// Xbox kaynağında görüntü uygulamanın kendi Xbox penceresinden değil, kullanıcının açtığı pencereden (Xbox
     /// uygulaması ya da tarayıcı) alınır. Varsayılan kapalı: uygulama akışı kendisi açar (PS5'teki gibi).
     /// </summary>
