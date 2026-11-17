@@ -18522,6 +18522,70 @@
           }
         }
       }
+    },
+    "The TV and the computer screen each have their own settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV and the computer screen each have their own settings."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV ve bilgisayar ekranının ayarları ayrı."
+          }
+        }
+      }
+    },
+    "Send a test to the TV": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a test to the TV"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV'ye deneme gönder"
+          }
+        }
+      }
+    },
+    "Send a test": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a test"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deneme gönder"
+          }
+        }
+      }
+    },
+    "The translation appears in a transparent bar over the game on this computer. It is not sent to the TV.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translation appears in a transparent bar over the game on this computer. It is not sent to the TV."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviri bu bilgisayarda oyunun üstünde saydam bir barda görünür. TV'ye gitmez."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -62,6 +62,7 @@ public static class ScreenRenderer
                     Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));
                 }
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayPcTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-pc-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}-{language}.png"));
                 // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}-{language}.png"));

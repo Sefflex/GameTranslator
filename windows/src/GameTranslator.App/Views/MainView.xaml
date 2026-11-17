@@ -250,11 +250,38 @@
                         <!-- 2. SEKME: TV GÖRÜNÜMÜ (Renk, Boyut, Canlı TV Önizleme)      -->
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelDisplay" Visibility="Collapsed">
-                            <StackPanel Margin="0,0,0,10">
-                                <TextBlock Text="{t:T 'Subtitle Appearance'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" />
-                                <TextBlock TextWrapping="Wrap" Text="{t:T 'Change the size, color and position of the subtitles on your TV, live.'}" Style="{StaticResource HintText}" FontSize="13" />
-                            </StackPanel>
+                            <Grid Margin="0,0,0,18">
+                                <StackPanel>
+                                    <TextBlock Text="{t:T 'Subtitle Appearance'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" />
+                                    <TextBlock TextWrapping="Wrap" Text="{t:T 'The TV and the computer screen each have their own settings.'}" Style="{StaticResource HintText}" FontSize="14" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <!-- Hangi ekranın altyazısı: TV ya da bilgisayar ekranı (ikisinin ayarları ayrıdır) -->
+                                <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="DisplayTargetTv" Content="TV" GroupName="displayTarget" Style="{StaticResource SegmentButton}" Click="OnDisplayTarget" IsChecked="True" />
+                                        <RadioButton x:Name="DisplayTargetPc" Content="{t:T 'Computer screen'}" GroupName="displayTarget" Style="{StaticResource SegmentButton}" Click="OnDisplayTarget" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
 
+                            <!-- ===== TV: TV uygulamasındaki altyazı ===== -->
+                            <StackPanel x:Name="DisplayTvPart">
+                            <!-- CANLI TV ÖNİZLEME (16:9 Ekran Çerçevesi) -->
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="22" Padding="16,14" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="{t:T 'LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="1920 x 1080 (16:9)" HorizontalAlignment="Right" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <Border Background="{DynamicResource wellBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="7" Height="170" ClipToBounds="True">
+                                        <Grid VerticalAlignment="Bottom" Margin="0,0,0,12">
+                                            <Border x:Name="TvPreviewSubtitleBox" HorizontalAlignment="Center" Background="#B8000000" CornerRadius="4" Padding="14,6">
+                                                <TextBlock x:Name="TvPreviewSubtitleText" Text="{t:T 'PRESS ANY BUTTON'}" FontSize="15" FontWeight="Bold" Foreground="White" TextAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
                             <!-- Yazı Rengi Seçici -->
                             <StackPanel Margin="0,0,0,12">
                                 <TextBlock Text="{t:T 'Text color:'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,6" />
@@ -336,10 +363,20 @@
                             <!-- Anahtarlar ve deneme düğmeleri -->
                             <Border Style="{StaticResource Glass}" Padding="16,9" Margin="0,0,0,10">
                                 <WrapPanel>
-                                    <CheckBox x:Name="DesktopOverlayCheck" Content="{t:T 'Subtitles on the PC Screen (Transparent Overlay)'}" Checked="OnDesktopOverlayToggle" Unchecked="OnDesktopOverlayToggle" Margin="0,5,22,5" />
                                     <CheckBox x:Name="BoldCheck" Content="{t:T 'Bold'}" Checked="OnBold" Unchecked="OnBold" Margin="0,5,22,5" />
                                     <CheckBox x:Name="SpeakerColorCheck" Content="{t:T 'Speaker name in color'}" Checked="OnSpeakerColor" Unchecked="OnSpeakerColor" Margin="0,5,22,5" ToolTip="{t:T 'The speaker\'s name (e.g. MARKOS:) is shown in a different color from the rest of the translation.'}" />
                                 </WrapPanel>
+                            </Border>
+                            <Button Content="{t:T 'Send a test to the TV'}" Click="OnTestSubtitle" Style="{StaticResource PrimaryButton}" Margin="0,0,0,12" />
+                            </StackPanel>
+
+                            <!-- ===== Bilgisayar ekranı: oyunun üstündeki saydam altyazı (TV'ye gitmez) ===== -->
+                            <StackPanel x:Name="DisplayPcPart" Visibility="Collapsed">
+                            <Border Style="{StaticResource Glass}" Padding="18,14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <CheckBox x:Name="DesktopOverlayCheck" Content="{t:T 'Subtitles on the PC Screen (Transparent Overlay)'}" Checked="OnDesktopOverlayToggle" Unchecked="OnDesktopOverlayToggle" Margin="0,2,0,2" />
+                                    <TextBlock Text="{t:T 'The translation appears in a transparent bar over the game on this computer. It is not sent to the TV.'}" Style="{StaticResource HintText}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
                             </Border>
                             <!-- PC altyazı barı (yalnız bilgisayar ekranındaki altyazı; TV'ye gitmez) -->
                             <Border Style="{StaticResource Glass}" Padding="16,10,16,12" Margin="0,0,0,10">
@@ -439,26 +476,10 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <Button Content="{t:T 'Send a Test to the Screen &amp; TV'}" Click="OnTestSubtitle" Style="{StaticResource TintButton}" Margin="0,0,8,0" />
-                                <Button Content="{t:T 'Position the Subtitle'}" Click="OnDragOverlayPosition" Style="{StaticResource SecondaryButton}" ToolTip="{t:T 'A box opens on the screen: drag an edge or a corner to resize it, drag the middle to move it; double-click to save. The sliders above also work while the box is open.'}" />
+                                <Button Content="{t:T 'Position the Subtitle'}" Click="OnDragOverlayPosition" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" ToolTip="{t:T 'A box opens on the screen: drag an edge or a corner to resize it, drag the middle to move it; double-click to save. The sliders above also work while the box is open.'}" />
+                                <Button Content="{t:T 'Send a test'}" Click="OnTestSubtitle" Style="{StaticResource SecondaryButton}" />
                             </StackPanel>
-
-                            <!-- CANLI TV ÖNİZLEME (16:9 Ekran Çerçevesi) -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{t:T 'LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Text="1920 x 1080 (16:9)" HorizontalAlignment="Right" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <Border Background="{DynamicResource wellBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="7" Height="125" ClipToBounds="True">
-                                        <Grid VerticalAlignment="Bottom" Margin="0,0,0,12">
-                                            <Border x:Name="TvPreviewSubtitleBox" HorizontalAlignment="Center" Background="#B8000000" CornerRadius="4" Padding="14,6">
-                                                <TextBlock x:Name="TvPreviewSubtitleText" Text="{t:T 'PRESS ANY BUTTON'}" FontSize="15" FontWeight="Bold" Foreground="White" TextAlignment="Center" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
+                            </StackPanel>
                         </StackPanel>
 
                         <!-- ========================================================= -->

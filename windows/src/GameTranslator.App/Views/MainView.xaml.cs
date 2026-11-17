@@ -555,6 +555,24 @@ public partial class MainView : UserControl
     }
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) "TV Görünümü" sekmesini çizebilsin diye.</summary>
+    /// <summary>Altyazı Görünümü'nde TV ya da bilgisayar ekranı ayarları.</summary>
+    private void OnDisplayTarget(object sender, RoutedEventArgs e) => ShowDisplayTarget(DisplayTargetPc.IsChecked == true);
+
+    private void ShowDisplayTarget(bool pc)
+    {
+        DisplayTargetPc.IsChecked = pc;
+        DisplayTargetTv.IsChecked = !pc;
+        DisplayTvPart.Visibility = pc ? Visibility.Collapsed : Visibility.Visible;
+        DisplayPcPart.Visibility = pc ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Ekran görüntüsü aracı için: Altyazı Görünümü, bilgisayar ekranı ayarları.</summary>
+    public void ShowDisplayPcTab()
+    {
+        ShowDisplayTab();
+        ShowDisplayTarget(pc: true);
+    }
+
     public void ShowDisplayTab()
     {
         ShowSettings(TabDisplay);
