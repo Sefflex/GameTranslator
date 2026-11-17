@@ -47,6 +47,8 @@ public static class ScreenRenderer
                     Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
                 }
                 Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
+                // Ana ekran, yeni sürüm bandıyla
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowUpdatePreview("1.8.0"); return v; }, 640, 720, Path.Combine(folder, $"guncelleme-{suffix}-{language}.png"));
                 // İlk ekrandaki dil düğmesinin açtığı kutu
                 Save(() => Controls.LanguageButton.BuildPanel(new UserSettings { TargetLanguage = "ja" }, _ => { }, _ => { }), 460, 520, Path.Combine(folder, $"dil-kutusu-{suffix}-{language}.png"));
                 // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan)

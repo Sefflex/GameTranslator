@@ -91,7 +91,47 @@ public partial class MainView : UserControl
         Refresh();
         FillGames();
         UpdateOverlayStatusUi(DesktopSubtitleOverlay.IsOverlayEnabled);
+        ShowUpdate();
         _ = controller.CheckForUpdateAsync();
+        // Uygulama günlerce açık kalabiliyor: yeni sürüme arada bir yeniden bakılır
+        updateWatch.Tick += async (_, _) => await controller.CheckForUpdateAsync();
+        Loaded += (_, _) => updateWatch.Start();
+        Unloaded += (_, _) => updateWatch.Stop();
+    }
+
+    private readonly DispatcherTimer updateWatch = new() { Interval = TimeSpan.FromHours(6) };
+
+    /// <summary>Yeni sürüm bandı: sürüm numarası, ne olacağı, indirme ilerlemesi ve hata.</summary>
+    private void ShowUpdate()
+    {
+        if (UpdateBanner == null) return;
+        var version = controller.UpdateVersion;
+        UpdateBanner.Visibility = version is null ? Visibility.Collapsed : Visibility.Visible;
+        if (version is null) return;
+        var text = Localizer.Current;
+        UpdateTitle.Text = text.Format("GameTranslator %@ is available", version);
+        UpdateHint.Text = controller.UpdateError is { Length: > 0 } error
+            ? text.Format("The update could not be installed: %@", error)
+            : controller.Updating
+                ? text["Downloading the update; the app will reopen by itself."]
+                : controller.CanUpdateItself
+                    ? text["Your settings and PS5 pairing are kept. Translation stops while the update is installed."]
+                    : text["This copy cannot update itself; the download page will open."];
+        UpdateButton.IsEnabled = !controller.Updating;
+        UpdateButton.Content = controller.CanUpdateItself ? text["Update"] : text["Download"];
+        UpdateProgressBar.Visibility = controller.Updating ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProgressBar.Value = controller.UpdateProgress;
+    }
+
+    private async void OnInstallUpdate(object sender, RoutedEventArgs e) => await controller.InstallUpdateAsync();
+
+    /// <summary>Ekran görüntüsü aracı (--render-screens) bandı çizebilsin diye: yeni sürüm varmış gibi gösterir.</summary>
+    internal void ShowUpdatePreview(string version)
+    {
+        UpdateBanner.Visibility = Visibility.Visible;
+        UpdateTitle.Text = Localizer.Current.Format("GameTranslator %@ is available", version);
+        UpdateHint.Text = Localizer.Current["Your settings and PS5 pairing are kept. Translation stops while the update is installed."];
+        UpdateButton.Content = Localizer.Current["Update"];
     }
 
     private void LoadSettings()
@@ -211,6 +251,8 @@ public partial class MainView : UserControl
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(AppController.UpdateVersion) or nameof(AppController.Updating)
+            or nameof(AppController.UpdateProgress) or nameof(AppController.UpdateError)) ShowUpdate();
         if (e.PropertyName is nameof(AppController.IsRunning) 
             or nameof(AppController.TranslatorStatus) 
             or nameof(AppController.ModelInstalled)

@@ -1187,6 +1187,20 @@
                     </Button>
                 </Grid>
 
+                <!-- Yeni sürüm bandı: yalnız yayımlanmış daha yeni sürüm varken görünür -->
+                <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{DynamicResource accentSoftBrush}" CornerRadius="12" Padding="14,10" Margin="0,8,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,120,0">
+                                <TextBlock x:Name="UpdateTitle" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="UpdateHint" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <Button x:Name="UpdateButton" Content="{t:T 'Update'}" Click="OnInstallUpdate" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="16,7" />
+                        </Grid>
+                        <ProgressBar x:Name="UpdateProgressBar" Height="4" Minimum="0" Maximum="1" Margin="0,8,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Büyük başlat / durdur düğmesi (mobildeki gibi) -->
                 <Grid Height="172" Margin="0,0,0,0">
                     <Ellipse Width="190" Height="190" Fill="{DynamicResource glowBrush}" IsHitTestVisible="False" />

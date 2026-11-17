@@ -147,6 +147,25 @@ public class DubberTests
 
 public class AppVersionTests
 {
+    // Güncelleme: Velopack'in sürüm listesinden (releases.win.json) en yeni sürüm
+
+    [Fact]
+    public void NewestVersionInTheReleaseListIsFound()
+    {
+        const string list = """{"Assets":[{"PackageId":"GameTranslator","Version":"1.7.2","Type":"Full","FileName":"GameTranslator-1.7.2-full.nupkg"},{"PackageId":"GameTranslator","Version":"1.10.0","Type":"Full","FileName":"GameTranslator-1.10.0-full.nupkg"},{"PackageId":"GameTranslator","Version":"1.10.0","Type":"Delta","FileName":"GameTranslator-1.10.0-delta.nupkg"},{"PackageId":"GameTranslator","Version":"1.9.9","Type":"Full","FileName":"x"}]}""";
+        // 1.10.0 > 1.9.9 (sayı olarak karşılaştırılır, yazı olarak değil)
+        Assert.Equal("1.10.0", AppVersion.LatestInFeed(list));
+    }
+
+    [Theory]
+    [InlineData("""{"Assets":[]}""")]
+    [InlineData("""{"Assets":"x"}""")]
+    [InlineData("""{"Other":1}""")]
+    [InlineData("""{"Assets":[{"Version":""},{"NoVersion":1},7,{"Version":5}]}""")]
+    [InlineData("<html>429 Rate limit exceeded</html>")]   // sunucu hata sayfası döndü
+    [InlineData("")]
+    public void BrokenOrEmptyReleaseListMeansNoUpdate(string list) => Assert.Null(AppVersion.LatestInFeed(list));
+
     [Theory]
     [InlineData("0.1.0-beta.10", "0.1.0-beta.9", true)]
     [InlineData("0.1.0", "0.1.0-beta.12", true)]

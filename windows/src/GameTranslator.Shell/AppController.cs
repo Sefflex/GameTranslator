@@ -1790,7 +1790,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     // --- Uygulama güncellemesi ---
 
-    /// <summary>GitHub'da daha yeni sürüm varsa numarası.</summary>
+    /// <summary>Yayımlanmış daha yeni sürüm varsa numarası.</summary>
     public string? UpdateVersion { get => updateVersion; private set => Set(ref updateVersion, value); }
     public bool Updating { get => updating; private set => Set(ref updating, value); }
     public double UpdateProgress { get => updateProgress; private set => Set(ref updateProgress, value); }
@@ -1798,12 +1798,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Kurulum dosyasıyla kurulduysa tek tıkla güncellenir; değilse sürüm sayfası açılır.</summary>
     public bool CanUpdateItself => services.Updater?.CanUpdateItself == true;
 
-    /// <summary>Açılışta bir kez; ağ yoksa sessizce geçer.</summary>
+    /// <summary>Açılışta ve uygulama açık kaldıkça arada bir; ağ yoksa ya da liste okunamazsa sessizce geçer.</summary>
     public async Task CheckForUpdateAsync()
     {
-        if (services.Updater is not { } updater) return;
+        if (services.Updater is not { } updater || updating) return;
         try { UpdateVersion = await updater.CheckAsync(); }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException) { }
+        // Güncelleme denetimi hiçbir durumda uygulamayı düşürmemeli (sunucu hatası, bozuk liste, kilitli dosya...)
+        catch (Exception) { }
     }
 
     public async Task InstallUpdateAsync()

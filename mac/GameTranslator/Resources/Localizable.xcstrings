@@ -17850,6 +17850,102 @@
           }
         }
       }
+    },
+    "GameTranslator %@ is available": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GameTranslator %@ is available"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GameTranslator %@ yayımlandı"
+          }
+        }
+      }
+    },
+    "The update could not be installed: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update could not be installed: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncelleme kurulamadı: %@"
+          }
+        }
+      }
+    },
+    "Downloading the update; the app will reopen by itself.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the update; the app will reopen by itself."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncelleme indiriliyor; uygulama kendiliğinden yeniden açılacak."
+          }
+        }
+      }
+    },
+    "Your settings and PS5 pairing are kept. Translation stops while the update is installed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your settings and PS5 pairing are kept. Translation stops while the update is installed."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarların ve PS5 eşleştirmen kalır. Güncelleme kurulurken çeviri durur."
+          }
+        }
+      }
+    },
+    "This copy cannot update itself; the download page will open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This copy cannot update itself; the download page will open."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kopya kendini güncelleyemiyor; indirme sayfası açılır."
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncelle"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

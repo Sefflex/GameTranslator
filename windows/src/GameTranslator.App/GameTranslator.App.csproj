@@ -11,9 +11,9 @@
     <ApplicationIcon>Assets\GameTranslator.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <Version>1.7.2</Version>
-    <AssemblyVersion>1.7.2.0</AssemblyVersion>
-    <FileVersion>1.7.2.0</FileVersion>
+    <Version>1.7.3</Version>
+    <AssemblyVersion>1.7.3.0</AssemblyVersion>
+    <FileVersion>1.7.3.0</FileVersion>
     <!-- Velopack kurulum ve güncelleme kancaları WPF başlamadan çalışmalı (Program.Main). -->
     <StartupObject>GameTranslator.App.Program</StartupObject>
   </PropertyGroup>
@@ -24,6 +24,18 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="GameTranslatorPacksUrl" Value="$(GameTranslatorPacksUrl)" />
+  </ItemGroup>
+
+  <!-- Uygulama güncellemesi: bu adresin altındaki releases.win.json ve .nupkg dosyaları (Services/Updater.cs). GitLab'ın
+       paket deposunda sabit bir "kanal": gametranslator-update / win (dosyaları scripts/publish-gitlab-release.py yükler).
+       Sürüm sayfasının kalıcı bağlantısı (/-/releases/permalink/...) yerine paket API'si kullanılır: web sayfaları
+       tarayıcı olmayan istemcilere 429 dönebiliyor (2026-11-17'de görüldü), paket indirme adresi dönmüyor.
+       Boş verilirse güncelleme kapalı. -->
+  <PropertyGroup>
+    <GameTranslatorUpdateUrl Condition="'$(GameTranslatorUpdateUrl)' == ''">https://gitlab.com/api/v4/projects/88821849/packages/generic/gametranslator-update/win</GameTranslatorUpdateUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="GameTranslatorUpdateUrl" Value="$(GameTranslatorUpdateUrl)" />
   </ItemGroup>
 
   <ItemGroup>
