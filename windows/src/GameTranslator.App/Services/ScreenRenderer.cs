@@ -66,6 +66,9 @@ public static class ScreenRenderer
                 // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowSecondScreenGuide(); return v; }, 1180, 2100, Path.Combine(folder, $"ikinci-ekran-rehber-{suffix}-{language}.png"));
+                // Sihirbazın konsol adımı, Xbox seçili: giriş yapılmamış ve giriş yapılmış hâli
+                Save(() => { var c = Demo(OnboardingStep.Welcome); c.Settings = c.Settings with { VideoSource = GameTranslator.Shell.VideoSourceType.Xbox }; var v = new OnboardingView(c); v.ShowStep(2); return v; }, 960, 640, Path.Combine(folder, $"adim-2-xbox-{suffix}-{language}.png"));
+                Save(() => { var c = Demo(OnboardingStep.Welcome); c.Settings = c.Settings with { VideoSource = GameTranslator.Shell.VideoSourceType.Xbox }; c.CompleteXboxLoginAsync().GetAwaiter().GetResult(); var v = new OnboardingView(c); v.ShowStep(2); return v; }, 960, 640, Path.Combine(folder, $"adim-2-xbox-giris-{suffix}-{language}.png"));
                 // Giriş yapılmış hâli: konsol listesi
                 Save(() =>
                 {

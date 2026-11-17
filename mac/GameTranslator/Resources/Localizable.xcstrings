@@ -18090,6 +18090,310 @@
           }
         }
       }
+    },
+    "Reads the subtitles of your PS5 or Xbox games off the screen and shows them translated on your TV right away.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads the subtitles of your PS5 or Xbox games off the screen and shows them translated on your TV right away."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PS5 ya da Xbox oyunlarındaki altyazıları ekrandan okur ve çevirisini TV'nde anında gösterir."
+          }
+        }
+      }
+    },
+    "PS5 or Xbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PS5 or Xbox"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PS5 ya da Xbox"
+          }
+        }
+      }
+    },
+    "An account for the console": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An account for the console"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konsol hesabı"
+          }
+        }
+      }
+    },
+    "PS5: a free second PSN account, so your game and controller are not affected. Xbox: your Microsoft account.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PS5: a free second PSN account, so your game and controller are not affected. Xbox: your Microsoft account."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PS5: ücretsiz ikinci bir PSN hesabı; böylece oyunun ve kumandan etkilenmez. Xbox: Microsoft hesabın."
+          }
+        }
+      }
+    },
+    "Connect your console": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your console"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konsolunu bağla"
+          }
+        }
+      }
+    },
+    "Console": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konsol"
+          }
+        }
+      }
+    },
+    "Sign in with your Microsoft account, then choose your Xbox. You only do this once.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with your Microsoft account, then choose your Xbox. You only do this once."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft hesabınla giriş yap, sonra Xbox'ını seç. Bir kere yapılır."
+          }
+        }
+      }
+    },
+    "1. Sign in with a Microsoft account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Sign in with a Microsoft account"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Microsoft hesabınla giriş yap"
+          }
+        }
+      }
+    },
+    "Your password goes to Microsoft's page; the app never sees it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your password goes to Microsoft's page; the app never sees it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şifren Microsoft'un sayfasına gider, uygulama görmez."
+          }
+        }
+      }
+    },
+    "Type this code on the page that opened:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type this code on the page that opened:"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açılan sayfaya şu kodu yaz:"
+          }
+        }
+      }
+    },
+    "2. Choose your Xbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Choose your Xbox"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Xbox'ını seç"
+          }
+        }
+      }
+    },
+    "On the Xbox turn on Settings › Devices & connections › Remote features, and set the power mode to Sleep.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the Xbox turn on Settings › Devices & connections › Remote features, and set the power mode to Sleep."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzaktan özellikler'i aç ve güç modunu Uyku yap."
+          }
+        }
+      }
+    },
+    "Your Xbox:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Xbox:"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xbox'ın:"
+          }
+        }
+      }
+    },
+    "Sign in with another account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with another account"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka hesapla giriş yap"
+          }
+        }
+      }
+    },
+    "✓ Signed in.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ Signed in."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ Giriş yapıldı."
+          }
+        }
+      }
+    },
+    "Sign in first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in first."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce giriş yap."
+          }
+        }
+      }
+    },
+    "✓ Ready: %@. You can continue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ Ready: %@. You can continue."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ Hazır: %@. Devam edebilirsin."
+          }
+        }
+      }
+    },
+    "Monitor or OBS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitor or OBS"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitör ya da OBS"
+          }
+        }
+      }
+    },
+    "TCL, Philips, Xiaomi, Sony…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCL, Philips, Xiaomi, Sony…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCL, Philips, Xiaomi, Sony…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

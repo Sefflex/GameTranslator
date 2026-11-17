@@ -115,6 +115,16 @@
             <Setter Property="FontSize" Value="12.5" /><Setter Property="Foreground" Value="{DynamicResource textSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <!-- Yan yana seçim kutusu: üstte simge, altında ad -->
+        <Style x:Key="WizardTile" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource cardBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource hairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="12,14" />
+            <Setter Property="MinHeight" Value="118" />
+        </Style>
+        <Style x:Key="WizardTileGlyph" TargetType="TextBlock" BasedOn="{StaticResource GlyphText}">
+            <Setter Property="FontSize" Value="26" /><Setter Property="Foreground" Value="{DynamicResource accentTextBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
         <Style x:Key="WizardBadge" TargetType="Border">
             <Setter Property="Width" Value="24" /><Setter Property="Height" Value="24" /><Setter Property="CornerRadius" Value="12" />
             <Setter Property="Background" Value="{DynamicResource accentBrush}" /><Setter Property="VerticalAlignment" Value="Center" />
@@ -147,43 +157,45 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 4 Kademeli Adım Çubuğu (Apple Kapsül Butonlar) -->
-                <Grid>
+                <!-- Adım göstergesi: numaralı dört adım, aralarında çizgi; tıklanınca o adıma gider -->
+                <Grid MaxWidth="760">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-
-                    <Button x:Name="Pill1" Grid.Column="0" Click="OnPill1" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                        <StackPanel>
-                            <Border x:Name="PillBar1" Height="4" CornerRadius="2" Background="{DynamicResource accentBrush}" Margin="0,0,0,4" />
-                            <TextBlock x:Name="PillText1" Text="{t:T 'Welcome'}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" HorizontalAlignment="Center" />
+                    <Button x:Name="Pill1" Grid.Column="0" Click="OnPill1" Style="{StaticResource PlainCardButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="PillBar1" Width="26" Height="26" CornerRadius="13" Background="{DynamicResource cardStrongBrush}" Margin="0,0,9,0">
+                                <TextBlock Text="1" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
+                            </Border>
+                            <TextBlock x:Name="PillText1" Text="{t:T 'Welcome'}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
                         </StackPanel>
                     </Button>
-
-                    <Button x:Name="Pill2" Grid.Column="2" Click="OnPill2" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                        <StackPanel>
-                            <Border x:Name="PillBar2" Height="4" CornerRadius="2" Background="{DynamicResource hairlineBrush}" Margin="0,0,0,4" />
-                            <TextBlock x:Name="PillText2" Text="PS5" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Center" />
+                    <Rectangle Grid.Column="1" Height="2" RadiusX="1" RadiusY="1" Fill="{DynamicResource hairlineBrush}" VerticalAlignment="Center" Margin="12,0" />
+                    <Button x:Name="Pill2" Grid.Column="2" Click="OnPill2" Style="{StaticResource PlainCardButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="PillBar2" Width="26" Height="26" CornerRadius="13" Background="{DynamicResource cardStrongBrush}" Margin="0,0,9,0">
+                                <TextBlock Text="2" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
+                            </Border>
+                            <TextBlock x:Name="PillText2" Text="{t:T 'Console'}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
                         </StackPanel>
                     </Button>
-
-                    <Button x:Name="Pill3" Grid.Column="4" Click="OnPill3" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                        <StackPanel>
-                            <Border x:Name="PillBar3" Height="4" CornerRadius="2" Background="{DynamicResource hairlineBrush}" Margin="0,0,0,4" />
-                            <TextBlock x:Name="PillText3" Text="TV" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Center" />
+                    <Rectangle Grid.Column="3" Height="2" RadiusX="1" RadiusY="1" Fill="{DynamicResource hairlineBrush}" VerticalAlignment="Center" Margin="12,0" />
+                    <Button x:Name="Pill3" Grid.Column="4" Click="OnPill3" Style="{StaticResource PlainCardButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="PillBar3" Width="26" Height="26" CornerRadius="13" Background="{DynamicResource cardStrongBrush}" Margin="0,0,9,0">
+                                <TextBlock Text="3" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
+                            </Border>
+                            <TextBlock x:Name="PillText3" Text="TV" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
                         </StackPanel>
                     </Button>
-
-                    <Button x:Name="Pill4" Grid.Column="6" Click="OnPill4" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                        <StackPanel>
-                            <Border x:Name="PillBar4" Height="4" CornerRadius="2" Background="{DynamicResource hairlineBrush}" Margin="0,0,0,4" />
-                            <TextBlock x:Name="PillText4" Text="{t:T 'Test'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" HorizontalAlignment="Center" />
+                    <Rectangle Grid.Column="5" Height="2" RadiusX="1" RadiusY="1" Fill="{DynamicResource hairlineBrush}" VerticalAlignment="Center" Margin="12,0" />
+                    <Button x:Name="Pill4" Grid.Column="6" Click="OnPill4" Style="{StaticResource PlainCardButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="PillBar4" Width="26" Height="26" CornerRadius="13" Background="{DynamicResource cardStrongBrush}" Margin="0,0,9,0">
+                                <TextBlock Text="4" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
+                            </Border>
+                            <TextBlock x:Name="PillText4" Text="{t:T 'Test'}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -211,7 +223,7 @@
                 <!-- ==================== ADIM 1: BAŞLANGIÇ ==================== -->
                 <StackPanel x:Name="Step1Panel" Visibility="Visible">
                     <TextBlock Text="{t:T 'Welcome to GameTranslator!'}" Style="{StaticResource WizardTitle}" />
-                    <TextBlock Text="{t:T 'Reads the English subtitles in your PS5 games off the screen and shows them translated on your TV right away.'}" Style="{StaticResource WizardLead}" />
+                    <TextBlock Text="{t:T 'Reads the subtitles of your PS5 or Xbox games off the screen and shows them translated on your TV right away.'}" Style="{StaticResource WizardLead}" />
 
                     <TextBlock Text="{t:T 'What you need'}" Style="{StaticResource WizardSection}" />
                     <Grid>
@@ -221,7 +233,7 @@
                         <Border Style="{StaticResource WizardCard}">
                             <StackPanel>
                                 <Border Style="{StaticResource WizardIcon}"><TextBlock Text="{x:Static c:Glyphs.Controller}" Style="{StaticResource WizardGlyph}" /></Border>
-                                <TextBlock Text="PS5" Style="{StaticResource WizardCardTitle}" />
+                                <TextBlock Text="{t:T 'PS5 or Xbox'}" Style="{StaticResource WizardCardTitle}" />
                                 <TextBlock Text="{t:T 'Turned on and on the same network as this computer.'}" Style="{StaticResource WizardCardText}" />
                             </StackPanel>
                         </Border>
@@ -235,8 +247,8 @@
                         <Border Grid.Column="4" Style="{StaticResource WizardCard}">
                             <StackPanel>
                                 <Border Style="{StaticResource WizardIcon}"><TextBlock Text="{x:Static c:Glyphs.People}" Style="{StaticResource WizardGlyph}" /></Border>
-                                <TextBlock Text="{t:T 'A second PSN account (free)'}" Style="{StaticResource WizardCardTitle}" />
-                                <TextBlock Text="{t:T 'The computer connects with this account, so your game and your controller are not affected.'}" Style="{StaticResource WizardCardText}" />
+                                <TextBlock Text="{t:T 'An account for the console'}" Style="{StaticResource WizardCardTitle}" />
+                                <TextBlock Text="{t:T 'PS5: a free second PSN account, so your game and controller are not affected. Xbox: your Microsoft account.'}" Style="{StaticResource WizardCardText}" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -244,9 +256,19 @@
 
                 <!-- ==================== ADIM 2: PS5 (iki sütun: giriş · eşleştirme) ==================== -->
                 <StackPanel x:Name="Step2Panel" Visibility="Collapsed">
-                    <TextBlock Text="{t:T 'Connect the PS5'}" Style="{StaticResource WizardTitle}" />
-                    <TextBlock Text="{t:T 'Sign in with the second account, then enter the code from the PS5. You only do this once.'}" Style="{StaticResource WizardLead}" />
+                    <Grid>
+                        <TextBlock Text="{t:T 'Connect your console'}" Style="{StaticResource WizardTitle}" VerticalAlignment="Center" />
+                        <!-- Hangi konsol: PS5 (Remote Play) ya da Xbox (ev yayını, Beta) -->
+                        <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ConsolePs5" Content="PlayStation 5" GroupName="wizardConsole" Style="{StaticResource SegmentButton}" Click="OnConsoleKind" IsChecked="True" />
+                                <RadioButton x:Name="ConsoleXbox" Content="Xbox (Beta)" GroupName="wizardConsole" Style="{StaticResource SegmentButton}" Click="OnConsoleKind" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <TextBlock x:Name="ConsoleLead" Text="{t:T 'Sign in with the second account, then enter the code from the PS5. You only do this once.'}" Style="{StaticResource WizardLead}" />
 
+                    <StackPanel x:Name="Ps5Setup">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" />
@@ -302,6 +324,48 @@
                         <TextBlock Text="{t:T 'Using a capture card or OBS?'}" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" ToolTip="{t:T 'Then no pairing is needed; the picture comes from the card or from OBS.'}" />
                         <Button Content="{t:T 'Choose this'}" Click="OnSkipPs5ForCaptureCard" Style="{StaticResource WizardLink}" Margin="8,0,0,0" ToolTip="{t:T 'Then no pairing is needed; the picture comes from the card or from OBS.'}" />
                     </StackPanel>
+                    </StackPanel>
+
+                    <!-- Xbox: Microsoft girişi (cihaz koduyla) ve konsol seçimi -->
+                    <Grid x:Name="XboxSetup" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Style="{StaticResource WizardCard}">
+                            <StackPanel>
+                                <TextBlock Text="{t:T '1. Sign in with a Microsoft account'}" Style="{StaticResource WizardCardTitle}" Margin="0" />
+                                <TextBlock Text="{t:T 'Your password goes to Microsoft\'s page; the app never sees it.'}" Style="{StaticResource WizardCardText}" Margin="0,4,0,14" />
+                                <Button x:Name="XboxSignInButton" Content="{t:T 'Sign in with a Microsoft account'}" Click="OnXboxSignIn" Style="{StaticResource WizardPrimary}" HorizontalAlignment="Stretch" />
+                                <!-- Giriş sürerken: Microsoft'un sayfasına yazılacak kod -->
+                                <Border x:Name="XboxCodeCard" Background="{DynamicResource wellBrush}" CornerRadius="10" Padding="12" Margin="0,10,0,0" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="{t:T 'Type this code on the page that opened:'}" Style="{StaticResource WizardCardText}" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="XboxCodeValue" Text="--------" FontFamily="Consolas" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Content="{t:T 'Copy the code'}" Click="OnXboxCopyCode" Style="{StaticResource WizardSmall}" Margin="0,0,8,0" />
+                                            <Button Content="{t:T 'Open the page again'}" Click="OnXboxOpenPage" Style="{StaticResource WizardSmall}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="XboxSignInStatus" Style="{StaticResource WizardCardText}" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource WizardCard}">
+                            <StackPanel>
+                                <TextBlock Text="{t:T '2. Choose your Xbox'}" Style="{StaticResource WizardCardTitle}" Margin="0" />
+                                <TextBlock Text="{t:T 'On the Xbox turn on Settings › Devices &amp; connections › Remote features, and set the power mode to Sleep.'}" Style="{StaticResource WizardCardText}" Margin="0,4,0,14" />
+                                <TextBlock Text="{t:T 'Your Xbox:'}" Style="{StaticResource WizardLabel}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="XboxConsoleList" SelectionChanged="OnXboxConsolePicked" HorizontalAlignment="Stretch" MinHeight="36" FontSize="13" Margin="0,0,8,0" />
+                                    <Button Grid.Column="1" Content="{t:T 'Refresh consoles'}" Click="OnXboxRefresh" Style="{StaticResource WizardSmall}" />
+                                </Grid>
+                                <TextBlock x:Name="XboxConsoleStatus" Style="{StaticResource WizardCardText}" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
 
                 <!-- ==================== ADIM 3: ÇEVİRİ NEREDE GÖRÜNSÜN (solda seçim, sağda ayrıntı) ==================== -->
@@ -310,67 +374,64 @@
                     <TextBlock Text="{t:T 'Choose your TV. If you have no TV, choose the computer screen.'}" Style="{StaticResource WizardLead}" />
 
                     <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="14" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="1.15*" />
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /><ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-
-                        <StackPanel>
-                            <Button Click="OnSelectTvPc" Style="{StaticResource PlainCardButton}" Margin="0,0,0,8">
-                                <Border x:Name="TvBorderPc" Style="{StaticResource WizardChoice}" BorderBrush="{DynamicResource accentBrush}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="&#xE7F8;" Style="{StaticResource WizardChoiceGlyph}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{t:T 'Computer screen'}" Style="{StaticResource WizardChoiceTitle}" />
-                                            <TextBlock Text="{t:T 'If you play on a monitor or stream with OBS.'}" Style="{StaticResource WizardChoiceText}" />
-                                        </StackPanel>
-                                        <Border x:Name="TvBadgePc" Grid.Column="2" Style="{StaticResource WizardBadge}"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                            <Button Click="OnSelectTvSamsung" Style="{StaticResource PlainCardButton}" Margin="0,0,0,8">
-                                <Border x:Name="TvBorderSamsung" Style="{StaticResource WizardChoice}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardChoiceGlyph}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Samsung TV" Style="{StaticResource WizardChoiceTitle}" />
-                                            <TextBlock Text="{t:T '2018 models and later.'}" Style="{StaticResource WizardChoiceText}" />
-                                        </StackPanel>
-                                        <Border x:Name="TvBadgeSamsung" Grid.Column="2" Style="{StaticResource WizardBadge}" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                            <Button Click="OnSelectTvLg" Style="{StaticResource PlainCardButton}" Margin="0,0,0,8">
-                                <Border x:Name="TvBorderLg" Style="{StaticResource WizardChoice}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardChoiceGlyph}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="LG TV" Style="{StaticResource WizardChoiceTitle}" />
-                                            <TextBlock Text="{t:T 'Models running webOS.'}" Style="{StaticResource WizardChoiceText}" />
-                                        </StackPanel>
-                                        <Border x:Name="TvBadgeLg" Grid.Column="2" Style="{StaticResource WizardBadge}" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                            <Button Click="OnSelectTvAndroid" Style="{StaticResource PlainCardButton}">
-                                <Border x:Name="TvBorderAndroid" Style="{StaticResource WizardChoice}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardChoiceGlyph}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Android TV / Google TV" Style="{StaticResource WizardChoiceTitle}" />
-                                            <TextBlock Text="{t:T 'TCL, Philips, Xiaomi, Sony and TV boxes.'}" Style="{StaticResource WizardChoiceText}" />
-                                        </StackPanel>
-                                        <Border x:Name="TvBadgeAndroid" Grid.Column="2" Style="{StaticResource WizardBadge}" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                        </StackPanel>
+                        <Button Grid.Column="0" Click="OnSelectTvPc" Style="{StaticResource PlainCardButton}">
+                            <Border x:Name="TvBorderPc" Style="{StaticResource WizardTile}" BorderBrush="{DynamicResource accentBrush}">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE7F8;" Style="{StaticResource WizardTileGlyph}" />
+                                        <TextBlock Text="{t:T 'Computer screen'}" Style="{StaticResource WizardChoiceTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'Monitor or OBS'}" Style="{StaticResource WizardChoiceText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Border x:Name="TvBadgePc" Style="{StaticResource WizardBadge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
+                                </Grid>
+                            </Border>
+                        </Button>
+                        <Button Grid.Column="2" Click="OnSelectTvSamsung" Style="{StaticResource PlainCardButton}">
+                            <Border x:Name="TvBorderSamsung" Style="{StaticResource WizardTile}">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardTileGlyph}" />
+                                        <TextBlock Text="Samsung TV" Style="{StaticResource WizardChoiceTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T '2018 models and later.'}" Style="{StaticResource WizardChoiceText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Border x:Name="TvBadgeSamsung" Style="{StaticResource WizardBadge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
+                                </Grid>
+                            </Border>
+                        </Button>
+                        <Button Grid.Column="4" Click="OnSelectTvLg" Style="{StaticResource PlainCardButton}">
+                            <Border x:Name="TvBorderLg" Style="{StaticResource WizardTile}">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardTileGlyph}" />
+                                        <TextBlock Text="LG TV" Style="{StaticResource WizardChoiceTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'Models running webOS.'}" Style="{StaticResource WizardChoiceText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Border x:Name="TvBadgeLg" Style="{StaticResource WizardBadge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
+                                </Grid>
+                            </Border>
+                        </Button>
+                        <Button Grid.Column="6" Click="OnSelectTvAndroid" Style="{StaticResource PlainCardButton}">
+                            <Border x:Name="TvBorderAndroid" Style="{StaticResource WizardTile}">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource WizardTileGlyph}" />
+                                        <TextBlock Text="Android TV / Google TV" Style="{StaticResource WizardChoiceTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock Text="{t:T 'TCL, Philips, Xiaomi, Sony…'}" Style="{StaticResource WizardChoiceText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Border x:Name="TvBadgeAndroid" Style="{StaticResource WizardBadge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0" Visibility="Collapsed"><TextBlock Text="{x:Static c:Glyphs.Check}" Style="{StaticResource WizardBadgeGlyph}" /></Border>
+                                </Grid>
+                            </Border>
+                        </Button>
+                        </Grid>
 
                         <!-- Seçilenin ayrıntısı -->
-                        <Border Grid.Column="2" Style="{StaticResource WizardCard}" VerticalAlignment="Stretch">
+                        <Border Grid.Row="2" Style="{StaticResource WizardCard}" MinHeight="150">
                             <StackPanel>
                                 <StackPanel x:Name="TvDetailPc" Visibility="Visible">
                                     <TextBlock Text="{t:T 'Computer screen selected'}" Style="{StaticResource WizardCardTitle}" Margin="0" />

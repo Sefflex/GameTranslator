@@ -82,6 +82,7 @@ public partial class OnboardingView : UserControl
 
         if (currentStep == 2)
         {
+            UpdateConsoleKind();
             if (controller.HasAccount)
             {
                 UpdatePsnIdDisplay();
@@ -124,26 +125,157 @@ public partial class OnboardingView : UserControl
         }
     }
 
+    /// <summary>Adım göstergesi: geçilen ve o anki adım vurgu renginde, sıradakiler soluk.</summary>
     private void UpdatePill(Border bar, TextBlock text, int step)
     {
-        if (step < currentStep)
+        var reached = step <= currentStep;
+        bar.SetResourceReference(Border.BackgroundProperty, reached ? "accentBrush" : "cardStrongBrush");
+        if (bar.Child is TextBlock number) number.SetResourceReference(TextBlock.ForegroundProperty, reached ? "onAccentBrush" : "textSecondaryBrush");
+        text.SetResourceReference(TextBlock.ForegroundProperty, step == currentStep ? "textPrimaryBrush" : reached ? "textSecondaryBrush" : "textTertiaryBrush");
+        text.FontWeight = step == currentStep ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    // --- Konsol seçimi: PS5 (Remote Play) ya da Xbox (ev yayını) ---
+
+    private XboxLoginChallenge? xboxLogin;
+    private bool xboxSigningIn, xboxLoadingConsoles, xboxConsolesLoaded, fillingXboxList;
+    private string? xboxError;
+
+    private bool XboxChosen => controller.Settings.VideoSource == VideoSourceType.Xbox;
+
+    private void OnConsoleKind(object sender, RoutedEventArgs e)
+    {
+        var xbox = ConsoleXbox.IsChecked == true;
+        if (xbox != XboxChosen)
+            controller.Settings = controller.Settings with { VideoSource = xbox ? VideoSourceType.Xbox : VideoSourceType.RemotePlay };
+        UpdateConsoleKind();
+    }
+
+    /// <summary>Seçili konsola göre adımın içeriği: PS5'te giriş ve eşleştirme, Xbox'ta Microsoft girişi ve konsol seçimi.</summary>
+    private void UpdateConsoleKind()
+    {
+        if (ConsoleXbox == null || XboxSetup == null) return;
+        var text = Localizer.Current;
+        // Xbox bileşeni bu kopyada yoksa (kaynak koddan derlenen kopya) seçenek kapalıdır
+        ConsoleXbox.IsEnabled = controller.XboxAvailable;
+        var xbox = XboxChosen && controller.XboxAvailable;
+        ConsoleXbox.IsChecked = xbox;
+        ConsolePs5.IsChecked = !xbox;
+        Ps5Setup.Visibility = xbox ? Visibility.Collapsed : Visibility.Visible;
+        XboxSetup.Visibility = xbox ? Visibility.Visible : Visibility.Collapsed;
+        ConsoleLead.Text = xbox
+            ? text["Sign in with your Microsoft account, then choose your Xbox. You only do this once."]
+            : text["Sign in with the second account, then enter the code from the PS5. You only do this once."];
+        if (!xbox) return;
+
+        var signedIn = controller.HasXboxAccount;
+        XboxSignInButton.IsEnabled = !xboxSigningIn;
+        XboxSignInButton.Content = xboxSigningIn ? text["Waiting for sign-in…"] : signedIn ? text["Sign in with another account"] : text["Sign in with a Microsoft account"];
+        XboxCodeCard.Visibility = xboxSigningIn && xboxLogin is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (xboxLogin is not null) XboxCodeValue.Text = xboxLogin.Code;
+        XboxSignInStatus.Text = xboxError ?? (signedIn ? text["✓ Signed in."] : xboxSigningIn ? text["Waiting for the Microsoft sign-in"] : "");
+        XboxSignInStatus.SetResourceReference(TextBlock.ForegroundProperty, xboxError is not null ? "dangerBrush" : signedIn ? "successBrush" : "textSecondaryBrush");
+
+        XboxConsoleList.IsEnabled = signedIn;
+        var console = controller.SelectedXboxConsole;
+        XboxConsoleStatus.Text = !signedIn ? text["Sign in first."]
+            : xboxLoadingConsoles ? text["Looking for consoles…"]
+            : console is not null ? text.Format("✓ Ready: %@. You can continue.", console.Name)
+            : XboxConsoleList.Items.Count == 0 ? text["No Xbox was found on this account. Make sure you are signed in on the console with the same Microsoft account, then press \"Refresh consoles\"."]
+            : text["Choose your Xbox"];
+        XboxConsoleStatus.SetResourceReference(TextBlock.ForegroundProperty, console is not null && signedIn ? "successBrush" : "textSecondaryBrush");
+        if (signedIn && !xboxConsolesLoaded && !xboxLoadingConsoles) _ = LoadXboxConsolesAsync();
+    }
+
+    private async void OnXboxSignIn(object sender, RoutedEventArgs e)
+    {
+        if (xboxSigningIn) return;
+        xboxSigningIn = true;
+        xboxError = null;
+        xboxLogin = null;
+        UpdateConsoleKind();
+        try
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(156, 163, 175));
-            text.FontWeight = FontWeights.Normal;
+            xboxLogin = await controller.BeginXboxLoginAsync();
+            UpdateConsoleKind();
+            await controller.CompleteXboxLoginAsync();
+            xboxConsolesLoaded = false;
         }
-        else if (step == currentStep)
+        catch (Exception error)
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-            text.FontWeight = FontWeights.Bold;
+            xboxError = Localizer.Current.Format("Could not finish the Microsoft sign-in: %@", error.Message);
         }
-        else
+        finally
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(35, 43, 62));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128));
-            text.FontWeight = FontWeights.Normal;
+            xboxSigningIn = false;
+            xboxLogin = null;
+            UpdateConsoleKind();
         }
+    }
+
+    private void OnXboxCopyCode(object sender, RoutedEventArgs e)
+    {
+        if (xboxLogin is null) return;
+        try { Clipboard.SetText(xboxLogin.Code); }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+
+    private void OnXboxOpenPage(object sender, RoutedEventArgs e)
+    {
+        if (xboxLogin is not null) controller.OpenInBrowser(xboxLogin.Url);
+    }
+
+    private void OnXboxRefresh(object sender, RoutedEventArgs e)
+    {
+        xboxError = null;
+        _ = LoadXboxConsolesAsync();
+    }
+
+    /// <summary>Hesaptaki konsolları listeler; uzaktan özellikleri açık tek konsol varsa kendiliğinden seçilir.</summary>
+    private async Task LoadXboxConsolesAsync()
+    {
+        if (xboxLoadingConsoles || !controller.HasXboxAccount) return;
+        xboxLoadingConsoles = true;
+        UpdateConsoleKind();
+        try
+        {
+            var consoles = await controller.DiscoverXboxConsolesAsync();
+            xboxConsolesLoaded = true;
+            var usable = consoles.Where(c => c.StreamingEnabled).ToList();
+            if (controller.SelectedXboxConsole is null && usable.Count == 1) controller.SelectXboxConsole(usable[0]);
+            fillingXboxList = true;
+            XboxConsoleList.Items.Clear();
+            foreach (var item in consoles)
+            {
+                var entry = new ComboBoxItem
+                {
+                    Content = item.StreamingEnabled ? $"{item.Name} ({item.Model})" : Localizer.Current.Format("%1$@ (%2$@) · remote features off", item.Name, item.Model),
+                    Tag = item, IsEnabled = item.StreamingEnabled,
+                };
+                XboxConsoleList.Items.Add(entry);
+                if (item.Id == controller.SelectedXboxConsole?.Id) XboxConsoleList.SelectedItem = entry;
+            }
+            fillingXboxList = false;
+        }
+        catch (Exception error)
+        {
+            xboxConsolesLoaded = true;   // her güncellemede yeniden denenmesin; kullanıcı "yenile"ye basar
+            fillingXboxList = false;
+            xboxError = Localizer.Current.Format("Could not get the consoles: %@", error.Message);
+        }
+        finally
+        {
+            xboxLoadingConsoles = false;
+            UpdateConsoleKind();
+        }
+    }
+
+    private void OnXboxConsolePicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (fillingXboxList || XboxConsoleList.SelectedItem is not ComboBoxItem { Tag: XboxConsole selected }) return;
+        xboxError = null;
+        controller.SelectXboxConsole(selected);
+        UpdateConsoleKind();
     }
 
     private void OnBack(object sender, RoutedEventArgs e)
@@ -515,8 +647,8 @@ public partial class OnboardingView : UserControl
 
     private void UpdateTvPlatformSelection()
     {
-        var blueBrush = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-        var defBrush = new SolidColorBrush(Color.FromRgb(35, 43, 62));
+        var blueBrush = (Brush)FindResource("accentBrush");
+        var defBrush = (Brush)FindResource("hairlineBrush");
 
         // Kenarlıklar
         TvBorderPc.BorderBrush = selectedTvPlatform == "PC" ? blueBrush : defBrush;
