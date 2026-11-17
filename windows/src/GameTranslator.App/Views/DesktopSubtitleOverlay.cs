@@ -464,7 +464,7 @@ public sealed class DesktopSubtitleOverlay : Window
         _subtitleText.Foreground = new SolidColorBrush(color);
 
         // Yazı boyutu: 46px standart TV fontunu PC monitörü için ~28px'e oranlar
-        double targetSize = Math.Clamp(style.FontSize * 0.62, 20, 52);
+        double targetSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * _bar.TextSize / 100.0;
         _subtitleText.FontSize = targetSize;
         _subtitleText.LineHeight = targetSize * 1.3;
         _subtitleText.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
@@ -475,12 +475,27 @@ public sealed class DesktopSubtitleOverlay : Window
     {
         var bar = _bar;
         byte alpha = (byte)Math.Round(bar.Opacity * 255 / 100.0);
-        _container.Background = new SolidColorBrush(Color.FromArgb(alpha, 0x0A, 0x0E, 0x17));
+        var (red, green, blue) = bar.BarRgb;
+        _container.Background = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
+        _subtitleText.Effect = TextEdgeEffect(bar.Edge);
+        // Yazı boyutu ayarı açık altyazıya da hemen yansısın
+        if (_lastStyle is not null) ApplyStyle(_lastStyle);
         _container.CornerRadius = new CornerRadius(bar.Corner);
         _container.Padding = new Thickness(24, bar.Padding, 24, bar.Padding + 2);
         _container.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x38, 0x75, 0xE8));
         _container.BorderThickness = new Thickness(bar.Border ? 1.5 : 0);
     }
+
+    /// <summary>
+    /// Yazının kenarı: gölge (sağ alta düşen yumuşak gölge), kontur (yazının çevresinde her yönde koyu hale; barsız
+    /// görünümde açık zeminde de okunur) ya da hiçbiri.
+    /// </summary>
+    internal static System.Windows.Media.Effects.Effect? TextEdgeEffect(GameTranslator.Shell.PcTextEdge edge) => edge switch
+    {
+        GameTranslator.Shell.PcTextEdge.Outline => new DropShadowEffect { Color = Colors.Black, ShadowDepth = 0, BlurRadius = 5, Opacity = 1 },
+        GameTranslator.Shell.PcTextEdge.None => null,
+        _ => new DropShadowEffect { Color = Colors.Black, Direction = 315, ShadowDepth = 2.5, BlurRadius = 8, Opacity = 0.98 },
+    };
 
     private void HideText()
     {

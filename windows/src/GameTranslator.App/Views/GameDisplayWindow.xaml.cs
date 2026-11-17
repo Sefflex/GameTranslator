@@ -187,15 +187,21 @@ public sealed partial class GameDisplayWindow : Window
         var color = style.TextColor == SubtitleTextColor.Yellow ? Color.FromRgb(0xFF, 0xE6, 0x00) : Colors.White;
         SubtitleTextBlock.Foreground = new SolidColorBrush(color);
 
-        double targetSize = Math.Clamp(style.FontSize * 0.72, 24, 60);
+        var barLook = (controller.Settings.PcBar ?? new()).Normalized();
+        double targetSize = Math.Clamp(style.FontSize * 0.72, 24, 60) * barLook.TextSize / 100.0;
         SubtitleTextBlock.FontSize = targetSize;
+        SubtitleTextBlock.Effect = DesktopSubtitleOverlay.TextEdgeEffect(barLook.Edge);
         SubtitleTextBlock.LineHeight = targetSize * 1.35;
         SubtitleTextBlock.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
 
         // Bar: kullanıcının "PC altyazı barı" ayarları (yerleşim ne olursa olsun)
         var bar = (controller.Settings.PcBar ?? new()).Normalized();
         byte alpha = (byte)Math.Round(bar.Opacity * 255 / 100.0);
-        SubtitleContainer.Background = new SolidColorBrush(Color.FromArgb(alpha, 0x04, 0x06, 0x0B));
+        var (red, green, blue) = bar.BarRgb;
+        // Varsayılan lacivert bu pencerede biraz daha koyu çizilir (oyun görüntüsünün üstünde); seçilen başka renk aynen
+        SubtitleContainer.Background = bar.BarColor == PcBarSettings.DefaultBarColor
+            ? new SolidColorBrush(Color.FromArgb(alpha, 0x04, 0x06, 0x0B))
+            : new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
         SubtitleContainer.CornerRadius = new CornerRadius(bar.Corner);
         SubtitleContainer.BorderThickness = new Thickness(bar.Border ? 1 : 0);
         SubtitleContainer.Padding = new Thickness(20, Math.Max(0, bar.Padding - 4), 20, Math.Max(0, bar.Padding - 2));

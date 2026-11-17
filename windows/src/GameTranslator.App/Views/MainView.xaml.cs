@@ -1079,6 +1079,11 @@ public partial class MainView : UserControl
         PcBarPaddingSlider.Value = bar.Padding;
         PcBarCornerSlider.Value = bar.Corner;
         PcBarBorderCheck.IsChecked = bar.Border;
+        PcBarTextSizeSlider.Value = bar.TextSize;
+        (bar.Edge switch { PcTextEdge.Outline => PcEdgeOutline, PcTextEdge.None => PcEdgeNone, _ => PcEdgeShadow }).IsChecked = true;
+        PcColorNavy.IsChecked = bar.BarColor == "#0A0E17";
+        PcColorBlack.IsChecked = bar.BarColor == "#000000";
+        PcColorGray.IsChecked = bar.BarColor == "#3A3F47";
         loading = was;
         UpdatePcBarLabels(bar);
     }
@@ -1089,6 +1094,13 @@ public partial class MainView : UserControl
         PcBarWidthLabel.Text = bar.Box is { } box ? $"{Localizer.Current["Manual"]} · %{Math.Round(box.Width * 100)}" : bar.WidthPercent <= 0 ? Localizer.Current["Automatic"] : $"%{bar.WidthPercent}";
         PcBarPaddingLabel.Text = $"{bar.Padding} px";
         PcBarCornerLabel.Text = $"{bar.Corner} px";
+        PcBarTextSizeLabel.Text = $"%{bar.TextSize}";
+        // Ayarlar hazır görünümlerden birine denk geliyorsa o seçili görünür; elle değiştirildiyse hiçbiri
+        var look = bar.Look;
+        PcLookTextOnly.IsChecked = look == PcBarLook.TextOnly;
+        PcLookBar.IsChecked = look == PcBarLook.Bar;
+        PcLookCinema.IsChecked = look == PcBarLook.Cinema;
+        PcLookFramed.IsChecked = look == PcBarLook.Framed;
         if (PcBarBoxHint != null)
         {
             PcBarBoxHint.Text = bar.Box is null
@@ -1120,7 +1132,20 @@ public partial class MainView : UserControl
             Padding: (int)Math.Round(PcBarPaddingSlider.Value),
             Corner: (int)Math.Round(PcBarCornerSlider.Value),
             Border: PcBarBorderCheck.IsChecked == true,
-            Box: box).Normalized();
+            Box: box,
+            Edge: PcEdgeOutline.IsChecked == true ? PcTextEdge.Outline : PcEdgeNone.IsChecked == true ? PcTextEdge.None : PcTextEdge.Shadow,
+            TextSize: (int)Math.Round(PcBarTextSizeSlider.Value),
+            BarColor: PcColorBlack.IsChecked == true ? "#000000" : PcColorGray.IsChecked == true ? "#3A3F47"
+                : PcColorNavy.IsChecked == true ? "#0A0E17" : current.BarColor).Normalized();
+    }
+
+    /// <summary>Hazır görünüm seçildi: görünümle ilgili değerler değişir; yer, genişlik ve yazı boyutu kalır.</summary>
+    private void OnPcLook(object sender, RoutedEventArgs e)
+    {
+        if (loading || sender is not RadioButton { Tag: string tag } || !Enum.TryParse<PcBarLook>(tag, out var look)) return;
+        var bar = (controller.Settings.PcBar ?? new()).Normalized().WithLook(look);
+        ShowPcBar(bar);
+        ApplyPcBar();
     }
 
     private void OnPcBar(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplyPcBar();
@@ -1139,7 +1164,7 @@ public partial class MainView : UserControl
 
     private void ApplyPcBar()
     {
-        if (loading || PcBarCornerSlider == null || PcBarBorderCheck == null) return;
+        if (loading || PcBarCornerSlider == null || PcBarBorderCheck == null || PcBarTextSizeSlider == null || PcColorGray == null) return;
         var bar = ReadPcBar();
         UpdatePcBarLabels(bar);
         if (bar == controller.Settings.PcBar) return;

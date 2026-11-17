@@ -80,4 +80,77 @@ public class PcBarSettingsTests
         var bar = new PcBarSettings(Opacity: 250, Padding: -3, Corner: 99).Normalized();
         Assert.Equal((100, 0, 30), (bar.Opacity, bar.Padding, bar.Corner));
     }
+
+    // --- Kişiselleştirme: hazır görünümler, yazı kenarı, yazı boyutu, bar rengi ---
+
+    [Fact]
+    public void BorderIsOffByDefaultButSavedChoiceIsKept()
+    {
+        Assert.False(new PcBarSettings().Border);
+        // Çerçeveyi açık kaydetmiş kullanıcının ayarı değişmez
+        var saved = System.Text.Json.JsonSerializer.Deserialize<UserSettings>("""{"PcBar":{"Opacity":90,"WidthPercent":0,"Padding":12,"Corner":12,"Border":true,"Box":null}}""")!;
+        Assert.True(saved.PcBar.Border);
+        // Yeni alanları olmayan eski dosya varsayılanlarla okunur
+        Assert.Equal((PcTextEdge.Shadow, 100, "#0A0E17"), (saved.PcBar.Edge, saved.PcBar.TextSize, saved.PcBar.BarColor));
+    }
+
+    [Fact]
+    public void TextOnlyLookHasNoBarAndNoBorder()
+    {
+        var bar = new PcBarSettings(Border: true).WithLook(PcBarLook.TextOnly);
+        Assert.Equal((0, false, PcTextEdge.Outline), (bar.Opacity, bar.Border, bar.Edge));
+        Assert.Equal(PcBarLook.TextOnly, bar.Look);
+    }
+
+    [Fact]
+    public void LooksKeepPlaceWidthAndTextSize()
+    {
+        var box = new PcBarBox(0.2, 0.7, 0.5, 0.1);
+        var mine = new PcBarSettings(WidthPercent: 60, Box: box, TextSize: 140);
+        foreach (var look in Enum.GetValues<PcBarLook>())
+        {
+            var bar = mine.WithLook(look);
+            Assert.Equal((60, box, 140), (bar.WidthPercent, bar.Box, bar.TextSize));
+            Assert.Equal(look, bar.Look);
+        }
+        Assert.Equal("#000000", mine.WithLook(PcBarLook.Cinema).BarColor);
+        Assert.True(mine.WithLook(PcBarLook.Framed).Border);
+    }
+
+    [Fact]
+    public void HandTunedSettingsMatchNoLook()
+    {
+        Assert.Equal(PcBarLook.Bar, new PcBarSettings().Look);
+        Assert.Null((new PcBarSettings() with { Opacity = 47 }).Look);
+    }
+
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(-5, 100)]
+    [InlineData(10, 50)]
+    [InlineData(999, 200)]
+    [InlineData(130, 130)]
+    public void TextSizeIsKeptInRange(int given, int expected) =>
+        Assert.Equal(expected, new PcBarSettings(TextSize: given).Normalized().TextSize);
+
+    [Theory]
+    [InlineData("#000000", 0, 0, 0)]
+    [InlineData("#3a3f47", 0x3A, 0x3F, 0x47)]
+    [InlineData("red", 0x0A, 0x0E, 0x17)]        // bozuk renk: varsayılan lacivert
+    [InlineData("#12345", 0x0A, 0x0E, 0x17)]
+    [InlineData(null, 0x0A, 0x0E, 0x17)]
+    public void BarColorFallsBackToTheDefaultWhenBroken(string? given, byte r, byte g, byte b)
+    {
+        var bar = new PcBarSettings(BarColor: given!).Normalized();
+        Assert.Equal((r, g, b), bar.BarRgb);
+        Assert.StartsWith("#", bar.BarColor);
+    }
+
+    [Fact]
+    public void NewChoicesSurviveSaveAndLoad()
+    {
+        var settings = new UserSettings { PcBar = new PcBarSettings(Edge: PcTextEdge.Outline, TextSize: 150, BarColor: "#000000") };
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<UserSettings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
+        Assert.Equal(settings.PcBar, loaded.PcBar);
+    }
 }

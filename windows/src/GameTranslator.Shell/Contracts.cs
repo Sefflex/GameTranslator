@@ -129,15 +129,56 @@ public sealed record UserSettings
 /// <param name="WidthPercent">Barın genişliği, ekranın yüzdesi; 0 ise yazıya (örtmede İngilizce satıra) göre kendiliğinden.</param>
 /// <param name="Padding">Yazının üstünde ve altında kalan boşluk, piksel; barın yüksekliğini belirler.</param>
 /// <param name="Corner">Köşe yuvarlaklığı, piksel.</param>
-/// <param name="Border">Barın çevresindeki ince mavi çizgi.</param>
+/// <param name="Border">Barın çevresindeki ince mavi çizgi (varsayılan kapalı; kullanıcılar çerçevesiz istedi).</param>
 /// <param name="Box">
 /// Kullanıcının fareyle çizdiği yer ve boyut ("Altyazıyı Konumlandır"da kenarlardan çekerek). Doluysa şeffaf katmandaki
 /// bar her satırda tam bu alanda çıkar (yazı içine sığmazsa aşağı yukarı eşit büyür); <paramref name="WidthPercent"/>
 /// ve yerleşim ayarı o zaman kullanılmaz. Null: yer ve boyut kendiliğinden.
 /// </param>
-public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int Padding = 12, int Corner = 12, bool Border = true, PcBarBox? Box = null)
+/// <param name="Edge">Yazının kenarı: gölge, kontur (barsız görünümde yazı her zeminde okunsun diye) ya da hiçbiri.</param>
+/// <param name="TextSize">Bilgisayardaki yazının boyutu, TV için seçilen boyuta oranla yüzde (50–200).</param>
+/// <param name="BarColor">Barın rengi (#RRGGBB); saydamlığı <paramref name="Opacity"/> verir.</param>
+public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int Padding = 12, int Corner = 12, bool Border = false, PcBarBox? Box = null,
+    PcTextEdge Edge = PcTextEdge.Shadow, int TextSize = 100, string BarColor = PcBarSettings.DefaultBarColor)
 {
     public const int MinWidthPercent = 20;
+    public const string DefaultBarColor = "#0A0E17";
+
+    /// <summary>Barın rengi (kırmızı, yeşil, mavi); bozuk değerde varsayılan lacivert.</summary>
+    public (byte R, byte G, byte B) BarRgb => ParseColor(BarColor) ?? ParseColor(DefaultBarColor)!.Value;
+
+    private static (byte, byte, byte)? ParseColor(string? text)
+    {
+        if (text is not { Length: 7 } || text[0] != '#') return null;
+        return int.TryParse(text.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? ((byte)(value >> 16), (byte)(value >> 8), (byte)value)
+            : null;
+    }
+
+    /// <summary>
+    /// Hazır görünüm: yalnız görünümle ilgili değerleri değiştirir; yer, genişlik ve yazı boyutu kalır.
+    /// </summary>
+    public PcBarSettings WithLook(PcBarLook look) => look switch
+    {
+        // Yalnız yazı: bar ve çerçeve yok, yazı konturla okunur
+        PcBarLook.TextOnly => this with { Opacity = 0, Border = false, Edge = PcTextEdge.Outline },
+        PcBarLook.Bar => this with { Opacity = 90, Border = false, Edge = PcTextEdge.Shadow, Corner = 12, Padding = 12, BarColor = DefaultBarColor },
+        // Film altyazısı gibi: köşesiz, ince, yarı saydam siyah şerit
+        PcBarLook.Cinema => this with { Opacity = 60, Border = false, Edge = PcTextEdge.Shadow, Corner = 0, Padding = 6, BarColor = "#000000" },
+        PcBarLook.Framed => this with { Opacity = 90, Border = true, Edge = PcTextEdge.Shadow, Corner = 12, Padding = 12, BarColor = DefaultBarColor },
+        _ => this,
+    };
+
+    /// <summary>Ayarlar hazır görünümlerden birine denk geliyorsa o (arayüzde seçili gösterilir); elle değiştirildiyse null.</summary>
+    public PcBarLook? Look
+    {
+        get
+        {
+            foreach (var look in Enum.GetValues<PcBarLook>())
+                if (WithLook(look) == this) return look;
+            return null;
+        }
+    }
 
     /// <summary>Elle düzenlenmiş ya da bozuk ayar dosyasındaki değerleri kullanılabilir aralığa çeker.</summary>
     public PcBarSettings Normalized() => this with
@@ -147,8 +188,17 @@ public sealed record PcBarSettings(int Opacity = 90, int WidthPercent = 0, int P
         Padding = Math.Clamp(Padding, 0, 60),
         Corner = Math.Clamp(Corner, 0, 30),
         Box = Box?.Normalized(),
+        Edge = Enum.IsDefined(Edge) ? Edge : PcTextEdge.Shadow,
+        TextSize = TextSize <= 0 ? 100 : Math.Clamp(TextSize, 50, 200),
+        BarColor = ParseColor(BarColor) is null ? DefaultBarColor : BarColor.ToUpperInvariant(),
     };
 }
+
+/// <summary>Bilgisayardaki altyazı yazısının kenarı.</summary>
+public enum PcTextEdge { Shadow, Outline, None }
+
+/// <summary>Bilgisayardaki altyazının hazır görünümleri.</summary>
+public enum PcBarLook { TextOnly, Bar, Cinema, Framed }
 
 /// <summary>
 /// Barın elle verilen yeri ve boyutu, hedef ekranın çalışma alanına oranla (0–1; ikinci monitöre taşınmışsa aralığın

@@ -534,6 +534,18 @@
                                             <Button Content="{t:T 'Reset'}" Click="OnPcBarReset" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
+                                    <!-- Hazır görünümler: tek tıkla çerçevesiz yazı, bar, film şeridi ya da çerçeveli bar -->
+                                    <WrapPanel Margin="0,0,0,10">
+                                        <TextBlock Text="{t:T 'Look'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,6" />
+                                        <Border Style="{StaticResource SegmentGroup}" Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="PcLookTextOnly" Content="{t:T 'Text only'}" GroupName="pcLook" Style="{StaticResource SegmentButton}" Click="OnPcLook" Tag="TextOnly" ToolTip="{t:T 'No bar and no border: only the text, with an outline'}" />
+                                                <RadioButton x:Name="PcLookBar" Content="{t:T 'Bar'}" GroupName="pcLook" Style="{StaticResource SegmentButton}" Click="OnPcLook" Tag="Bar" />
+                                                <RadioButton x:Name="PcLookCinema" Content="{t:T 'Cinema'}" GroupName="pcLook" Style="{StaticResource SegmentButton}" Click="OnPcLook" Tag="Cinema" />
+                                                <RadioButton x:Name="PcLookFramed" Content="{t:T 'Framed'}" GroupName="pcLook" Style="{StaticResource SegmentButton}" Click="OnPcLook" Tag="Framed" />
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -544,7 +556,38 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="8" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
+                                        <StackPanel Grid.Column="0" Grid.Row="4">
+                                            <Grid Margin="0,0,0,2">
+                                                <TextBlock Text="{t:T 'PC text size'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PcBarTextSizeLabel" Text="%100" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider x:Name="PcBarTextSizeSlider" Minimum="50" Maximum="200" Value="100" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" ToolTip="{t:T 'Size of the text on the PC, relative to the size chosen for the TV'}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Grid.Row="4">
+                                            <WrapPanel>
+                                                <TextBlock Text="{t:T 'Text edge'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                                <Border Style="{StaticResource SegmentGroup}" Margin="0,0,0,4">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton x:Name="PcEdgeShadow" Content="{t:T 'Shadow'}" GroupName="pcEdge" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="Shadow" />
+                                                        <RadioButton x:Name="PcEdgeOutline" Content="{t:T 'Outline'}" GroupName="pcEdge" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="Outline" />
+                                                        <RadioButton x:Name="PcEdgeNone" Content="{t:T 'None'}" GroupName="pcEdge" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="None" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <TextBlock Text="{t:T 'Bar color'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Border Style="{StaticResource SegmentGroup}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton x:Name="PcColorNavy" Content="{t:T 'Navy'}" GroupName="pcColor" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="#0A0E17" />
+                                                        <RadioButton x:Name="PcColorBlack" Content="{t:T 'Black'}" GroupName="pcColor" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="#000000" />
+                                                        <RadioButton x:Name="PcColorGray" Content="{t:T 'Gray'}" GroupName="pcColor" Style="{StaticResource SegmentButton}" Click="OnPcBarToggle" Tag="#3A3F47" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </WrapPanel>
+                                        </StackPanel>
                                         <StackPanel Grid.Column="0" Grid.Row="0">
                                             <Grid Margin="0,0,0,2">
                                                 <TextBlock Text="{t:T 'Opacity'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
