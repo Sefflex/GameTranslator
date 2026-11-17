@@ -395,6 +395,9 @@ public partial class MainView : UserControl
         var tvOn = controller.TvClients > 0;
 
         ToggleText.Text = running ? Localizer.Current["Translation is on"] : Localizer.Current["Translation is off"];
+        ToggleButtonText.Text = running ? Localizer.Current["Stop Translation"] : Localizer.Current["Start Translation"];
+        ToggleButtonGlyph.Text = running ? Glyphs.Stop : Glyphs.Play;
+        HomeConsoleLabel.Text = controller.Settings.VideoSource == VideoSourceType.Xbox ? "Xbox" : "PS5";
         (HomePs5Text.Text, HomePs5Dot.Fill) = !paired ? (Localizer.Current["Not paired"], red)
             : streaming || phase == SessionPhase.Streaming ? (Localizer.Current["Connected"], green)
             : running ? (Localizer.Current["Connecting"], orange)

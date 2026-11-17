@@ -18394,6 +18394,38 @@
           }
         }
       }
+    },
+    "CONNECTION STATUS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CONNECTION STATUS"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BAĞLANTI DURUMU"
+          }
+        }
+      }
+    },
+    "QUICK ACTIONS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUICK ACTIONS"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HIZLI İŞLEMLER"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
