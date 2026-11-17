@@ -56,7 +56,7 @@ public static class ScreenRenderer
                 // İlk ekrandaki dil düğmesinin açtığı kutu
                 Save(() => Controls.LanguageButton.BuildPanel(new UserSettings { TargetLanguage = "ja" }, _ => { }, _ => { }), 460, 520, Path.Combine(folder, $"dil-kutusu-{suffix}-{language}.png"));
                 // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan)
-                foreach (var tab in new[] { "alan", "modeller", "rehber" })
+                foreach (var tab in new[] { "alan", "modeller", "rehber", "diller", "gecmis" })
                 {
                     var name = tab;
                     Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));

@@ -18026,6 +18026,70 @@
           }
         }
       }
+    },
+    "Subtitle Appearance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle Appearance"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altyazı Görünümü"
+          }
+        }
+      }
+    },
+    "Languages and Sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages and Sound"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diller ve Ses"
+          }
+        }
+      }
+    },
+    "Translation and Packs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation and Packs"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviri ve Paketler"
+          }
+        }
+      }
+    },
+    "The language the game is in, the language to translate into and the language of this app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The language the game is in, the language to translate into and the language of this app."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyunun dili, çevirinin yapılacağı dil ve bu uygulamanın dili."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

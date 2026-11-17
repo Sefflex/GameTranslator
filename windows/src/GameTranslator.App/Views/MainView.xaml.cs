@@ -181,7 +181,6 @@ public partial class MainView : UserControl
         SharePoolCheck.IsChecked = s.SharePool;
         DubbingCheck.IsChecked = s.DubbingEnabled;
         MutePcCheck.IsChecked = isMutePc;
-        UpdatePcSesiButton();
 
         // Yerleşim Dropdown
         foreach (ComboBoxItem item in PlacementBox.Items)
@@ -520,13 +519,16 @@ public partial class MainView : UserControl
     private void OnTabChanged(object sender, RoutedEventArgs e)
     {
         if (loading) return;
-        if (PanelOcrArea == null || PanelDisplay == null || PanelModels == null || PanelSystem == null || PanelGuide == null) return;
+        if (PanelOcrArea == null || PanelDisplay == null || PanelModels == null || PanelSystem == null || PanelGuide == null
+            || PanelLanguages == null || PanelHistory == null) return;
 
         PanelOcrArea.Visibility = TabOcrArea.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelDisplay.Visibility = TabDisplay.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelModels.Visibility = TabModels.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelSystem.Visibility = TabSystem.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelGuide.Visibility = TabGuide.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelLanguages.Visibility = TabLanguages.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelHistory.Visibility = TabHistory.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
         if (TabOcrArea.IsChecked == true) UpdateOcrBox();
         if (TabDisplay.IsChecked == true) UpdateTvPreview();
@@ -560,10 +562,12 @@ public partial class MainView : UserControl
         {
             "modeller" => (TabModels, (FrameworkElement)PanelModels),
             "rehber" => (TabGuide, PanelGuide),
+            "diller" => (TabLanguages, PanelLanguages),
+            "gecmis" => (TabHistory, PanelHistory),
             _ => (TabOcrArea, PanelOcrArea),
         };
         ShowSettings(button);
-        foreach (var panel in new FrameworkElement[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem, PanelGuide })
+        foreach (var panel in new FrameworkElement[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem, PanelGuide, PanelLanguages, PanelHistory })
             panel.Visibility = panel == shown ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -995,24 +999,6 @@ public partial class MainView : UserControl
     private void OnMutePc(object sender, RoutedEventArgs e)
     {
         isMutePc = MutePcCheck.IsChecked == true;
-        UpdatePcSesiButton();
-    }
-
-    private void OnPcSesiToggle(object sender, RoutedEventArgs e)
-    {
-        isMutePc = !isMutePc;
-        MutePcCheck.IsChecked = isMutePc;
-        UpdatePcSesiButton();
-    }
-
-    private void UpdatePcSesiButton()
-    {
-        if (PcSesiButton == null) return;
-        PcSesiButton.Content = isMutePc ? Localizer.Current["Muted"] : Localizer.Current["On"];
-        var color = isMutePc ? Color.FromRgb(239, 68, 68) : Color.FromRgb(16, 185, 129);
-        PcSesiButton.Foreground = new SolidColorBrush(color);
-        PcSesiButton.Background = new SolidColorBrush(Color.FromArgb(31, color.R, color.G, color.B));
-        PcSesiButton.BorderBrush = new SolidColorBrush(color);
     }
 
     private void UpdateTvPreview()
@@ -1245,24 +1231,10 @@ public partial class MainView : UserControl
         }
     }
 
-    private void OnToggleOverlayButton(object sender, RoutedEventArgs e)
-    {
-        var newState = !DesktopSubtitleOverlay.IsOverlayEnabled;
-        DesktopSubtitleOverlay.IsOverlayEnabled = newState;
-        if (DesktopOverlayCheck != null) DesktopOverlayCheck.IsChecked = newState;
-        UpdateOverlayStatusUi(newState);
-    }
-
+    /// <summary>Bilgisayar ekranındaki altyazı başka yerden açılıp kapandıysa (kısayol, ilk açılış) anahtar da onu gösterir.</summary>
     private void UpdateOverlayStatusUi(bool enabled)
     {
-        if (OverlayStatusDot != null)
-        {
-            OverlayStatusDot.Fill = new SolidColorBrush(enabled ? Color.FromRgb(0x10, 0xB9, 0x81) : Color.FromRgb(0x94, 0xA3, 0xB8));
-        }
-        if (OverlayToggleButton != null)
-        {
-            OverlayToggleButton.Content = enabled ? Localizer.Current["On (On Screen)"] : Localizer.Current["Off"];
-        }
+        if (DesktopOverlayCheck != null && DesktopOverlayCheck.IsChecked != enabled) DesktopOverlayCheck.IsChecked = enabled;
     }
 
     // --- Tab 3: Modeller ---
