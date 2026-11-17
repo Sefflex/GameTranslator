@@ -235,7 +235,7 @@ class XboxStreamSession(
             .setAudioDeviceModule(audio)
             // EGL bağlamı yok: donanım çözücüsü kareyi bellekte verir, düzlemler doğrudan okunur.
             // Kare onayı için çözülen karenin RTP zaman damgası gerekir; çözücü seçimi DefaultVideoDecoderFactory'ninki.
-            .setVideoDecoderFactory(XboxDecoderFactory(decoded, softwareDecoder).also {
+            .setVideoDecoderFactory(XboxDecoderFactory(decoded, { text -> log(text, 0) }, softwareDecoder).also {
                 log("görüntü çözücü: " + if (softwareDecoder) "yazılım (önceki çökme nedeniyle)" else "donanım, olmazsa yazılım")
                 log("çözücünün bildirdiği biçimler: " + it.supportedCodecs.joinToString { codec -> codec.name }.ifEmpty { "yok" })
             })

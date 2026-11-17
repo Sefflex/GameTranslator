@@ -9,6 +9,7 @@ package com.gametranslator.gametranslator_mobile.core
  */
 object TombstoneSummary {
     private const val MAX_FRAMES = 14
+    private const val MAX_LOG_LINES = 16
 
     fun summarize(data: ByteArray): List<String> {
         val lines = ArrayList<String>()
@@ -98,6 +99,29 @@ object TombstoneSummary {
             }
             if (tid != null) break
         }
+        logTail(top, tid, lines)
+    }
+
+    /**
+     * Dökümdeki günlük kayıtlarından (log_buffers) çöken iş parçacığının son satırları ve hata düzeyindekiler. Yerel
+     * kitaplık bir Java hatası yüzünden durduysa hatanın adı ve izi buradadır (System.err), yığında yalnız "abort" görünür.
+     */
+    private fun logTail(top: List<Field>, tid: Long?, lines: MutableList<String>) {
+        val picked = ArrayList<String>()
+        for (buffer in top.filter { it.number == 18 && it.bytes != null }) {
+            for (entry in fields(buffer.bytes!!).filter { it.number == 2 && it.bytes != null }) {
+                val parts = fields(entry.bytes!!)
+                val entryTid = parts.firstOrNull { it.number == 3 && it.wire == 0 }?.value
+                val priority = parts.firstOrNull { it.number == 4 && it.wire == 0 }?.value ?: 0
+                val tag = text(parts.firstOrNull { it.number == 5 && it.wire == 2 }) ?: ""
+                val message = text(parts.firstOrNull { it.number == 6 && it.wire == 2 }) ?: continue
+                if (tag == "DEBUG" || tag == "libc") continue   // dökümün kendi çıktısı
+                if ((tid != null && entryTid == tid) || priority >= 6) picked += "$tag: ${message.trim().take(200)}"
+            }
+        }
+        if (picked.isEmpty()) return
+        lines += "çökmeden önceki günlük:"
+        picked.takeLast(MAX_LOG_LINES).forEach { lines += "  > $it" }
     }
 
     /** Verideki okunabilir (ASCII) metin parçaları, en az 5 karakter. */

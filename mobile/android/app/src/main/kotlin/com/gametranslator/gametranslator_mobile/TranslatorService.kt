@@ -70,7 +70,10 @@ class TranslatorService : Service() {
         live = this
         acquireLocks()
         Engine.start(this)
-        return START_STICKY
+        // START_NOT_STICKY: süreç ölürse (çökme, bellek) sistem hizmeti kendiliğinden yeniden başlatmaz. Eskiden
+        // yeniden başlatıyordu ve çeviri kullanıcı "başlat" demeden açılıyordu: çökme döngüsü, ve Xbox'ta kullanıcı
+        // istemeden açılıp kapanan uzaktan oynatma oturumu. Çeviriyi kullanıcı yeniden başlatır.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {

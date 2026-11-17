@@ -167,4 +167,72 @@ class XboxStreamFixesTest {
         assertTrue(CrashLog.inVideoDecoder(listOf("iş parçacığı: AndroidVideoDec", "  #01 libstagefright.so android::MediaCodec::onMessageReceived")))
         assertFalse(CrashLog.inVideoDecoder(emptyList()))
     }
+
+    // --- Çözücü sarmalayıcısı: libwebrtc yerel koddan çağırır, dışarı çıkan her Java hatası süreci durdurur ---
+
+    private class FakeDecoder(var fail: Boolean = false) : org.webrtc.VideoDecoder {
+        var decoded = 0
+        var lastInfoWasNull = false
+        var callback: org.webrtc.VideoDecoder.Callback? = null
+        override fun initDecode(settings: org.webrtc.VideoDecoder.Settings?, callback: org.webrtc.VideoDecoder.Callback?): org.webrtc.VideoCodecStatus {
+            this.callback = callback
+            return org.webrtc.VideoCodecStatus.OK
+        }
+        override fun release(): org.webrtc.VideoCodecStatus = org.webrtc.VideoCodecStatus.OK
+        override fun decode(frame: org.webrtc.EncodedImage?, info: org.webrtc.VideoDecoder.DecodeInfo?): org.webrtc.VideoCodecStatus {
+            if (fail) throw IllegalStateException("codec is released")
+            decoded++
+            lastInfoWasNull = info == null
+            return org.webrtc.VideoCodecStatus.OK
+        }
+        override fun getImplementationName(): String = "fake.avc.decoder"
+    }
+
+    private fun image(captureNs: Long) = org.webrtc.EncodedImage.builder()
+        .setBuffer(ByteBuffer.allocateDirect(4), null).setCaptureTimeNs(captureNs).createEncodedImage()
+
+    /**
+     * 2026-11-17, Blackview Tab 20: Xbox görüntüsü gelir gelmez uygulama kapanıyordu ("DecodingQueue", SIGABRT).
+     * libwebrtc decode'u ikinci parametre null olarak çağırır; sarmalayıcı onu null olamaz diye tanımlıyordu.
+     */
+    @Test
+    fun decoderWrapperAcceptsTheNullDecodeInfoThatWebRtcPasses() {
+        val inner = FakeDecoder()
+        val wrapper: org.webrtc.VideoDecoder = ReportingDecoder(inner, { _, _, _ -> }, clock = { 5L })
+        // Yerel kodun yaptığı çağrı: arayüz üzerinden, bilgi null
+        val decode = org.webrtc.VideoDecoder::class.java.getMethod("decode", org.webrtc.EncodedImage::class.java, org.webrtc.VideoDecoder.DecodeInfo::class.java)
+        assertEquals(org.webrtc.VideoCodecStatus.OK, decode.invoke(wrapper, image(1_000_000), null))
+        assertEquals(1, inner.decoded)
+        assertTrue(inner.lastInfoWasNull)
+        assertEquals("fake.avc.decoder", wrapper.implementationName)
+    }
+
+    @Test
+    fun decoderErrorsBecomeAStatusCodeAndAreReportedOnce() {
+        val inner = FakeDecoder(fail = true)
+        val errors = ArrayList<String>()
+        val wrapper: org.webrtc.VideoDecoder = ReportingDecoder(inner, { _, _, _ -> }, { errors += it }, clock = { 5L })
+        assertEquals(org.webrtc.VideoCodecStatus.ERROR, wrapper.decode(image(1), null))
+        assertEquals(org.webrtc.VideoCodecStatus.ERROR, wrapper.decode(image(2), null))
+        assertEquals(1, errors.size)
+        assertTrue(errors[0], errors[0].contains("java.lang.IllegalStateException: codec is released") && errors[0].contains("fake.avc.decoder"))
+    }
+
+    @Test
+    fun decodedFramesAreReportedWithArrivalAndDecodeTimes() {
+        var now = 100L
+        val seen = ArrayList<Triple<Long, Long, Long>>()
+        val inner = FakeDecoder()
+        val wrapper: org.webrtc.VideoDecoder = ReportingDecoder(inner, { rtpMs, arrived, decoded -> seen += Triple(rtpMs, arrived, decoded) }, clock = { now })
+        var delivered = 0
+        wrapper.initDecode(null) { _, _, _ -> delivered++ }
+        wrapper.decode(image(7_000_000), null)
+        now = 130L
+        val buffer = org.webrtc.JavaI420Buffer.wrap(2, 2, ByteBuffer.allocateDirect(4), 2, ByteBuffer.allocateDirect(1), 1, ByteBuffer.allocateDirect(1), 1, null)
+        val frame = org.webrtc.VideoFrame(buffer, 0, 7_000_000)
+        inner.callback!!.onDecodedFrame(frame, 30, null)
+        assertEquals(listOf(Triple(7L, 100L, 130L)), seen)
+        assertEquals(1, delivered)
+        frame.release()
+    }
 }

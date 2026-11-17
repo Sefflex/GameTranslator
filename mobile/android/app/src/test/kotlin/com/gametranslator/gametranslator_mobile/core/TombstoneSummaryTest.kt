@@ -72,4 +72,25 @@ class TombstoneSummaryTest {
         assertTrue(TombstoneSummary.summarize(ByteArray(0)).isEmpty())
         assertTrue(TombstoneSummary.summarize(byteArrayOf(0x0a, 0x7f)).isEmpty())   // yarım kalmış veri
     }
+
+    private fun logMessage(tid: Long, priority: Long, tag: String, message: String) =
+        text(1, "11-17 20:59:01.123") + number(2, 4321) + number(3, tid) + number(4, priority) + text(5, tag) + text(6, message)
+
+    /** Yerel kitaplık bir Java hatası yüzünden durduğunda yığında yalnız "abort" görünür; hatanın adı günlük kayıtlarındadır. */
+    @Test
+    fun logLinesOfTheCrashingThreadAreShown() {
+        val logs = bytes(2, logMessage(12, 4, "GameTranslator", "durum: streaming")) +
+            bytes(2, logMessage(77, 5, "System.err", "java.lang.NullPointerException: Parameter specified as non-null is null: parameter info")) +
+            bytes(2, logMessage(77, 5, "System.err", "	at com.gametranslator.gametranslator_mobile.xbox.ReportingDecoder.decode(Unknown Source:9)")) +
+            bytes(2, logMessage(77, 7, "DEBUG", "pid: 4321, tid: 77"))
+        val data = number(6, 77) + bytes(10, text(2, "SIGABRT")) +
+            bytes(16, number(1, 77) + bytes(2, thread(77, "DecodingQueue", frame(1, "abort", "/system/lib64/libc.so")))) +
+            bytes(18, text(1, "main") + logs)
+        val lines = TombstoneSummary.summarize(data)
+        val at = lines.indexOf("çökmeden önceki günlük:")
+        assertTrue(at > 0)
+        assertEquals("  > System.err: java.lang.NullPointerException: Parameter specified as non-null is null: parameter info", lines[at + 1])
+        assertTrue(lines[at + 2].contains("ReportingDecoder.decode"))
+        assertEquals(at + 3, lines.size)   // başka iş parçacığının bilgi satırı ve dökümün kendi çıktısı yok
+    }
 }
