@@ -987,200 +987,48 @@
                         <!-- 5. SEKME: HIZLI REHBER                                     -->
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelGuide" Visibility="Collapsed">
-                            <TextBlock Text="{t:T 'How to Use (Quick Guide)'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12" />
-
-                            <!-- 1. PS5 & TV -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <TextBlock Text="1" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="PS5 &amp; TV" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="{t:T 'Turn on your PS5 and switch the TV to its HDMI input. The PS5 stays connected directly to the TV.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
+                            <TextBlock Text="{t:T 'Guide'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" />
+                            <TextBlock Text="{t:T 'Pick a topic and go step by step.'}" Style="{StaticResource HintText}" FontSize="14" Margin="0,4,0,18" />
+                            <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="GuideTopicPs5" Content="PS5" GroupName="guideTopic" Style="{StaticResource SegmentButton}" Click="OnGuideTopic" IsChecked="True" />
+                                    <RadioButton x:Name="GuideTopicXbox" Content="Xbox (Beta)" GroupName="guideTopic" Style="{StaticResource SegmentButton}" Click="OnGuideTopic" />
+                                    <RadioButton x:Name="GuideTopicTv" Content="{t:T 'My TV Is Not Supported'}" GroupName="guideTopic" Style="{StaticResource SegmentButton}" Click="OnGuideTopic" />
+                                </StackPanel>
                             </Border>
+                            <TextBlock x:Name="GuideLead" Style="{StaticResource HintText}" FontSize="14" TextWrapping="Wrap" LineHeight="21" MaxWidth="760" HorizontalAlignment="Left" Margin="2,0,0,18" />
 
-                            <!-- 2. TV Uygulaması -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <TextBlock Text="2" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{t:T 'TV App'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="{t:T 'Open the GameTranslator app on your TV. It connects to the computer automatically over the same Wi-Fi.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="250" /><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <!-- Adımlar: kod doldurur -->
+                                <StackPanel x:Name="GuideStepList" />
 
-                            <!-- 3. Okuma Alanı -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <TextBlock Text="3" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{t:T 'Reading Area'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="{t:T 'Depending on where your game shows its subtitles, pick a preset in the \'Reading Area\' tab or adjust the blue box.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-
-                            <!-- 4. Başlat -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <TextBlock Text="4" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{t:T 'Start'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="{t:T 'Click the blue \'▶ Start Translation\' button on the home screen. The console picture is scanned and the subtitles appear translated on the TV.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-
-                            <!-- 5. TV Görünümü -->
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <TextBlock Text="5" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource accentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{t:T 'TV Appearance'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,2" />
-                                        <TextBlock Text="{t:T 'Set the subtitle color (yellow/white), size and position to your taste; the TV shows the change at once!'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-
-                            <!-- ===== Xbox rehberi (deneysel) ===== -->
-                            <Grid x:Name="XboxGuideSection" Margin="0,18,0,8">
-                                <TextBlock Text="{t:T 'Using with Xbox'}" FontWeight="Bold" FontSize="22" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource accentSoftBrush}" CornerRadius="9" Padding="8,2" VerticalAlignment="Center">
-                                    <TextBlock Text="BETA" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
+                                <!-- Seçili adım -->
+                                <Border Grid.Column="2" Style="{StaticResource Glass}" CornerRadius="22" Padding="32,28" MinHeight="380" VerticalAlignment="Top">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Bottom" Margin="0,24,0,0">
+                                            <Button x:Name="GuidePrevious" Click="OnGuidePrevious" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" MinHeight="44" Padding="22,0">
+                                                <TextBlock><Run Text="‹ " /><Run Text="{t:T 'Previous'}" /></TextBlock>
+                                            </Button>
+                                            <TextBlock x:Name="GuideStepCounter" FontSize="13" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Button x:Name="GuideNext" Click="OnGuideNext" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" MinHeight="44" Padding="26,0">
+                                                <TextBlock><Run Text="{t:T 'Next'}" /><Run Text=" ›" /></TextBlock>
+                                            </Button>
+                                        </Grid>
+                                        <StackPanel>
+                                            <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource accentBrush}" HorizontalAlignment="Left">
+                                                <TextBlock x:Name="GuideStepNumber" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource onAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock x:Name="GuideStepTitle" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,18,0,0" />
+                                            <TextBlock x:Name="GuideStepBody" FontSize="16" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" LineHeight="25" Margin="0,12,0,0" />
+                                            <Border x:Name="GuideStepNoteBox" Background="{DynamicResource wellBrush}" CornerRadius="14" Padding="16,12" Margin="0,18,0,0">
+                                                <TextBlock x:Name="GuideStepNote" FontSize="14" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" LineHeight="21" />
+                                            </Border>
+                                            <Button x:Name="GuideStepAction" Click="OnGuideAction" Style="{StaticResource TintButton}" MinHeight="40" Padding="20,0" Margin="0,20,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Border>
                             </Grid>
-                            <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="{t:T 'Just like on PS5: you sign in once with your Microsoft account and choose your Xbox, then you only start translating. The app connects to the console by itself (Xbox home streaming, that is, remote play from the console) and reads the game picture from there; no window opens. Sign-in and the player were tested without an account; it has not been tried on a real Xbox yet. If something does not work, share the altyazi.log file.'}" />
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '1 · Prepare the Xbox (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'On the Xbox, go to Settings › Devices &amp; connections › Remote features and turn on &quot;Enable remote features&quot;. Under Power options choose &quot;Sleep&quot; (you cannot connect remotely while &quot;Shutdown (energy saving)&quot; is selected). Keep the console and the computer on the same network.'}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '2 · Sign in with your Microsoft account (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'In the Connection tab choose &quot;Xbox&quot; as the video source and press &quot;Sign in with a Microsoft account&quot;. The app shows an 8-character code and opens Microsoft\'s page in your browser; type the code there and approve with the account you use on the console. Once you approve, the app continues by itself.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'You enter your password at Microsoft in your own browser; the app never sees it. The session is stored encrypted on this computer and &quot;Forget the account&quot; deletes it.'}" />
-                                    <Button Content="{t:T 'Open the Connection tab'}" Click="OnOpenXboxSource" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '3 · Choose your Xbox (once)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'After you sign in, the consoles on your account are listed. If there is only one it is chosen automatically; if there are several, pick one from the list. A console shown dimmed has remote features turned off (step 1). If the console is not in the list, make sure you are signed in on the console with the same Microsoft account and press &quot;Refresh consoles&quot;.'}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '4 · Every time: just start translating'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'Turn on subtitles in the game and start translating from the home screen. The app connects to the console (the first connection can take half a minute); on the TV, open GameTranslator and select the Xbox\'s HDMI input. Stopping the translation closes the connection. If the connection drops, the app retries every 5 seconds.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'To see it on the computer screen too, turn on &quot;Subtitles on the PC Screen&quot; in the TV Appearance tab.'}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T 'Good to know'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T '• This path streams from your own console; cloud games (Xbox Cloud Gaming) are not available in Turkey.&#x0a;• Xbox does not report the name of the running game: to use a ready-made Turkish pack, pick the game by hand from the &quot;Game&quot; row on the home screen.&#x0a;• The picture reaching the app is slightly behind the TV; the translation arrives that much later.&#x0a;• The stream picture is compressed; small subtitles may be read less reliably than on PS5. Increase the subtitle size in the game.&#x0a;• We have not yet tested whether the controller on the TV keeps working during streaming.&#x0a;• If you have a capture card, connecting the Xbox\'s HDMI to it and choosing &quot;Capture Card&quot; as the source is cleaner and has no delay.&#x0a;• The phone app also supports Xbox (Beta); see the guide on the phone for details.'}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T 'If something goes wrong'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'It says &quot;Retrying&quot; and does not connect: is the console in &quot;Sleep&quot; mode, are remote features on, are the console and the computer on the same network? The note next to the status shows the reason the Xbox gave.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'Sign-in does not finish: the code is valid for 15 minutes; if it has expired, press &quot;Sign in with a Microsoft account&quot; again. If the page did not open, use &quot;Open the page again&quot;.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'Connected but no translation: are the game\'s subtitles on? In the live picture in the Reading Area tab, are the subtitles inside the blue box?'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'If you cannot connect at all, the fallback: tick &quot;Use a window I open myself&quot; in the Connection tab; you open the game yourself in the Xbox app or a browser and the app finds that window (the window must stay visible).'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'Translations from the wrong game show up: pick the right game from the &quot;Game&quot; row on the home screen, or set it to &quot;Automatic&quot;.'}" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ===== TV'm desteklenmiyor: ikinci ekran ve diğer yollar ===== -->
-                            <Grid x:Name="SecondScreenGuideSection" Margin="0,18,0,8">
-                                <TextBlock Text="{t:T 'My TV Is Not Supported'}" FontWeight="Bold" FontSize="22" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
-                            </Grid>
-                            <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="{t:T 'GameTranslator\'s TV app installs on LG, Samsung and Android TV / Google TV. On any other TV (Vestel, Arçelik, Beko, Grundig\'s Linux models, Philips Saphi, Titan OS, older TVs) the translation cannot be drawn over the game. The same workarounds apply on both PS5 and Xbox:'}" />
-
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '1 · Second screen (recommended, no extra hardware)'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'You show the translation in large text on a phone or tablet and put the device in front of the TV. The game plays on the TV as usual; there is no delay.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'The &quot;My TV is not supported: second screen&quot; card in the Connection tab has a QR code and an address. With the phone or tablet on the same Wi-Fi as this computer, scan the QR code with its camera or type the address into its browser. Nothing to install; an iPhone, iPad, Android device or another computer all work.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'On the page you set the text size with A− / A+; touch the screen to show the buttons. If GameTranslator is on your phone, &quot;Show the computer\'s subtitles&quot; on its home screen connects without typing the address.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'If the page does not open: are both devices on the same network (not a guest network)? Does Windows Firewall allow GameTranslator? Is translation on (subtitles only arrive while translating)?'}" />
-                                </StackPanel>
-                            </Border>
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '2 · Turkish dubbing'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'The translation can also be read aloud: turn on &quot;Turkish Dubbing&quot; in the TV Appearance tab. If you would rather not take your eyes off the TV, use it together with the second screen or instead of it.'}" />
-                                </StackPanel>
-                            </Border>
-                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="12,10">
-                                <StackPanel>
-                                    <TextBlock Text="{t:T '3 · Connecting the computer to the TV'}" FontWeight="SemiBold" FontSize="13" Foreground="White" Margin="0,0,0,3" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap"
-                                               Text="{t:T 'You connect the computer to the TV with an HDMI cable and show the game on the TV through the computer; for subtitles, turn on &quot;Subtitles on the PC Screen&quot; in the TV Appearance tab. If the picture comes over remote play, you will feel the delay in fast games.'}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                               Text="{t:T 'If you have a capture card, connecting the console\'s HDMI to it and choosing &quot;Capture Card&quot; as the source gives less delay and a cleaner picture.'}" />
-                                </StackPanel>
-                            </Border>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

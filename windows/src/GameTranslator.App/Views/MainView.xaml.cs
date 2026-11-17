@@ -53,6 +53,7 @@ public partial class MainView : UserControl
         this.controller = controller;
         DataContext = controller;
         InitializeComponent();
+        RenderGuide();
 
         HistoryListBox.ItemsSource = history;
         LanguageSwitch.Controller = controller;
@@ -1109,7 +1110,7 @@ public partial class MainView : UserControl
         ShowSettings(TabGuide);
         foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem }) panel.Visibility = Visibility.Collapsed;
         PanelGuide.Visibility = Visibility.Visible;
-        Dispatcher.BeginInvoke(() => SecondScreenGuideSection.BringIntoView(), DispatcherPriority.Loaded);
+        ShowGuideTopic(2);
     }
 
     /// <summary>Ekran görüntüsü aracı için: Bağlantı sekmesi (ikinci ekran kartı görünür).</summary>
@@ -1572,7 +1573,7 @@ public partial class MainView : UserControl
         ShowSettings(TabGuide);
         foreach (var panel in new[] { PanelOcrArea, PanelDisplay, PanelModels, PanelSystem }) panel.Visibility = Visibility.Collapsed;
         PanelGuide.Visibility = Visibility.Visible;
-        Dispatcher.BeginInvoke(() => XboxGuideSection.BringIntoView(), DispatcherPriority.Loaded);
+        ShowGuideTopic(1);
     }
 
     /// <summary>Ekran görüntüsü aracı için: Bağlantı sekmesi, kaynak olarak Xbox seçili.</summary>
