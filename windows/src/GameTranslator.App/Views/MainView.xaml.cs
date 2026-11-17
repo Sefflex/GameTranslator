@@ -1770,6 +1770,30 @@ public partial class MainView : UserControl
             ComboBoxItem? toSelectQuick = null;
             var currentTarget = controller.Settings.DesktopWindowName;
 
+            // 0. Yakalama kartı kaynağında: kamera gibi görünen aygıtlar (Elgato vb.) en üstte; seçilirse doğrudan okunur
+            if (controller.Settings.VideoSource == VideoSourceType.CaptureCard)
+            {
+                var devices = CaptureDeviceStreamSession.List();
+                if (devices.Count > 0)
+                {
+                    SourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = Localizer.Current["── 📹 Capture cards and cameras ──"], IsEnabled = false, FontWeight = FontWeights.Bold });
+                    QuickSourceWindowComboBox?.Items.Add(new ComboBoxItem { Content = Localizer.Current["── 📹 Capture cards and cameras ──"], IsEnabled = false, FontWeight = FontWeights.Bold });
+                    foreach (var device in devices)
+                    {
+                        var tag = CaptureDeviceStreamSession.Prefix + device.Name;
+                        var item1 = new ComboBoxItem { Content = Localizer.Current.Format("📹 %@", device.Name), Tag = tag };
+                        var item2 = new ComboBoxItem { Content = Localizer.Current.Format("📹 %@", device.Name), Tag = tag };
+                        SourceWindowComboBox?.Items.Add(item1);
+                        QuickSourceWindowComboBox?.Items.Add(item2);
+                        if (currentTarget == tag)
+                        {
+                            toSelectMain = item1;
+                            toSelectQuick = item2;
+                        }
+                    }
+                }
+            }
+
             // 1. Açık Pencereler & OBS Projektörleri (Öncelikli Seçim!)
             var titles = WindowCaptureService.GetTopLevelWindowTitles();
             if (titles.Count > 0)

@@ -18714,6 +18714,86 @@
           }
         }
       }
+    },
+    "── 📹 Capture cards and cameras ──": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "── 📹 Capture cards and cameras ──"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "── 📹 Yakalama kartları ve kameralar ──"
+          }
+        }
+      }
+    },
+    "📹 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "📹 %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "📹 %@"
+          }
+        }
+      }
+    },
+    "No capture card was found. Check the USB cable and close other apps using the card.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No capture card was found. Check the USB cable and close other apps using the card."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartı bulunamadı. USB kablosunu kontrol et ve kartı kullanan diğer uygulamaları kapat."
+          }
+        }
+      }
+    },
+    "The capture card did not start (%@). Close other apps using the card (OBS, the card's own app) and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The capture card did not start (%@). Close other apps using the card (OBS, the card's own app) and try again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartı başlamadı (%@). Kartı kullanan diğer uygulamaları (OBS, kartın kendi uygulaması) kapatıp yeniden dene."
+          }
+        }
+      }
+    },
+    "A capture card (Elgato, AVerMedia…) is listed under 📹 and read directly, like a camera; OBS or the card's own app is not needed (close them if the card does not open). If the picture stays black, turn off \"Enable HDCP\" on the PS5: Settings › System › HDMI.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A capture card (Elgato, AVerMedia…) is listed under 📹 and read directly, like a camera; OBS or the card's own app is not needed (close them if the card does not open). If the picture stays black, turn off \"Enable HDCP\" on the PS5: Settings › System › HDMI."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakalama kartı (Elgato, AVerMedia…) 📹 başlığı altında görünür ve kamera gibi doğrudan okunur; OBS ya da kartın kendi uygulaması gerekmez (kart açılmazsa onları kapat). Görüntü siyah kalırsa PS5'te \"HDCP'yi Etkinleştir\"i kapat: Ayarlar › Sistem › HDMI."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

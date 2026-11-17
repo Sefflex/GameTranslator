@@ -808,6 +808,7 @@
                                             <ComboBox x:Name="SourceWindowComboBox" SelectionChanged="OnSourceWindowSelected" MinHeight="30" FontSize="13">
                                                 <ComboBoxItem Content="{t:T 'Whole Desktop / Main Display'}" Tag="" IsSelected="True" />
                                             </ComboBox>
+                                            <TextBlock Text="{t:T 'A capture card (Elgato, AVerMedia…) is listed under 📹 and read directly, like a camera; OBS or the card\'s own app is not needed (close them if the card does not open). If the picture stays black, turn off &quot;Enable HDCP&quot; on the PS5: Settings › System › HDMI.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
                                             <TextBlock Text="{t:T 'If you use OBS: open a \'Fullscreen Projector\' or \'Windowed Projector\' in OBS and pick it from the list.'}" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>

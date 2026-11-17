@@ -156,7 +156,14 @@ public sealed class LiveServices : IAppServices
 
         if (settings?.VideoSource == VideoSourceType.DesktopScreen || settings?.VideoSource == VideoSourceType.CaptureCard)
         {
-            return new DesktopCaptureStreamSession(settings?.DesktopWindowName, settings?.ScreenIndex ?? 0);
+            // Yakalama kartı kamera gibi doğrudan okunur: listeden seçilmişse o aygıt; kaynak "yakalama kartı" olup
+            // hiçbir şey seçilmemişse bağlı ilk kart. Pencere ya da ekran seçildiyse eskisi gibi o yakalanır.
+            var target = settings.DesktopWindowName;
+            if (target?.StartsWith(CaptureDeviceStreamSession.Prefix, StringComparison.Ordinal) == true)
+                return new CaptureDeviceStreamSession(target[CaptureDeviceStreamSession.Prefix.Length..]);
+            if (settings.VideoSource == VideoSourceType.CaptureCard && string.IsNullOrEmpty(target) && CaptureDeviceStreamSession.List().Count > 0)
+                return new CaptureDeviceStreamSession(null);
+            return new DesktopCaptureStreamSession(target, settings.ScreenIndex);
         }
 
         if (StreamSession.IsNativeAvailable && console != null && accountId != null)
