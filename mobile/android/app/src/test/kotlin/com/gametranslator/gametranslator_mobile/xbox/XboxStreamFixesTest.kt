@@ -141,4 +141,30 @@ class XboxStreamFixesTest {
         assertTrue(text.contains("XboxStreamFixesTest"))
         assertTrue(text.lines().size < 45)
     }
+
+    // --- Yayın derlemesi: küçültme WebRTC'nin adıyla aradığı sınıfları silmemeli ---
+
+    /**
+     * 2026-11-17: yayın derlemesinde Xbox oturumu açılırken uygulama kapanıyordu. WebRTC paketi org.webrtc'nin yanında
+     * org.jni_zero'yu da getirir; kitaplık açılırken org.jni_zero.JniInit'i adıyla arar. Kural yalnız org.webrtc'yi
+     * koruyordu, R8 org.jni_zero'yu siliyordu.
+     */
+    @Test
+    fun shrinkerKeepsEveryPackageTheWebRtcLibraryLooksUpByName() {
+        val rules = listOf("proguard-rules.pro", "app/proguard-rules.pro", "android/app/proguard-rules.pro")
+            .map { java.io.File(it) }.first { it.exists() }.readText()
+        assertTrue(rules.contains("-keep class org.webrtc.** { *; }"))
+        assertTrue(rules.contains("-keep class org.jni_zero.** { *; }"))
+    }
+
+    @Test
+    fun softwareDecoderIsOnlyChosenWhenTheCrashWasInTheDecoder() {
+        // Kitaplık yüklenirken çökme (gerçek kullanıcı dökümü): çözücüyle ilgisi yok
+        assertFalse(CrashLog.inVideoDecoder(listOf("sinyal: SIGTRAP (TRAP_BRKPT)", "iş parçacığı: gt-xbox",
+            "  #00 base.apk!libjingle_peerconnection_so.so +0x3a2e48", "  #04 base.apk!libjingle_peerconnection_so.so JNI_OnLoad",
+            "  #10 boot.oat java.lang.System.loadLibrary")))
+        assertTrue(CrashLog.inVideoDecoder(listOf("sinyal: SIGSEGV", "iş parçacığı: DecodingQueue", "  #00 libc.so memcpy")))
+        assertTrue(CrashLog.inVideoDecoder(listOf("iş parçacığı: AndroidVideoDec", "  #01 libstagefright.so android::MediaCodec::onMessageReceived")))
+        assertFalse(CrashLog.inVideoDecoder(emptyList()))
+    }
 }

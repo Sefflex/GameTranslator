@@ -23,7 +23,8 @@ object CrashLog {
     private const val KEY_REPORTED = "reported-exit"
     private const val KEY_XBOX_OPEN = "xbox-open"
     private const val KEY_TRACE = "reported-native-crash"
-    private const val KEY_XBOX_SAFE = "xbox-safe-decoder"
+    // "-2": ilk sürüm her yerel çökmede yazılım çözücüsüne geçiyordu (kitaplık yükleme çökmesinde de); o işaret sayılmaz.
+    private const val KEY_XBOX_SAFE = "xbox-safe-decoder-2"
     private const val MAX_TRACE_LINES = 24
 
     @Volatile private var installed = false
@@ -91,15 +92,15 @@ object CrashLog {
         history.firstOrNull { it.native }?.let { crash ->
             if (prefs.getLong(KEY_TRACE, 0L) != crash.atMs) {
                 prefs.edit().putLong(KEY_TRACE, crash.atMs).apply()
+                val trace = crash.trace()
                 lines += "yerel çökme ayrıntısı (${stamp(crash.atMs)}):"
-                lines += crash.trace().ifEmpty { listOf("  döküm yok (Android 12 öncesi ya da sistem saklamamış)") }
-            }
-            // Yerel çökme görülen cihazda Xbox görüntüsü yazılım çözücüsüyle açılır: en olası neden üreticinin donanım
-            // görüntü çözücüsü. Daha çok işlemci harcar ama o yoldan geçmez. (Yalnız Xbox oturumlarını etkiler.)
-            if (!prefs.getBoolean(KEY_XBOX_SAFE, false)) {
-                prefs.edit().putBoolean(KEY_XBOX_SAFE, true).apply()
-                lines += "yerel çökme görüldü" + (if (prefs.getBoolean(KEY_XBOX_OPEN, false)) " (Xbox oturumu açıkken)" else "") +
-                    ": bundan sonra Xbox görüntüsü yazılım çözücüsüyle açılacak"
+                lines += trace.ifEmpty { listOf("  döküm yok (Android 12 öncesi ya da sistem saklamamış)") }
+                // Çökme görüntü çözücüsündeyse sonraki Xbox oturumları yazılım çözücüsüyle açılır (daha çok işlemci
+                // harcar ama üreticinin donanım çözücüsünden geçmez). Başka yerdeki çökmede bu önlem alınmaz.
+                if (inVideoDecoder(trace) && !prefs.getBoolean(KEY_XBOX_SAFE, false)) {
+                    prefs.edit().putBoolean(KEY_XBOX_SAFE, true).apply()
+                    lines += "çökme görüntü çözücüsünde: bundan sonra Xbox görüntüsü yazılım çözücüsüyle açılacak"
+                }
             }
         }
         prefs.edit().putBoolean(KEY_XBOX_OPEN, false).apply()
@@ -130,6 +131,11 @@ object CrashLog {
     fun crashedRecently(context: Context, withinMs: Long = 120_000L): Boolean {
         val exit = lastExit(context.applicationContext) ?: return false
         return exit.abnormal && System.currentTimeMillis() - exit.atMs < withinMs
+    }
+
+    /** Çökme özeti görüntü çözücüsünü mü gösteriyor (çözücü iş parçacığı, MediaCodec ya da Codec2 kareleri). */
+    internal fun inVideoDecoder(trace: List<String>): Boolean = trace.any { line ->
+        listOf("Decod", "decod", "MediaCodec", "mediacodec", "libstagefright", "libcodec2", "omx", "OMX").any { it in line }
     }
 
     internal class Exit(val atMs: Long, val reason: String, val detail: String?, val abnormal: Boolean,

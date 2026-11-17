@@ -28,4 +28,9 @@
 
 # WebRTC (Xbox ev yayını): libjingle_peerconnection_so.so Java sınıflarını ve yöntemlerini adlarıyla (JNI) çağırır.
 -keep class org.webrtc.** { *; }
+# Aynı pakette gelen org.jni_zero da gerekli: kitaplık açılırken (JNI_OnLoad) org.jni_zero.JniInit sınıfını adıyla arar;
+# küçültme onu silince "Failed to find class org/jni_zero/JniInit" deyip süreci durduruyordu (yayın derlemesinde Xbox
+# oturumu açılırken uygulama kapanıyordu; hata ayıklama derlemesinde küçültme olmadığı için görülmedi).
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.**
 -dontwarn org.webrtc.**
