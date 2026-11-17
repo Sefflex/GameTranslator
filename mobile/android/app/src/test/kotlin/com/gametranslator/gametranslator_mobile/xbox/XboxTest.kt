@@ -376,10 +376,11 @@ class XboxSessionMachineTest {
         assertEquals(XboxError.TIMEOUT, (m.phase as XboxSessionMachine.Phase.Failed).kind)
     }
 
-    @Test fun failedStateRetriesAndClassifies() {
+    @Test fun failedStateStopsAndClassifies() {
         val m = XboxSessionMachine()
         m.start(); m.played()
-        assertEquals(XboxSessionMachine.Action.Retry(5000), m.status("Failed", """{"code":"ServerInUse"}"""))
+        // Konsol yayını kendisi reddetti: yeniden denenmez (eskiden 5 sn'de bir sonsuza dek deneniyordu).
+        assertEquals(XboxSessionMachine.Action.Retry(null), m.status("Failed", """{"code":"ServerInUse"}"""))
         assertEquals(XboxError.BUSY, (m.phase as XboxSessionMachine.Phase.Failed).kind)
         // Yeniden başlar.
         assertEquals(XboxSessionMachine.Action.Play, m.start())

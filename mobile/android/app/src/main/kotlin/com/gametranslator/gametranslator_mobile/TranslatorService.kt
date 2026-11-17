@@ -53,6 +53,15 @@ class TranslatorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        CrashLog.install(this)
+        // intent == null: hizmeti sistem yeniden başlattı. Uygulama az önce çökerek kapandıysa çeviri kendiliğinden
+        // yeniden başlatılmaz; yoksa aynı hata her seferinde uygulamayı yeniden kapatır (kullanıcı "çeviri
+        // başlatılıyor" görüp ana ekrana atılıyordu). Neden günlükte yazar, kullanıcı çeviriyi kendisi başlatır.
+        if (intent == null && CrashLog.crashedRecently(this)) {
+            Engine.noteLastExit(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

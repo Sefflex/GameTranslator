@@ -235,8 +235,14 @@ object Engine : Native.SessionListener {
 
     // --- Başlat / durdur ---
 
+    /** Uygulama önceki açılışta kendiliğinden kapandıysa nedeni günlüğe yazılır (her kapanma bir kez). */
+    fun noteLastExit(context: Context) {
+        for (line in CrashLog.collect(context)) log(0, line)
+    }
+
     fun start(context: Context) {
         val app = context.applicationContext
+        noteLastExit(app)
         onControl {
             if (running) return@onControl
             stopRequested = false
