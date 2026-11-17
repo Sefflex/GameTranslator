@@ -21,6 +21,8 @@ public partial class ShellWindow : Window
     {
         this.controller = controller;
         InitializeComponent();
+        // Pencere başlığında sürüm: görev çubuğunda ve ekran görüntülerinde hangi sürüm olduğu görülür
+        Title = $"GameTranslator {Services.AppInfo.Version}";
         controller.PropertyChanged += OnChanged;
         // Bilgisayar uykudan uyanınca bağlantılar hemen yenilenir.
         SystemEvents.PowerModeChanged += OnPowerModeChanged;

@@ -34,9 +34,14 @@
                     <TextBlock Text="{t:T 'Settings'}" Style="{StaticResource LargeTitleText}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
 
-                <!-- Alt: hakkında -->
-                <Button x:Name="AboutButton" DockPanel.Dock="Bottom" Content="{t:T 'About GameTranslator'}" Style="{StaticResource PillButton}"
-                        HorizontalAlignment="Center" Margin="0,12,8,0" Click="OnAbout" />
+                <!-- Alt: sürüm, destek ve hakkında -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,8,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button x:Name="AboutButton" Content="{t:T 'About GameTranslator'}" Style="{StaticResource PillButton}" Click="OnAbout" Margin="0,0,6,0" />
+                        <Button Content="{t:T 'Support the project'}" Style="{StaticResource PillButton}" Click="OnSupport" ToolTip="{t:T 'GameTranslator is free and open source. If you like it, you can buy us a coffee.'}" />
+                    </StackPanel>
+                    <TextBlock x:Name="SettingsVersionText" FontSize="11.5" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" Margin="0,7,0,0" />
+                </StackPanel>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,0,8,0">
@@ -1386,6 +1391,34 @@
                         </Button>
                     </StackPanel>
                 </Border>
+
+                <!-- Ana ekranın altı: destek figürü (kutusuz; doğrudan sayfanın üstünde durur) ve sürüm -->
+                <Button Click="OnSupport" Cursor="Hand" Margin="0,22,0,0" AutomationProperties.Name="{t:T 'Support the project'}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter />
+                        </ControlTemplate>
+                    </Button.Template>
+                    <Grid HorizontalAlignment="Center">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <c:SupportMascot VerticalAlignment="Bottom" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="2,0,0,10" MaxWidth="196">
+                            <!-- Konuşma balonu: figürün sorduğu soru -->
+                            <Grid HorizontalAlignment="Left" Margin="0,0,0,14">
+                                <Path Fill="{DynamicResource accentSoftBrush}" Data="M0,22 L14,12 L14,30 Z" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-12,4,0,0" />
+                                <Border Background="{DynamicResource accentSoftBrush}" CornerRadius="16" Padding="16,10">
+                                    <TextBlock Text="{t:T 'Will you support us?'}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{t:T 'GameTranslator is free and open source. If you like it, you can buy us a coffee.'}" FontSize="13.5" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="6,0,0,0" />
+                            <Border Background="{DynamicResource accentBrush}" CornerRadius="14" Padding="16,7" HorizontalAlignment="Left" Margin="6,12,0,0">
+                                <TextBlock Text="{t:T 'Buy us a coffee'}" FontSize="13.5" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Rectangle Height="1" Fill="{DynamicResource hairlineBrush}" Margin="40,0" />
+                <TextBlock x:Name="HomeVersionText" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" Margin="0,10,0,2" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

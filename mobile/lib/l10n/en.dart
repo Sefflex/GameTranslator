@@ -96,6 +96,7 @@ const Map<String, String> enStrings = {
   'settings.about.header': 'ABOUT',
   'settings.about.intro': 'Show the Introduction',
   'settings.about.version': 'Version',
+  'settings.about.support': 'Support the Project (Buy Us a Coffee)',
   'settings.about.footer': 'The game picture and your account details stay on the phone. If an online engine is selected, only the subtitle text that was read is sent to the translation service.\n\nGameTranslator is open source (AGPL-3.0). It is not affiliated with Sony, PlayStation, Microsoft or Xbox.',
   'settings.log': 'Log',
   'settings.log.empty': 'Nothing logged yet.',

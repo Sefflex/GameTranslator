@@ -17,12 +17,19 @@
         <TextBlock Text="{t:T 'Remote Play connection by chiaki-ng (AGPL-3.0). Thanks to its developers.'}" Style="{StaticResource SecondaryText}" TextAlignment="Center" Margin="0,12,0,0" />
         <TextBlock Text="{t:T 'Translation model: OPUS-MT, University of Helsinki (CC BY 4.0).'}" Style="{StaticResource SecondaryText}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
         <TextBlock TextAlignment="Center" Margin="0,12,0,0">
-            <Hyperlink NavigateUri="https://github.com/Sefflex/GameTranslate" RequestNavigate="OnLink"><Run Text="{t:T 'Source code'}" /></Hyperlink>
+            <Hyperlink NavigateUri="https://gitlab.com/sefflex/GameTranslator" RequestNavigate="OnLink"><Run Text="{t:T 'Source code'}" /></Hyperlink>
             <Run Text="  ·  " />
             <Hyperlink NavigateUri="https://github.com/chiaki-ng/chiaki-ng" RequestNavigate="OnLink">chiaki-ng</Hyperlink>
         </TextBlock>
         <TextBlock Style="{StaticResource CaptionText}" TextAlignment="Center" Margin="0,16,0,0"
                    Text="{t:T 'GameTranslator is not affiliated with Sony Interactive Entertainment. PlayStation and PS5 are trademarks of Sony Interactive Entertainment Inc.'}" />
+        <!-- Gönüllü destek: uygulama ücretsiz ve açık kaynak -->
+        <Border Background="{DynamicResource cardBrush}" CornerRadius="12" Padding="14,12" Margin="0,18,0,0">
+            <StackPanel>
+                <TextBlock Text="{t:T 'GameTranslator is free and open source. If you like it, you can buy us a coffee.'}" Style="{StaticResource SecondaryText}" TextAlignment="Center" TextWrapping="Wrap" />
+                <Button Content="{t:T 'Buy us a coffee'}" Style="{StaticResource TintButton}" HorizontalAlignment="Center" Margin="0,10,0,0" Padding="16,7" Click="OnSupport" />
+            </StackPanel>
+        </Border>
         <Button Content="{t:T 'Close'}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,20,0,0" IsDefault="True" IsCancel="True" Click="OnClose" />
     </StackPanel>
 </Window>

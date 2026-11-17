@@ -17946,6 +17946,86 @@
           }
         }
       }
+    },
+    "Version %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sürüm %@"
+          }
+        }
+      }
+    },
+    "Support the project": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support the project"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destek ol"
+          }
+        }
+      }
+    },
+    "GameTranslator is free and open source. If you like it, you can buy us a coffee.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GameTranslator is free and open source. If you like it, you can buy us a coffee."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GameTranslator ücretsiz ve açık kaynak. Beğendiysen bize bir kahve ısmarlayabilirsin."
+          }
+        }
+      }
+    },
+    "Buy us a coffee": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy us a coffee"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir kahve ısmarla"
+          }
+        }
+      }
+    },
+    "Will you support us?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will you support us?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destek olur musunuz?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

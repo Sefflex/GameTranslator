@@ -91,6 +91,9 @@ public partial class MainView : UserControl
         Refresh();
         FillGames();
         UpdateOverlayStatusUi(DesktopSubtitleOverlay.IsOverlayEnabled);
+        // Sürüm: ana ekranın altında ve Ayarlar'ın kenar çubuğunda (destek isterken hangi sürüm olduğu sorulur)
+        HomeVersionText.Text = Localizer.Current.Format("Version %@", AppInfo.Version);
+        SettingsVersionText.Text = Localizer.Current.Format("Version %@", AppInfo.Version);
         ShowUpdate();
         _ = controller.CheckForUpdateAsync();
         // Uygulama günlerce açık kalabiliyor: yeni sürüme arada bir yeniden bakılır
@@ -1455,6 +1458,8 @@ public partial class MainView : UserControl
         Clipboard.SetText($"http://localhost:{controller.ServerPort}/obs");
         MessageBox.Show(Localizer.Current.Format("The OBS URL was copied to the clipboard:\n%@", $"http://localhost:{controller.ServerPort}/obs"), Localizer.Current["Copied"], MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void OnSupport(object sender, RoutedEventArgs e) => AppInfo.Open(AppInfo.SupportUrl);
 
     private void OnAbout(object sender, RoutedEventArgs e)
     {

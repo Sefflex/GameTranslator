@@ -11,9 +11,9 @@
     <ApplicationIcon>Assets\GameTranslator.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <Version>1.7.3</Version>
-    <AssemblyVersion>1.7.3.0</AssemblyVersion>
-    <FileVersion>1.7.3.0</FileVersion>
+    <Version>1.7.4</Version>
+    <AssemblyVersion>1.7.4.0</AssemblyVersion>
+    <FileVersion>1.7.4.0</FileVersion>
     <!-- Velopack kurulum ve güncelleme kancaları WPF başlamadan çalışmalı (Program.Main). -->
     <StartupObject>GameTranslator.App.Program</StartupObject>
   </PropertyGroup>
@@ -60,6 +60,8 @@
     <Resource Include="Assets\GameTranslator.ico" />
     <!-- Inter (SIL Open Font License 1.1; Assets\Fonts\Inter-LICENSE): mobil uygulamayla aynı yazı tipi. -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <!-- Destek kartının animasyonu (CC0; Assets\Support\CREDITS.md). -->
+    <Resource Include="Assets\Support\*.png" />
   </ItemGroup>
 
   <!-- TV uygulaması paketleri: dist/tv-app ve tv/packages altındaki paketleri tv-app/ klasörüne kopyalar -->

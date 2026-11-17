@@ -16,9 +16,13 @@ import 'main.dart';
 import 'pc_screen_page.dart';
 import 'screen_page.dart';
 import 'tv_install_page.dart';
+import 'tv_install.dart';
 import 'ui.dart';
 
 /// Ayarlar sekmesi, iOS ayarları düzeninde: çeviri, altyazı bölgesi, TV'deki görünüm, konsol (PS5 ya da Xbox) ve hakkında.
+/// Gönüllü destek sayfası.
+const supportUrl = 'https://buymeacoffee.com/gametranslator';
+
 class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key, required this.setup, required this.onSetupChanged, required this.active});
 
@@ -575,6 +579,15 @@ class _SettingsTabState extends State<SettingsTab> {
               iconColor: Tokens.accent,
               title: t('settings.about.version'),
               value: widget.setup.version.isEmpty ? '—' : widget.setup.version,
+            ),
+            // Gönüllü destek: uygulama ücretsiz ve açık kaynak
+            Cell(
+              key: const ValueKey('about-support'),
+              icon: CupertinoIcons.heart_fill,
+              iconColor: Tokens.warning,
+              title: t('settings.about.support'),
+              chevron: true,
+              onTap: () => TvBridge.openUrl(supportUrl),
             ),
           ],
         ),

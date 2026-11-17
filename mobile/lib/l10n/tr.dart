@@ -95,6 +95,7 @@ const Map<String, String> trStrings = {
   'settings.about.header': 'HAKKINDA',
   'settings.about.intro': 'Tanıtımı Göster',
   'settings.about.version': 'Sürüm',
+  'settings.about.support': 'Destek Ol (Bir Kahve Ismarla)',
   'settings.about.footer': 'Oyun görüntüsü ve hesap bilgilerin telefonda kalır. Çevrimiçi motor seçiliyse yalnızca okunan altyazı metni çeviri servisine gönderilir.\n\nGameTranslator açık kaynaklıdır (AGPL-3.0). Sony, PlayStation, Microsoft ya da Xbox ile bağlantılı değildir.',
   'settings.log': 'Günlük',
   'settings.log.empty': 'Henüz kayıt yok.',

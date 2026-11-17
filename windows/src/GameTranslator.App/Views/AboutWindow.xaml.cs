@@ -12,13 +12,15 @@ public partial class AboutWindow : Window
     internal AboutWindow()
     {
         InitializeComponent();
-        Version.Text = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "";
+        Version.Text = GameTranslator.Core.Localizer.Current.Format("Version %@", Services.AppInfo.Version);
     }
 
     public static void Open(Window? owner) => new AboutWindow { Owner = owner }.ShowDialog();
 
     private void OnLink(object sender, RequestNavigateEventArgs e) =>
         Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+
+    private void OnSupport(object sender, RoutedEventArgs e) => Services.AppInfo.Open(Services.AppInfo.SupportUrl);
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
 }
