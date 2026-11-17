@@ -119,7 +119,7 @@ public static class ScreenRenderer
     {
         // Görüntüye pencere zemini de girsin (içerik saydam zemin üzerinde çizilir).
         var root = new System.Windows.Controls.Border { Child = view };
-        root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "backgroundBrush");
+        root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "windowBrush");
         root.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "textPrimaryBrush");
         var window = new Window
         {

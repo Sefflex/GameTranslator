@@ -63,40 +63,41 @@ public static class ThemeManager
             resources[$"{name}Brush"] = brush;
         }
 
-        Solid("background", Color.FromRgb(0x07, 0x0A, 0x12));
-        Solid("surface", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));       // cam yüzey
-        Solid("card", Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
-        Solid("cardStrong", Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));    // seçili bölme, basılı düğme
-        Solid("well", Color.FromArgb(0x59, 0x00, 0x00, 0x00));          // içe gömük alan (önizleme, liste)
-        Solid("border", Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-        Solid("hairline", Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
-        Solid("textPrimary", Color.FromRgb(0xFF, 0xFF, 0xFF));
-        Solid("textSecondary", Color.FromArgb(0x99, 0xEB, 0xEB, 0xF5));
-        Solid("textTertiary", Color.FromArgb(0x4D, 0xEB, 0xEB, 0xF5));
-        Solid("accent", Color.FromRgb(0x0A, 0x84, 0xFF));
+        // Sakin, nötr koyu gri bir zemin ve tek vurgu rengi (mavi). Eski görünüm lacivert-mor geçişli zemin ve çok parlak
+        // renkler kullanıyordu; kullanıcı geri bildirimi: göz yoruyor, yazılar birbiriyle yarışıyor (2026-11).
+        Solid("background", Color.FromRgb(0x17, 0x19, 0x1D));
+        Solid("surface", Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));       // yüzey
+        Solid("card", Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF));
+        Solid("cardStrong", Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));    // seçili bölme, basılı düğme
+        Solid("well", Color.FromArgb(0x47, 0x00, 0x00, 0x00));          // içe gömük alan (önizleme, liste)
+        Solid("border", Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+        Solid("hairline", Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
+        Solid("textPrimary", Color.FromRgb(0xF1, 0xF2, 0xF4));
+        Solid("textSecondary", Color.FromArgb(0xA6, 0xE6, 0xE8, 0xEE));
+        Solid("textTertiary", Color.FromArgb(0x66, 0xE6, 0xE8, 0xEE));
+        Solid("accent", Color.FromRgb(0x3D, 0x7F, 0xF5));
         Solid("onAccent", Color.FromRgb(0xFF, 0xFF, 0xFF));
-        Solid("accentText", Color.FromRgb(0x40, 0x9C, 0xFF));
-        Solid("accentSoft", Color.FromArgb(0x33, 0x0A, 0x84, 0xFF));
-        Solid("success", Color.FromRgb(0x30, 0xD1, 0x58));
-        Solid("successSoft", Color.FromArgb(0x2E, 0x30, 0xD1, 0x58));
-        Solid("warning", Color.FromRgb(0xFF, 0x9F, 0x0A));
-        Solid("danger", Color.FromRgb(0xFF, 0x45, 0x3A));
-        Solid("dangerSoft", Color.FromArgb(0x2E, 0xFF, 0x45, 0x3A));
+        Solid("accentText", Color.FromRgb(0x7F, 0xAE, 0xFF));
+        Solid("accentSoft", Color.FromArgb(0x2B, 0x3D, 0x7F, 0xF5));
+        Solid("success", Color.FromRgb(0x4A, 0xC9, 0x85));
+        Solid("successSoft", Color.FromArgb(0x29, 0x4A, 0xC9, 0x85));
+        Solid("warning", Color.FromRgb(0xEE, 0xA8, 0x4A));
+        Solid("danger", Color.FromRgb(0xF0, 0x6A, 0x60));
+        Solid("dangerSoft", Color.FromArgb(0x29, 0xF0, 0x6A, 0x60));
         Solid("onDanger", Color.FromRgb(0xFF, 0xFF, 0xFF));
-        Solid("idle", Color.FromArgb(0x66, 0xEB, 0xEB, 0xF5));
+        Solid("idle", Color.FromArgb(0x66, 0xE6, 0xE8, 0xEE));
 
-        // Zemin: üst solda mavi, sağda mor bir parıltı, altta siyaha yakın lacivert (mobildeki GlassBackground).
-        var window = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x0B, 0x25, 0x4A), 0));
-        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x0A, 0x10, 0x22), 0.42));
-        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x1A, 0x10, 0x2C), 0.78));
-        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x07, 0x0A, 0x12), 1));
+        // Zemin: neredeyse düz, yukarıdan aşağı çok hafif koyulaşan nötr gri (renkli parıltı yok).
+        var window = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x1C, 0x1E, 0x23), 0));
+        window.GradientStops.Add(new GradientStop(Color.FromRgb(0x15, 0x17, 0x1B), 1));
         window.Freeze();
         resources["windowBrush"] = window;
 
+        // Başlat düğmesinin çevresindeki hale: belli belirsiz
         var glow = new RadialGradientBrush { GradientOrigin = new Point(0.5, 0.5), Center = new Point(0.5, 0.5), RadiusX = 0.5, RadiusY = 0.5 };
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0x66, 0x0A, 0x84, 0xFF), 0));
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x0A, 0x84, 0xFF), 1));
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0x33, 0x3D, 0x7F, 0xF5), 0));
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x3D, 0x7F, 0xF5), 1));
         glow.Freeze();
         resources["glowBrush"] = glow;
 

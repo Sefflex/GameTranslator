@@ -420,7 +420,7 @@
                                             <Slider x:Name="PcBarCornerSlider" Minimum="0" Maximum="30" Value="12" ValueChanged="OnPcBar" IsMoveToPointEnabled="True" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock x:Name="PcBarBoxHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0"
+                                    <TextBlock x:Name="PcBarBoxHint" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                                Text="{t:T 'Tip: press &quot;Position the Subtitle&quot;, then drag the box by its edge to resize it or by its middle to move it wherever you like.'}" />
                                 </StackPanel>
                             </Border>
@@ -606,7 +606,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" CornerRadius="8" Background="#5E5CE6">
+                                    <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource accentSoftBrush}">
                                         <TextBlock Text="{x:Static c:Glyphs.Controller}" Style="{StaticResource GlyphText}" FontSize="15" HorizontalAlignment="Center" Foreground="White" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
@@ -625,7 +625,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" CornerRadius="8" Background="#BF5AF2">
+                                    <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource accentSoftBrush}">
                                         <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource GlyphText}" FontSize="15" HorizontalAlignment="Center" Foreground="White" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
@@ -735,7 +735,7 @@
                                                             <Button Content="{t:T 'Copy the code'}" Click="OnXboxCopyCode" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                                             <Button Content="{t:T 'Open the page again'}" Click="OnXboxOpenLoginPage" Style="{StaticResource PillButton}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                                         </StackPanel>
-                                                        <TextBlock x:Name="XboxCodeHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0" Text="{t:T 'Waiting for your approval… The code is valid for 15 minutes.'}" />
+                                                        <TextBlock x:Name="XboxCodeHint" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{t:T 'Waiting for your approval… The code is valid for 15 minutes.'}" />
                                                     </StackPanel>
                                                 </StackPanel>
 
@@ -749,7 +749,7 @@
                                                         <ComboBox x:Name="XboxConsoleBox" SelectionChanged="OnXboxConsoleSelected" MinHeight="30" FontSize="13" />
                                                         <Button Grid.Column="1" Content="{t:T 'Refresh consoles'}" Click="OnXboxRefreshConsoles" Style="{StaticResource PillButton}" Margin="8,0,0,0" />
                                                     </Grid>
-                                                    <TextBlock x:Name="XboxConsoleHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+                                                    <TextBlock x:Name="XboxConsoleHint" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
                                                     <Button Content="{t:T 'Forget the account'}" Click="OnXboxForget" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="{t:T 'For when you want to use a different Microsoft account. The session is deleted from this computer.'}" />
                                                 </StackPanel>
                                             </StackPanel>
@@ -773,7 +773,7 @@
                                             <ComboBox x:Name="SourceWindowComboBox" SelectionChanged="OnSourceWindowSelected" MinHeight="30" FontSize="13">
                                                 <ComboBoxItem Content="{t:T 'Whole Desktop / Main Display'}" Tag="" IsSelected="True" />
                                             </ComboBox>
-                                            <TextBlock Text="{t:T 'If you use OBS: open a \'Fullscreen Projector\' or \'Windowed Projector\' in OBS and pick it from the list.'}" FontSize="12" Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="{t:T 'If you use OBS: open a \'Fullscreen Projector\' or \'Windowed Projector\' in OBS and pick it from the list.'}" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -830,7 +830,7 @@
                                                 <Button Content="{t:T 'Open here'}" Click="OnOpenSecondScreen" Style="{StaticResource PillButton}" ToolTip="{t:T 'Opens the page in this computer\'s browser (to try it out or to show it on a second monitor).'}" />
                                             </StackPanel>
                                         </Grid>
-                                        <TextBlock x:Name="SecondScreenHint" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"
+                                        <TextBlock x:Name="SecondScreenHint" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                                                    Text="{t:T 'Subtitles appear while translation is on. If GameTranslator is on your phone, &quot;Show the computer\'s subtitles&quot; on its home screen connects without typing the address.'}" />
                                     </StackPanel>
                                     <Border Grid.Column="1" Background="White" CornerRadius="6" Padding="6" VerticalAlignment="Center">
@@ -897,7 +897,7 @@
                                     <ComboBox x:Name="UiLanguageBox" SelectionChanged="OnUiLanguage" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
-                            <TextBlock x:Name="TargetLanguageNote" FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+                            <TextBlock x:Name="TargetLanguageNote" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
                             <Border Style="{StaticResource Glass}" Padding="16,9" Margin="0,6,0,10">
                                 <WrapPanel>
                                     <CheckBox x:Name="DubbingCheck" Content="{t:T 'Turkish Dubbing'}" Checked="OnDubbing" Unchecked="OnDubbing" Margin="0,5,22,5" />
@@ -1244,7 +1244,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-                            <Border Width="44" Height="44" CornerRadius="22" Background="#5E5CE6" HorizontalAlignment="Center">
+                            <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Center">
                                 <TextBlock Text="{x:Static c:Glyphs.Controller}" Style="{StaticResource GlyphText}" FontSize="19" HorizontalAlignment="Center" Foreground="White" />
                             </Border>
                             <TextBlock Text="PS5" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
@@ -1266,7 +1266,7 @@
                         </StackPanel>
                         <TextBlock Grid.Column="3" Text="&#xE76C;" Style="{StaticResource GlyphText}" FontSize="13" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Top" Margin="0,15,0,0" />
                         <StackPanel Grid.Column="4" HorizontalAlignment="Center">
-                            <Border Width="44" Height="44" CornerRadius="22" Background="#BF5AF2" HorizontalAlignment="Center">
+                            <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource accentSoftBrush}" HorizontalAlignment="Center">
                                 <TextBlock Text="{x:Static c:Glyphs.Tv}" Style="{StaticResource GlyphText}" FontSize="19" HorizontalAlignment="Center" Foreground="White" />
                             </Border>
                             <TextBlock Text="TV" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,2" />
