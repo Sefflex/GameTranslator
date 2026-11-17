@@ -54,6 +54,7 @@ class TranslatorService : Service() {
             return START_NOT_STICKY
         }
         CrashLog.install(this)
+        Engine.note(2, "hizmet başladı (${if (intent == null) "sistem yeniden başlattı" else "kullanıcı başlattı"})")
         // intent == null: hizmeti sistem yeniden başlattı. Uygulama az önce çökerek kapandıysa çeviri kendiliğinden
         // yeniden başlatılmaz; yoksa aynı hata her seferinde uygulamayı yeniden kapatır (kullanıcı "çeviri
         // başlatılıyor" görüp ana ekrana atılıyordu). Neden günlükte yazar, kullanıcı çeviriyi kendisi başlatır.

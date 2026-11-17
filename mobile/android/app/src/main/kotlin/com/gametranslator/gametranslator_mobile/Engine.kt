@@ -93,7 +93,8 @@ object Engine : Native.SessionListener {
     private val screenLine = ScreenLine()
 
     private val main = Handler(Looper.getMainLooper())
-    private val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-control") }
+    @Volatile private var controlThread: Thread? = null
+    private val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-control").also { controlThread = it } }
     private val reader = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-reader") }
     private val translating = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-translate") }
 
@@ -240,11 +241,38 @@ object Engine : Native.SessionListener {
         for (line in CrashLog.collect(context)) log(0, line)
     }
 
+    /** Arayüz ve hizmet tarafındaki olaylar da aynı günlüğe yazılır (Ayarlar > Günlük). */
+    fun note(level: Int, text: String) = log(level, text)
+
+    /**
+     * "Başlat"a basıldı ama hiçbir şey olmadı bildirimleri için: başlatma işi denetim iş parçacığında birkaç saniyede
+     * çalışmaya başlamadıysa o iş parçacığının o an ne yaptığı günlüğe yazılır.
+     */
+    private fun watchControl(began: java.util.concurrent.atomic.AtomicBoolean) {
+        Thread({
+            try {
+                Thread.sleep(3000)
+                if (began.get()) return@Thread
+                val stack = controlThread?.stackTrace?.take(14)?.joinToString("\n") { "  $it" }
+                log(0, "başlatma 3 sn'dir sırada bekliyor; denetim iş parçacığı şunu yapıyor:\n" + (stack?.ifEmpty { "  (boşta)" } ?: "  (iş parçacığı yok)"))
+            } catch (error: Throwable) {
+            }
+        }, "gt-start-watch").apply { isDaemon = true }.start()
+    }
+
     fun start(context: Context) {
         val app = context.applicationContext
         noteLastExit(app)
+        log(2, "başlat istendi (durum $phase, çalışıyor=$running)")
+        val began = java.util.concurrent.atomic.AtomicBoolean(false)
+        watchControl(began)
         onControl {
-            if (running) return@onControl
+            began.set(true)
+            if (running) {
+                log(1, "başlatma yok sayıldı: çeviri zaten açık görünüyor (durum $phase)")
+                notifyChanged()
+                return@onControl
+            }
             stopRequested = false
             appContext = app
             val s = Store(app)

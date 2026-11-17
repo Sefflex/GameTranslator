@@ -158,8 +158,15 @@ class MainActivity : FlutterActivity() {
             }
             "start" -> {
                 requestNotificationPermission()
-                TranslatorService.start(this)
-                result.success(null)
+                try {
+                    TranslatorService.start(this)
+                    result.success(null)
+                } catch (error: Exception) {
+                    // Sistem hizmeti başlatmayı reddetti (ör. arka plan kısıtlaması): sessiz kalmasın.
+                    val text = "${error.javaClass.simpleName}: ${error.message}"
+                    Engine.note(0, "çeviri hizmeti başlatılamadı: $text")
+                    result.error("start_failed", text, null)
+                }
             }
             "stop" -> {
                 TranslatorService.stop(this)

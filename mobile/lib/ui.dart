@@ -201,7 +201,8 @@ class LargeTitleList extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(4, 0, 0, 14),
               child: Row(
                 children: [
-                  Expanded(child: Text(title, style: Txt.largeTitle)),
+                  // Başlık yanındaki düğmeler yüzünden dar ekranda iki satıra bölünmesin: sığmazsa küçülür.
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: Txt.largeTitle, maxLines: 1))),
                   ?trailing,
                 ],
               ),

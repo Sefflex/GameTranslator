@@ -103,7 +103,12 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     if (active) {
       await Bridge.stop();
     } else {
-      await Bridge.start();
+      try {
+        await Bridge.start();
+      } catch (error) {
+        // Sistem çeviri hizmetini başlatmadıysa düğme sessiz kalmasın; ayrıntı Ayarlar > Günlük'te de yazar.
+        if (mounted) toast(context, '$error');
+      }
     }
   }
 
