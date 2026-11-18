@@ -79,6 +79,63 @@ public class LinePoolTests
         Assert.False(lines[2].TryGetProperty("titleId", out _));
     }
 
+    /// <summary>Satırlar CouchSubs'a ve kendi havuzumuza gider; biri ulaşılamazsa diğeri yine gönderir, kapatınca ikisi de durur.</summary>
+    [Fact]
+    public async Task MirrorGetsTheSameLinesIndependently()
+    {
+        var own = new FakePoolServer { Fallback = null };
+        var ownFile = Path.Combine(Path.GetDirectoryName(file)!, "pool-gametranslator.json");
+        var pool = new LinePool(file, "1.2.3", new Uri("https://example.test/v1/lines"), "windows", true, server, () => clock.Now)
+        {
+            Mirror = new LinePool(ownFile, "1.2.3", new Uri("https://own.test/v1/lines"), "windows", true, own, () => clock.Now),
+        };
+        pool.SetGame(RunningGame.Create("PPSA12345", "Grand Theft Auto VI"));
+        pool.Offer("Get in the car, Lucia.");
+        await pool.FlushAsync();
+        // CouchSubs aldı; bizim sunucu ulaşılamadı, satır onun kuyruğunda bekliyor
+        Assert.Single(server.Batches);
+        Assert.Equal("Grand Theft Auto VI", server.Batches[0][0].GetProperty("game").GetString());
+        Assert.Single(own.Received);
+        Assert.Single(pool.Mirror!.Queued);
+        Assert.Empty(pool.Queued);
+
+        own.Fallback = () => new HttpResponseMessage(HttpStatusCode.OK);
+        await pool.FlushAsync();
+        Assert.Equal("Grand Theft Auto VI", own.Batches[^1][0].GetProperty("game").GetString());
+        Assert.Empty(pool.Mirror.Queued);
+        Assert.Single(server.Received);
+
+        pool.SetEnabled(false);
+        pool.Offer("Keep your head down, Jason.");
+        Assert.Empty(pool.Queued);
+        Assert.Empty(pool.Mirror.Queued);
+        Assert.False(pool.Mirror.IsEnabled);
+    }
+
+    /// <summary>
+    /// Capture kart / Xbox: oyun yalnız adıyla bilinir. Bizim havuz satırı adla alır; CouchSubs'a giden satıra kimliksiz
+    /// oyun yazılmaz (onların sunucusu kimlikle doğrular).
+    /// </summary>
+    [Fact]
+    public async Task NameOnlyGameGoesOnlyToThePoolThatAcceptsIt()
+    {
+        var own = new FakePoolServer();
+        var ownFile = Path.Combine(Path.GetDirectoryName(file)!, "pool-gametranslator.json");
+        var pool = new LinePool(file, "1.2.3", new Uri("https://example.test/v1/lines"), "windows", true, server, () => clock.Now)
+        {
+            Mirror = new LinePool(ownFile, "1.2.3", new Uri("https://own.test/v1/lines"), "windows", true, own, () => clock.Now) { AcceptsNameOnlyGames = true },
+        };
+        pool.SetGame(new RunningGame("", "Grand Theft Auto VI"));
+        pool.Offer("Get in the car, Lucia.");
+        await pool.FlushAsync();
+        var couchsubs = server.Batches[0][0];
+        Assert.False(couchsubs.TryGetProperty("game", out _));
+        Assert.False(couchsubs.TryGetProperty("titleId", out _));
+        var ours = own.Batches[0][0];
+        Assert.Equal("Grand Theft Auto VI", ours.GetProperty("game").GetString());
+        Assert.False(ours.TryGetProperty("titleId", out _));
+    }
+
     [Fact]
     public void QueuedGameSurvivesRestart()
     {

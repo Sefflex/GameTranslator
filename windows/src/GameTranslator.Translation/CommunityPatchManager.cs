@@ -87,6 +87,7 @@ public sealed class CommunityPatchManager
         set
         {
             value = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (value is not null) SetCustomGame(null, notify: false);
             if (_selectedGameId == value) return;
             _selectedGameId = value;
             _packLibrary.Pinned = value;
@@ -99,6 +100,51 @@ public sealed class CommunityPatchManager
             PatchesUpdated?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Paketi olmayan bir oyunu oynadığını kullanıcı söyledi ("Grand Theft Auto VI"); null ise yok. PS5'e sorulamayan
+    /// kaynaklarda (capture kart, ekran, Xbox) havuz satırları bu adla gider, ad yapay zekâya bağlam olarak da gider.
+    /// Diske yazılır; bir paket seçilince silinir.
+    /// </summary>
+    public string? CustomGameName { get; private set; }
+
+    /// <summary>Paketi olmayan oyunu seçer (null: kaldırır); elle paket seçimi kalkar, otomatik tanıma sürer.</summary>
+    public void SetCustomGame(string? name) => SetCustomGame(name, notify: true);
+
+    private void SetCustomGame(string? name, bool notify)
+    {
+        name = RunningGame.NormalizedName(name);
+        if (name == CustomGameName) return;
+        CustomGameName = name;
+        try
+        {
+            if (name is null) File.Delete(CustomGameFile);
+            else File.WriteAllText(CustomGameFile, name);
+        }
+        catch { }
+        if (name is not null && _selectedGameId is not null)
+        {
+            _selectedGameId = null;
+            _packLibrary.Pinned = null;
+            try { File.Delete(SelectionFile); } catch { }
+        }
+        if (notify) PatchesUpdated?.Invoke();
+    }
+
+    /// <summary>%LOCALAPPDATA%\GameTranslator\custom-game.txt</summary>
+    private static string CustomGameFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "custom-game.txt");
+
+    /// <summary>Elle seçilen paketin oyun adı; seçim yoksa ya da paketler yüklenmediyse null.</summary>
+    public string? SelectedGameTitle => _selectedGameId is { } id && PacksReady ? Games.FirstOrDefault(g => g.Id == id).Title : null;
+
+    /// <summary>
+    /// Havuz satırlarına yazılacak oyun, PS5'in bildirmediği durumda (capture kart, ekran, Xbox): elle yazılan ad,
+    /// elle seçilen paket, Xbox pencere başlığı ya da ilk satırlardan tanınan paket. Kimlik yoktur (PS5 doğrulaması yok).
+    /// </summary>
+    public RunningGame? GameForPool =>
+        (CustomGameName ?? SelectedGameTitle ?? RunningGame?.Name ?? (PacksReady ? _packLibrary.ScopeTitle : null)) is { } name
+            ? new RunningGame("", RunningGame.NormalizedName(name)) : null;
 
     /// <summary>Paketler arka planda yüklendi mi (arayüz listeyi ancak o zaman ister; yoksa yükleme beklenirdi).</summary>
     public bool PacksReady { get; private set; }
@@ -123,7 +169,7 @@ public sealed class CommunityPatchManager
     /// Oynanan oyunun adı (elle seçilen, PS5'in bildirdiği ya da paketten anlaşılan); bilinmiyorsa null. Yapay zekâya
     /// bağlam olarak gider; paketi olmayan oyunda da PS5'in bildirdiği ad gider.
     /// </summary>
-    public string? PlayedGameTitle => (PacksReady ? _packLibrary.ScopeTitle : null) ?? RunningGame?.Name;
+    public string? PlayedGameTitle => (PacksReady ? _packLibrary.ScopeTitle : null) ?? RunningGame?.Name ?? CustomGameName;
 
     /// <summary>PS5'te çalışan oyun (keşif yanıtından); bilinmiyorsa null.</summary>
     public RunningGame? RunningGame { get; private set; }
@@ -167,6 +213,8 @@ public sealed class CommunityPatchManager
             Directory.CreateDirectory(PatchesDirectory);
             if (File.Exists(SelectionFile) && File.ReadAllText(SelectionFile).Trim() is { Length: > 0 } saved)
                 _packLibrary.Pinned = _selectedGameId = saved;
+            else if (File.Exists(CustomGameFile))
+                CustomGameName = RunningGame.NormalizedName(File.ReadAllText(CustomGameFile));
         }
         catch { }
 

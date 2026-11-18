@@ -23,6 +23,21 @@ public sealed class LinePool : IDisposable
     public const bool EnabledByDefault = true;
     /// <summary>Sunucu adresi; denemede <c>COUCHSUBS_POOL_URL</c> ortam değişkeniyle değiştirilir.</summary>
     public static readonly Uri DefaultEndpoint = new("https://couchsubs-pool.enmera.workers.dev/v1/lines");
+    /// <summary>
+    /// GameTranslator'ın kendi havuzu (server/pool): aynı satırlar CouchSubs'a giderken buraya da gider
+    /// (<see cref="Mirror"/>); denemede <c>GAMETRANSLATOR_POOL_URL</c> ile değiştirilir.
+    /// </summary>
+    public static readonly Uri OwnEndpoint = new("https://gametranslator-pool.gametranslator-pool.workers.dev/v1/lines");
+
+    public static Uri OwnEndpointOrOverride =>
+        Environment.GetEnvironmentVariable("GAMETRANSLATOR_POOL_URL") is { Length: > 0 } value && Uri.TryCreate(value, UriKind.Absolute, out var url)
+            ? url : OwnEndpoint;
+
+    /// <summary>
+    /// Aynı satırları ikinci bir sunucuya da gönderen havuz (kendi kuyruğu ve dosyası var): biri ulaşılamazsa ya da
+    /// beklemeye geçerse diğeri etkilenmez. Açma/kapama, oyun ve kayıt ikisine birden uygulanır.
+    /// </summary>
+    public LinePool? Mirror { get; init; }
     public const int BatchSize = 200;
     public const int MaxQueue = 5000;
     public const int MaxLength = 300;
@@ -101,6 +116,7 @@ public sealed class LinePool : IDisposable
     /// <summary>Kapatılınca bekleyen satırlar da silinir: kullanıcı vazgeçtiyse hiçbir şey gitmez.</summary>
     public void SetEnabled(bool value)
     {
+        Mirror?.SetEnabled(value);
         lock (gate)
         {
             enabled = value;
@@ -118,18 +134,25 @@ public sealed class LinePool : IDisposable
     /// <summary>PS5'te çalışan oyun değişti (bilinmiyorsa null); bundan sonra kuyruğa giren satırlar bu oyunla gider.</summary>
     public void SetGame(RunningGame? value)
     {
-        lock (gate) game = value;
+        Mirror?.SetGame(value);
+        // PS5 kimliği olmayan oyun (elle seçilen, pencere başlığı) yalnız buna izin veren havuza yazılır: CouchSubs
+        // havuzu kimlikle doğrular, kimliksiz satırı reddedebilir
+        lock (gate) game = value is { TitleId.Length: 0 } && !AcceptsNameOnlyGames ? null : value;
     }
+
+    /// <summary>Oyun yalnız adıyla (PS5 kimliği olmadan) gönderilebilir mi; GameTranslator'ın kendi havuzu kabul eder.</summary>
+    public bool AcceptsNameOnlyGames { get; init; }
 
     /// <summary>Okunan (pakette bulunmayan) satırı kuyruğa ekler; kapalıysa, filtreye takılırsa ya da zaten varsa bir şey yapmaz.</summary>
     public void Offer(string text)
     {
+        Mirror?.Offer(text);
         text = text.Trim();
         if (!Accepts(text) || PackKey.Key(text) is not { } key) return;
         lock (gate)
         {
             if (!enabled || queuedKeys.Contains(key) || sentKeys.Contains(key)) return;
-            state.Queue.Add(new Line(text, key, Timestamp(clock()), game?.TitleId, game?.Name));
+            state.Queue.Add(new Line(text, key, Timestamp(clock()), game is { TitleId.Length: > 0 } ? game.TitleId : null, game?.Name));
             queuedKeys.Add(key);
             // Sınır aşılırsa en eski satırlar düşer.
             if (state.Queue.Count > MaxQueue)
@@ -144,7 +167,12 @@ public sealed class LinePool : IDisposable
     }
 
     /// <summary>Kuyruğu 200'lük parçalar hâlinde gönderir. 429'da sunucunun istediği kadar bekler; ulaşılamazsa kuyruk kalır.</summary>
-    public async Task FlushAsync(CancellationToken cancellationToken = default)
+    public Task FlushAsync(CancellationToken cancellationToken = default) =>
+        Mirror is { } mirror
+            ? Task.WhenAll(FlushOwnAsync(cancellationToken), mirror.FlushAsync(cancellationToken))
+            : FlushOwnAsync(cancellationToken);
+
+    private async Task FlushOwnAsync(CancellationToken cancellationToken)
     {
         await sending.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -210,6 +238,7 @@ public sealed class LinePool : IDisposable
     /// <summary>Kuyruğu diske yazar (uygulama kapanırken de çağrılır).</summary>
     public void Save()
     {
+        Mirror?.Save();
         lock (gate) SaveLocked();
     }
 
@@ -293,6 +322,7 @@ public sealed class LinePool : IDisposable
 
     public void Dispose()
     {
+        Mirror?.Dispose();
         http.Dispose();
         sending.Dispose();
     }

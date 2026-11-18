@@ -26,7 +26,7 @@ public sealed partial record RunningGame(string TitleId, string? Name)
     }
 
     /// <summary>Denetim karakterleri ve fazla boşluk atılır, en çok 120 karakter; boşsa null.</summary>
-    internal static string? NormalizedName(string? value)
+    public static string? NormalizedName(string? value)
     {
         if (value is null) return null;
         var builder = new StringBuilder(value.Length);

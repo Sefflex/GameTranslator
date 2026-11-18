@@ -156,6 +156,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     // --- Ortak havuz (CouchSubs) ---
 
     private Timer? poolTimer;
+    /// <summary>PS5'in bildirdiği çalışan oyun (kimlikli); PS5'e sorulamıyorsa ya da oyun yoksa null.</summary>
+    private volatile RunningGame? ps5Game;
 
     private void StartPool()
     {
@@ -170,6 +172,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         if (settings.SourceLanguage != "en" || services.Pool is not { } pool) return;
         if (CommunityPatchManager.Shared.Match(text) is not null) return;
+        // Oyun: PS5'in bildirdiği (kimlikli) önce; PS5'e sorulamıyorsa elle seçilen ya da tanınan oyun (yalnız adıyla,
+        // yalnız kendi havuzumuza gider: capture kart ve Xbox ile oynayanların satırları da oyuna göre toplanır)
+        pool.SetGame(ps5Game ?? CommunityPatchManager.Shared.GameForPool);
         pool.Offer(text);
     }
 
@@ -784,6 +789,22 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     public Task WaitForModelAsync() => modelDownload ?? Task.CompletedTask;
 
+    private Func<string, FontFile?>? fontFinder;
+
+    /// <summary>Kurulu fontun dosyasını bulan işlev (Windows uygulaması verir); TV, OBS ve ikinci ekran fontu buradan alır.</summary>
+    public Func<string, FontFile?>? FontFinder
+    {
+        get => fontFinder;
+        set => server.FindFont = fontFinder = value;
+    }
+
+    /// <summary>Yeni kurulan font aransın ve görünüm yeniden gönderilsin.</summary>
+    public void RefreshFonts()
+    {
+        server.ForgetFonts();
+        SyncStyle();
+    }
+
     public void SyncStyle()
     {
         server.SendStyle(settings.Style, settings.ObsStyle);
@@ -1043,7 +1064,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın
             if (settings.VideoSource == VideoSourceType.Xbox)
             {
-                services.Pool?.SetGame(null);
+                ps5Game = null;
                 CommunityPatchManager.Shared.SetRunningGame(null);
             }
 
@@ -1097,7 +1118,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 {
                     var pm = CommunityPatchManager.Shared;
                     // Havuz satırları oyunun kimliği ve adıyla gider; paket hazırlarken oyunlar ayrılır.
-                    services.Pool?.SetGame(info.Game);
+                    ps5Game = info.Game;
                     if (pm.SetRunningGame(info.Game))
                         SubtitleLog.Write(info.Game is { } game
                             ? $"PS5'te çalışan oyun: {game.Name} ({game.TitleId}){(pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")}"
@@ -1660,6 +1681,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.ClientsChanged -= OnClientsChanged;
             server = new SubtitleServer(0);
             server.Active = isRunning;
+            server.FindFont = fontFinder;
             server.ClientsChanged += OnClientsChanged;
             ServerPort = await server.StartAsync();
         }

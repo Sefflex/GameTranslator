@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# GameTranslator altyazı havuzu (Cloudflare Workers + D1). Kurulum: server/pool/README.md
+name = "gametranslator-pool"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gametranslator-pool"
+database_id = "3e622365-43bf-489c-a072-49afcfa19587"
