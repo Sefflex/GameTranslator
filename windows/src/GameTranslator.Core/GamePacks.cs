@@ -226,6 +226,8 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     /// varsa kapsam o paketlerden biri değilse ilkine geçer; hiç tam eşleşme olmadıysa bulanık arama yapılmaz.
     /// </summary>
     private int? scope;
+    /// <summary>Kapsam yalnız o pakette olan bir satırla belirlendi (oynanan oyun kesin).</summary>
+    private bool scopeKnown;
     private IReadOnlyList<Info> infos = [];
 
     /// <summary>Uygulamaya gömülü paketler (core/Sources/GameTranslatorCore/Resources/packs, ad: "packs/x.json.gz").</summary>
@@ -343,7 +345,8 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
             // Elle seçilen oyun: yalnız onun paketi (aynı satır başka oyunda başka çevrilmiş olabilir).
             if (PackKey.Key(text) is not { } pinnedKey || PackKey.Number(pinnedKey) is not { } pinnedNumber) return null;
             var pack = packs[chosenPack];
-            lock (gate) scope = chosenPack;
+            // Elle seçim kaldırılınca otomatik arama kısıtsız başlar (oyun yeniden satırlardan anlaşılır).
+            lock (gate) (scope, scopeKnown) = (chosenPack, false);
             return pack.Entries.GetValueOrDefault(pinnedNumber) ?? pack.Segments.GetValueOrDefault(pinnedNumber);
         }
         if (current.Count == 0 || PackKey.Key(text) is not { } key || PackKey.Number(key) is not { } number
@@ -351,12 +354,34 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         var owners = new List<int>();
         for (var index = 0; index < packs.Count; index++)
             if (Contains(packs[index].Keys, number)) owners.Add(index);
-        if (owners.Count > 0)
+        if (owners.Count == 0) return turkish;
+        lock (gate)
         {
-            lock (gate)
-                if (owners.Count == 1 || scope is not { } chosen || !owners.Contains(chosen)) scope = owners[0];
+            if (scope is { } chosen && chosen < packs.Count)
+            {
+                // Oynanan oyunun paketinde de var: o oyunun çevirisi (birleşik sözlükte başka oyunun çevirisi durabilir).
+                if (owners.Contains(chosen))
+                {
+                    if (owners.Count == 1) scopeKnown = true;
+                    return packs[chosen].Entries.GetValueOrDefault(number) ?? packs[chosen].Segments.GetValueOrDefault(number) ?? turkish;
+                }
+                // Oyun belliyken onun paketinde olmayan kısa, her oyunda geçen satır ("Janitor: Okay,") başka oyunun
+                // paketinden alınmaz: Spider-Man oynarken "Okay," Watch Dogs'taki ":-( Tamam..." mesajına çıkıyordu.
+                // Uzun satır başka oyuna geçildiğini gösterir; kapsam ona geçer.
+                if (scopeKnown && IsShortLine(text)) return null;
+            }
+            scope = owners[0];
+            scopeKnown = owners.Count == 1;
         }
         return turkish;
+    }
+
+    /// <summary>Adı çıkarılınca dörtten az sözcük: hangi oyuna ait olduğu satırdan anlaşılamaz.</summary>
+    private static bool IsShortLine(string text)
+    {
+        var colon = text.IndexOf(':');
+        var speech = colon is > 0 and <= 24 ? text[(colon + 1)..] : text;
+        return speech.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter)) < 4;
     }
 
     /// <summary>
@@ -473,6 +498,7 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         entries = merged;
         loadedPacks = [.. packs.Select(p => p.Pack)];
         scope = null;
+        scopeKnown = false;
         infos = [.. packs.Select(p => new Info(p.Pack.Id, p.Pack.Title, p.Pack.Entries.Count, p.BuiltIn))];
     }
 

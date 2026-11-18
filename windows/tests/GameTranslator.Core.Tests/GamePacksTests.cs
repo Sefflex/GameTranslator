@@ -121,6 +121,34 @@ public class GamePackTests
         Assert.Null(library.Find("Who is that?"));
     }
 
+    /// <summary>
+    /// Spider-Man oynarken "Janitor: Okay," Watch Dogs paketindeki ":-( Tamam..." mesajına çıkıyordu: oyun belliyken onun
+    /// paketinde olmayan kısa satır başka oyunun paketinden alınmaz, ortak satırda da oynanan oyunun çevirisi gelir.
+    /// </summary>
+    [Fact]
+    public void AShortLineIsNotTakenFromAnotherGamesPack()
+    {
+        static (string, byte[]) Pack(string id, params (string English, string Turkish)[] lines) => ($"{id}.json",
+            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+            {
+                format = 1, id, title = id,
+                entries = lines.ToDictionary(line => PackKey.Key(line.English)!, line => line.Turkish),
+            })));
+        var library = new GamePackLibrary(() =>
+        [
+            Pack("spider-man", ("Gotta move him away from that door...", "Onu o kapıdan uzaklaştırmalıyım..."), ("Let's go!", "Hadi gidelim!")),
+            Pack("watch-dogs", (":-( Okay...", ":-( Tamam..."), ("Let's go!", "Gidelim!"), ("I'm taking a bit of a break from the forums, everyone.", "Forumlara biraz ara veriyorum.")),
+        ], null);
+
+        Assert.Equal(":-( Tamam...", library.Find("Okay,")); // oyun henüz belli değil
+        Assert.Equal("Onu o kapıdan uzaklaştırmalıyım...", library.Find("Gotta move him away from that door..."));
+        Assert.Null(library.Find("Okay,"));
+        Assert.Equal("Hadi gidelim!", library.Find("Let's go!"));
+        // Uzun satır başka oyuna geçildiğini gösterir
+        Assert.Equal("Forumlara biraz ara veriyorum.", library.Find("I'm taking a bit of a break from the forums, everyone."));
+        Assert.Equal(":-( Tamam...", library.Find("Okay,"));
+    }
+
     [Fact]
     public void MissingDirectoriesGiveAnEmptyLibrary()
     {
