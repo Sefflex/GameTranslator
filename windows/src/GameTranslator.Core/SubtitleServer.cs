@@ -61,6 +61,22 @@ public enum SubtitleTextColor
 {
     White,
     Yellow,
+    Cyan,
+    Green,
+    Orange,
+}
+
+public static class SubtitleTextColors
+{
+    /// <summary>Yazı renginin ekrandaki tonu (TV uygulaması ve OBS katmanı <c>color</c> alanını okur).</summary>
+    public static string Hex(this SubtitleTextColor color) => color switch
+    {
+        SubtitleTextColor.Yellow => "#FFE600",
+        SubtitleTextColor.Cyan => "#38BDF8",
+        SubtitleTextColor.Green => "#10B981",
+        SubtitleTextColor.Orange => "#FF9F0A",
+        _ => "#FFFFFF",
+    };
 }
 
 /// <summary>Altyazıları TV'ye ileten taraf (gerçekte <see cref="SubtitleServer"/>).</summary>
@@ -114,10 +130,15 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     private readonly StableCover stableCover = new();
     /// <summary>Oyunun altyazısının gerçek yeri (<c>source</c>) için ayrı zıplama önleyici: zemin satırdan satıra kaymasın.</summary>
     private readonly StableCover stableSource = new();
+    /// <summary>OBS'in görünümü TV'den farklıysa (ayrı yerleşim ya da boy) onun örtüsü ayrı izlenir.</summary>
+    private readonly StableCover obsCover = new();
+    private readonly StableCover obsSource = new();
     private readonly List<Client> clients = [];
     private TcpListener? listener;
     private Timer? pingTimer;
     private SubtitleStyle? lastStyle;
+    /// <summary>OBS katmanı ve ikinci ekran gibi izleyicilerin görünümü (ayrı ayar yoksa TV'ninkiyle aynı).</summary>
+    private SubtitleStyle? lastViewerStyle;
     /// <summary>GET ile verilen dosyalar: dublaj sesleri ve seslendirme modelinin ses örnekleri.</summary>
     private readonly Dictionary<string, (byte[] Data, string Type)> files = new(StringComparer.Ordinal);
     private readonly Queue<string> speechPaths = new();
@@ -216,21 +237,30 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         };
         if (paragraphs) json["paragraphs"] = true;
         if (replaces) json["replace"] = true;
-        SubtitleStyle? style;
-        lock (gate) style = lastStyle;
-        // Örtme yerleşiminde zemin tek parça olsun diye kutu çevirinin sığacağı kadar büyütülür.
-        if (box is { } b)
-        {
-            var cover = style is { Placement: SubtitlePlacement.Cover } && !paragraphs;
-            // Zemin satırdan satıra zıplamasın, aynı altyazıda daralmasın (StableCover).
-            json["box"] = BoxJson(cover ? stableCover.Next(CoverFit.Box(b, text, style!.FontSize), newLine: !replaces) : b);
-            // TV 1.0.5 ve sonrası çeviriyi oyunun altyazısının kapladığı alana sığdırır (yazı küçülür, zemin İngilizce
-            // kadar kalır). source gönderilmeyince TV büyütülmüş box'ı örtüyordu: ekranın büyük kısmını kaplayan kara
-            // şerit. Eski TV uygulamaları source'u yok sayar, box'la eskisi gibi çalışır.
-            if (cover) json["source"] = BoxJson(stableSource.Next(b, newLine: !replaces));
-        }
-        Broadcast(Frame("subtitle", json), subtitle: true);
+        SubtitleStyle? style, viewerStyle;
+        lock (gate) (style, viewerStyle) = (lastStyle, lastViewerStyle ?? lastStyle);
+        var tvFrame = Frame("subtitle", Placed(json, text, box, style, paragraphs, replaces, stableCover, stableSource));
+        // OBS'in görünümü TV'ninkiyle aynıysa aynı çerçeve gider; değilse örtü OBS'in yazı boyuna ve yerleşimine göre
+        var viewerFrame = box is null || viewerStyle == style
+            ? tvFrame
+            : Frame("subtitle", Placed(json, text, box, viewerStyle, paragraphs, replaces, obsCover, obsSource));
+        Broadcast(tvFrame, viewerFrame);
         EventSent?.Invoke(new SubtitleEvent(SubtitleEventKind.Subtitle, text, durationMs, paragraphs, replaces));
+    }
+
+    /// <summary>
+    /// Satırın yeri: örtme yerleşiminde zemin tek parça olsun diye kutu çevirinin sığacağı kadar büyütülür (StableCover:
+    /// satırdan satıra zıplamasın); <c>source</c> oyunun altyazısının gerçek yeridir (TV 1.0.5+ çeviriyi oraya sığdırır).
+    /// </summary>
+    private static SortedDictionary<string, object> Placed(SortedDictionary<string, object> json, string text, TextBox? box,
+        SubtitleStyle? style, bool paragraphs, bool replaces, StableCover cover, StableCover source)
+    {
+        var placed = new SortedDictionary<string, object>(json);
+        if (box is not { } b) return placed;
+        var covers = style is { Placement: SubtitlePlacement.Cover } && !paragraphs;
+        placed["box"] = BoxJson(covers ? cover.Next(CoverFit.Box(b, text, style!.FontSize), newLine: !replaces) : b);
+        if (covers) placed["source"] = BoxJson(source.Next(b, newLine: !replaces));
+        return placed;
     }
 
     /// <summary>Dört basamağa yuvarlanır (decimal: JSON'da 0.8 olarak yazılsın).</summary>
@@ -298,10 +328,12 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// <summary>TV'de çalan dublajı durdurur.</summary>
     public void StopSpeech() => Broadcast(Frame("speech-stop", new SortedDictionary<string, object>()));
 
-    public void SendStyle(SubtitleStyle style)
+    /// <param name="viewerStyle">OBS katmanının ayrı görünümü; null ise TV'ninkiyle aynı.</param>
+    public void SendStyle(SubtitleStyle style, SubtitleStyle? viewerStyle = null)
     {
-        lock (gate) lastStyle = style;
-        Broadcast(StyleFrame(style), subtitle: true);
+        lock (gate) (lastStyle, lastViewerStyle) = (style, viewerStyle);
+        var frame = StyleFrame(style);
+        Broadcast(frame, viewerStyle is null || viewerStyle == style ? frame : StyleFrame(viewerStyle));
     }
 
     // --- Bağlantılar ---
@@ -424,7 +456,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         int count;
         lock (gate)
         {
-            if (lastStyle is { } style) head.Append(StyleFrame(style));
+            if ((viewer ? lastViewerStyle ?? lastStyle : lastStyle) is { } style) head.Append(StyleFrame(style));
             clients.Add(client);
             count = TvCount();
         }
@@ -461,6 +493,15 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// Gönderim hatası alan bağlantı kopmuş sayılır ve listeden çıkarılır. <paramref name="subtitle"/>: altyazı olayı;
     /// altyazı TV'ye gitmiyorsa yalnız izleyiciler (OBS) alır. Dublaj sesi ve ping her zaman herkese gider.
     /// </summary>
+    /// <summary>Altyazı olayı: TV'ler <paramref name="tvFrame"/>'i (altyazı TV'ye gidiyorsa), izleyiciler (OBS) kendi çerçevesini alır.</summary>
+    private void Broadcast(string tvFrame, string viewerFrame)
+    {
+        List<Client> targets;
+        lock (gate) targets = [.. clients.Where(c => c.Viewer || SendsToTv)];
+        foreach (var client in targets)
+            _ = Write(client, client.Viewer ? viewerFrame : tvFrame).ContinueWith(t => Remove(client), TaskContinuationOptions.OnlyOnFaulted);
+    }
+
     private void Broadcast(string frame, bool subtitle = false)
     {
         List<Client> targets;
@@ -513,6 +554,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             ["placement"] = style.Placement.ToString().ToLowerInvariant(),
             // Konuşmacı adının rengi ("" kapalı): yazı sarıysa ad açık mavi, değilse sarı yazılır (yeni TV uygulaması).
             ["speakerColor"] = !style.SpeakerColor ? "" : style.TextColor == SubtitleTextColor.Yellow ? "#64D2FF" : "#FFD60A",
+            // TV uygulaması rengi bu alandan okur (textColor'ı tanımıyordu: sarı da dahil hiçbir renk TV'ye geçmiyordu)
+            ["color"] = style.TextColor.Hex(),
             ["stackPrevious"] = style.StackPrevious && style.Placement != SubtitlePlacement.Cover,
             ["textColor"] = style.TextColor.ToString().ToLowerInvariant(),
         });

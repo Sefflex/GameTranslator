@@ -63,6 +63,9 @@ public static class ScreenRenderer
                 }
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayPcTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-pc-{suffix}-{language}.png"));
+                // OBS sekmesi: TV ile aynı (denetimler kilitli) ve ayrı görünüm (sarı, büyük, sabit)
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayObsTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-obs-{suffix}-{language}.png"));
+                Save(() => { var c = Demo(OnboardingStep.Done); c.Settings = c.Settings with { ObsStyle = new GameTranslator.Core.SubtitleStyle(FontSize: 64, Placement: GameTranslator.Core.SubtitlePlacement.Fixed, TextColor: GameTranslator.Core.SubtitleTextColor.Green) }; var v = new MainView(c); v.ShowDisplayObsTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-obs-ayri-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}-{language}.png"));
                 // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}-{language}.png"));

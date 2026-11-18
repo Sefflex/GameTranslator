@@ -264,24 +264,34 @@
                             <Grid Margin="0,0,0,18">
                                 <StackPanel>
                                     <TextBlock Text="{t:T 'Subtitle Appearance'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" />
-                                    <TextBlock TextWrapping="Wrap" Text="{t:T 'The TV and the computer screen each have their own settings.'}" Style="{StaticResource HintText}" FontSize="14" Margin="0,4,0,0" />
+                                    <TextBlock TextWrapping="Wrap" Text="{t:T 'The TV, OBS and the computer screen each have their own settings.'}" Style="{StaticResource HintText}" FontSize="14" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <!-- Hangi ekranın altyazısı: TV ya da bilgisayar ekranı (ikisinin ayarları ayrıdır) -->
                                 <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="DisplayTargetTv" Content="TV" GroupName="displayTarget" Style="{StaticResource SegmentButton}" Click="OnDisplayTarget" IsChecked="True" />
+                                        <RadioButton x:Name="DisplayTargetObs" Content="OBS" GroupName="displayTarget" Style="{StaticResource SegmentButton}" Click="OnDisplayTarget" />
                                         <RadioButton x:Name="DisplayTargetPc" Content="{t:T 'Computer screen'}" GroupName="displayTarget" Style="{StaticResource SegmentButton}" Click="OnDisplayTarget" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
 
-                            <!-- ===== TV: TV uygulamasındaki altyazı ===== -->
+                            <!-- ===== TV ve OBS: aynı ayarlar; OBS sekmesinde OBS'in ayrı görünümünü düzenler ===== -->
                             <StackPanel x:Name="DisplayTvPart">
+                            <!-- Yalnız OBS sekmesinde: TV ile aynı mı, OBS'e nasıl eklenir -->
+                            <Border x:Name="ObsStylePart" Visibility="Collapsed" Style="{StaticResource Glass}" Padding="18,14" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock x:Name="ObsAddressHint" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="13" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="ObsSameCheck" Content="{t:T 'Same as the TV'}" Checked="OnObsSame" Unchecked="OnObsSame" />
+                                    <TextBlock Text="{t:T 'When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected.'}" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="12" Margin="26,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel x:Name="StyleControls">
                             <!-- CANLI TV ÖNİZLEME (16:9 Ekran Çerçevesi) -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="22" Padding="16,14" Margin="0,0,0,16">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{t:T 'LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="PreviewTitle" Text="{t:T 'LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="1920 x 1080 (16:9)" HorizontalAlignment="Right" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource textTertiaryBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Border Background="{DynamicResource wellBrush}" BorderBrush="{DynamicResource accentBrush}" BorderThickness="1.5" CornerRadius="7" Height="170" ClipToBounds="True">
@@ -329,7 +339,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <Grid Margin="0,0,0,2">
-                                        <TextBlock Text="{t:T 'Text size (TV)'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{t:T 'Text size'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="TextSizeLabel" Text="46 px" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <Slider x:Name="TextSizeSlider" Minimum="24" Maximum="72" Value="46" ValueChanged="OnTextSize" IsMoveToPointEnabled="True" />
@@ -378,7 +388,8 @@
                                     <CheckBox x:Name="SpeakerColorCheck" Content="{t:T 'Speaker name in color'}" Checked="OnSpeakerColor" Unchecked="OnSpeakerColor" Margin="0,5,22,5" ToolTip="{t:T 'The speaker\'s name (e.g. MARKOS:) is shown in a different color from the rest of the translation.'}" />
                                 </WrapPanel>
                             </Border>
-                            <Button Content="{t:T 'Send a test to the TV'}" Click="OnTestSubtitle" Style="{StaticResource PrimaryButton}" Margin="0,0,0,12" />
+                            </StackPanel>
+                            <Button x:Name="TestSubtitleButton" Content="{t:T 'Send a test to the TV'}" Click="OnTestSubtitle" Style="{StaticResource PrimaryButton}" Margin="0,0,0,12" />
                             </StackPanel>
 
                             <!-- ===== Bilgisayar ekranı: oyunun üstündeki saydam altyazı (TV'ye gitmez) ===== -->

@@ -188,6 +188,35 @@ public class SubtitleServerTests
         }
     }
 
+    /// OBS'e ayrı görünüm verilince OBS kendi yazı boyunu, rengini ve yerleşimini alır; TV'ninki değişmez. Renk TV
+    /// uygulamasının okuduğu "color" alanında da gider (eskiden gitmiyordu, TV'de hiçbir renk görünmüyordu).
+    [Fact]
+    public async Task ObsGetsItsOwnStyleWhileTheTvKeepsItsOwn()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(FontSize: 46, Placement: SubtitlePlacement.Cover, TextColor: SubtitleTextColor.Yellow),
+                         new SubtitleStyle(FontSize: 64, Placement: SubtitlePlacement.Fixed, TextColor: SubtitleTextColor.Green));
+        using var tv = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var obs = await Http.GetAsync($"http://127.0.0.1:{port}/events?viewer=obs", HttpCompletionOption.ResponseHeadersRead);
+        await WaitUntil(() => server.ConnectedClients == 1);
+        await Task.Delay(200);
+        server.SendSubtitle("Merhaba", 4000, new TextBox(0.3, 0.8, 0.7, 0.86));
+        server.Clear();
+
+        using var tvReader = new StreamReader(await tv.Content.ReadAsStreamAsync());
+        var tvLines = await ReadLines(tvReader, "event: clear");
+        Assert.Contains(tvLines, l => l.Contains("\"fontSize\":46") && l.Contains("\"color\":\"#FFE600\"") && l.Contains("\"placement\":\"cover\""));
+        Assert.Contains(tvLines, l => l.Contains("\"text\":\"Merhaba\"") && l.Contains("\"source\""));
+
+        using var obsReader = new StreamReader(await obs.Content.ReadAsStreamAsync());
+        var obsLines = await ReadLines(obsReader, "event: clear");
+        Assert.Contains(obsLines, l => l.Contains("\"fontSize\":64") && l.Contains("\"color\":\"#10B981\"") && l.Contains("\"placement\":\"fixed\""));
+        Assert.DoesNotContain(obsLines, l => l.Contains("\"fontSize\":46"));
+        // Sabit yerleşimde OBS'e örtme kutusu (source) gitmez
+        Assert.Contains(obsLines, l => l.Contains("\"text\":\"Merhaba\"") && !l.Contains("\"source\""));
+    }
+
     /// Altyazı yalnız bilgisayar ekranındayken TV'ye altyazı gitmez; OBS katmanı ve dublaj sesi gitmeye devam eder.
     [Fact]
     public async Task SubtitlesSkipTvsWhenTvOutputIsOff()

@@ -152,21 +152,8 @@ public partial class MainView : UserControl
         loading = true;
         var s = controller.Settings;
 
-        // Sliders & Ayarlar
-        TextSizeSlider.Value = Math.Clamp(s.Style.FontSize, TextSizeSlider.Minimum, TextSizeSlider.Maximum);
-        TextSizeLabel.Text = $"{Math.Round(TextSizeSlider.Value)} px";
-
-        BackgroundSlider.Value = Math.Clamp(s.Style.Background, BackgroundSlider.Minimum, BackgroundSlider.Maximum);
-        BackgroundLabel.Text = $"%{Math.Round(BackgroundSlider.Value)}";
-
-        BottomPercentSlider.Value = Math.Clamp(s.Style.BottomPercent, BottomPercentSlider.Minimum, BottomPercentSlider.Maximum);
-        BottomPercentLabel.Text = $"%{Math.Round(BottomPercentSlider.Value)}";
-
+        LoadStyleControls();
         ShowPcBar((s.PcBar ?? new()).Normalized());
-
-        // Renk
-        selectedColor = s.Style.TextColor == SubtitleTextColor.Yellow ? "#FFE600" : "#FFFFFF";
-        UpdateColorSelection();
 
         // Kırpma Alanı (CropRegion)
         CropTopSlider.Value = s.Region.Top;
@@ -186,21 +173,9 @@ public partial class MainView : UserControl
         CropRightLabel.Text = $"%{Math.Round(s.Region.Right * 100)}";
 
         // Checkboxlar
-        BoldCheck.IsChecked = s.Style.Bold;
-        SpeakerColorCheck.IsChecked = s.Style.SpeakerColor;
         SharePoolCheck.IsChecked = s.SharePool;
         DubbingCheck.IsChecked = s.DubbingEnabled;
         MutePcCheck.IsChecked = isMutePc;
-
-        // Yerleşim Dropdown
-        foreach (ComboBoxItem item in PlacementBox.Items)
-        {
-            if (string.Equals((string)item.Tag, s.Style.Placement.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                PlacementBox.SelectedItem = item;
-                break;
-            }
-        }
 
         ShowLanguages(s);
 
@@ -614,14 +589,22 @@ public partial class MainView : UserControl
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) "TV Görünümü" sekmesini çizebilsin diye.</summary>
     /// <summary>Altyazı Görünümü'nde TV ya da bilgisayar ekranı ayarları.</summary>
-    private void OnDisplayTarget(object sender, RoutedEventArgs e) => ShowDisplayTarget(DisplayTargetPc.IsChecked == true);
+    private void OnDisplayTarget(object sender, RoutedEventArgs e) =>
+        ShowDisplayTarget(DisplayTargetPc.IsChecked == true, obs: DisplayTargetObs.IsChecked == true);
 
-    private void ShowDisplayTarget(bool pc)
+    private void ShowDisplayTarget(bool pc, bool obs = false)
     {
         DisplayTargetPc.IsChecked = pc;
-        DisplayTargetTv.IsChecked = !pc;
+        DisplayTargetObs.IsChecked = obs && !pc;
+        DisplayTargetTv.IsChecked = !pc && !obs;
         DisplayTvPart.Visibility = pc ? Visibility.Collapsed : Visibility.Visible;
         DisplayPcPart.Visibility = pc ? Visibility.Visible : Visibility.Collapsed;
+        editingObs = obs && !pc;
+        ObsStylePart.Visibility = editingObs ? Visibility.Visible : Visibility.Collapsed;
+        ObsAddressHint.Text = Localizer.Current.Format("In OBS add a Browser source with the address %@ (1920 × 1080). The settings below apply only to OBS.", $"http://localhost:{controller.ServerPort}/obs");
+        PreviewTitle.Text = editingObs ? Localizer.Current["LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)"] : Localizer.Current["LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)"];
+        TestSubtitleButton.Content = editingObs ? Localizer.Current["Send a test subtitle"] : Localizer.Current["Send a test to the TV"];
+        LoadStyleControls();
     }
 
     /// <summary>Ekran görüntüsü aracı için: Altyazı Görünümü, bilgisayar ekranı ayarları.</summary>
@@ -629,6 +612,13 @@ public partial class MainView : UserControl
     {
         ShowDisplayTab();
         ShowDisplayTarget(pc: true);
+    }
+
+    /// <summary>Ekran görüntüsü aracı için: Altyazı Görünümü, OBS ayarları.</summary>
+    public void ShowDisplayObsTab()
+    {
+        ShowDisplayTab();
+        ShowDisplayTarget(pc: false, obs: true);
     }
 
     public void ShowDisplayTab()
@@ -905,6 +895,62 @@ public partial class MainView : UserControl
 
     // --- Tab 2: TV Görünümü & Renkler ---
 
+    /// <summary>Altyazı Görünümü'nde OBS sekmesi açık: aşağıdaki denetimler OBS'in ayrı görünümünü düzenler.</summary>
+    private bool editingObs;
+
+    /// <summary>Düzenlenen görünüm: TV'ninki ya da (OBS sekmesinde) OBS'inki; OBS'in ayrı görünümü yoksa TV'ninki.</summary>
+    private SubtitleStyle EditedStyle => editingObs ? controller.Settings.ObsStyle ?? controller.Settings.Style : controller.Settings.Style;
+
+    /// <summary>Görünüm değişikliği düzenlenen ekrana yazılır (OBS sekmesinde TV'ye dokunmaz) ve hemen gönderilir.</summary>
+    private void EditStyle(Func<SubtitleStyle, SubtitleStyle> change)
+    {
+        var s = controller.Settings;
+        controller.Settings = editingObs ? s with { ObsStyle = change(s.ObsStyle ?? s.Style) } : s with { Style = change(s.Style) };
+        controller.SyncStyle();
+        UpdateTvPreview();
+    }
+
+    /// <summary>Görünüm denetimlerini düzenlenen görünümle doldurur (ayar yazmadan).</summary>
+    private void LoadStyleControls()
+    {
+        var was = loading;
+        loading = true;
+        var st = EditedStyle;
+        TextSizeSlider.Value = Math.Clamp(st.FontSize, TextSizeSlider.Minimum, TextSizeSlider.Maximum);
+        TextSizeLabel.Text = $"{st.FontSize} px";
+        BackgroundSlider.Value = Math.Clamp(st.Background, BackgroundSlider.Minimum, BackgroundSlider.Maximum);
+        BackgroundLabel.Text = $"%{st.Background}";
+        BottomPercentSlider.Value = Math.Clamp(st.BottomPercent, BottomPercentSlider.Minimum, BottomPercentSlider.Maximum);
+        BottomPercentLabel.Text = $"%{st.BottomPercent}";
+        selectedColor = st.TextColor.Hex();
+        UpdateColorSelection();
+        BoldCheck.IsChecked = st.Bold;
+        SpeakerColorCheck.IsChecked = st.SpeakerColor;
+        foreach (ComboBoxItem item in PlacementBox.Items)
+        {
+            if (string.Equals((string)item.Tag, st.Placement.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                PlacementBox.SelectedItem = item;
+                break;
+            }
+        }
+        // OBS sekmesi: "TV ile aynı" açıkken denetimler TV'nin değerlerini gösterir, değiştirilemez
+        ObsSameCheck.IsChecked = controller.Settings.ObsStyle is null;
+        StyleControls.IsEnabled = !editingObs || controller.Settings.ObsStyle is not null;
+        loading = was;
+        UpdateTvPreview();
+    }
+
+    private void OnObsSame(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        var s = controller.Settings;
+        // Kapatınca OBS, TV'nin o anki görünümüyle başlar; açınca yine TV'yi izler
+        controller.Settings = s with { ObsStyle = ObsSameCheck.IsChecked == true ? null : s.ObsStyle ?? s.Style };
+        controller.SyncStyle();
+        LoadStyleControls();
+    }
+
     private void OnColorWhite(object sender, RoutedEventArgs e) => SelectColor("#FFFFFF");
     private void OnColorYellow(object sender, RoutedEventArgs e) => SelectColor("#FFE600");
     private void OnColorCyan(object sender, RoutedEventArgs e) => SelectColor("#38BDF8");
@@ -913,16 +959,12 @@ public partial class MainView : UserControl
 
     private void SelectColor(string hex)
     {
+        if (!StyleControls.IsEnabled) return;
         selectedColor = hex;
         UpdateColorSelection();
 
-        var textColor = hex == "#FFE600" ? SubtitleTextColor.Yellow : SubtitleTextColor.White;
-        controller.Settings = controller.Settings with
-        {
-            Style = controller.Settings.Style with { TextColor = textColor }
-        };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        var textColor = Enum.GetValues<SubtitleTextColor>().FirstOrDefault(c => c.Hex() == hex);
+        EditStyle(st => st with { TextColor = textColor });
     }
 
     private void UpdateColorSelection()
@@ -939,9 +981,7 @@ public partial class MainView : UserControl
         if (loading) return;
         var val = (int)Math.Round(e.NewValue);
         TextSizeLabel.Text = $"{val} px";
-        controller.Settings = controller.Settings with { Style = controller.Settings.Style with { FontSize = val } };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        EditStyle(st => st with { FontSize = val });
     }
 
     private void OnBackground(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -949,9 +989,7 @@ public partial class MainView : UserControl
         if (loading) return;
         var val = (int)Math.Round(e.NewValue);
         BackgroundLabel.Text = $"%{val}";
-        controller.Settings = controller.Settings with { Style = controller.Settings.Style with { Background = val } };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        EditStyle(st => st with { Background = val });
     }
 
     private void OnBottomPercent(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -959,9 +997,7 @@ public partial class MainView : UserControl
         if (loading) return;
         var val = (int)Math.Round(e.NewValue);
         BottomPercentLabel.Text = $"%{val}";
-        controller.Settings = controller.Settings with { Style = controller.Settings.Style with { BottomPercent = val } };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        EditStyle(st => st with { BottomPercent = val });
     }
 
     private void OnPlacement(object sender, SelectionChangedEventArgs e)
@@ -969,9 +1005,7 @@ public partial class MainView : UserControl
         if (loading || PlacementBox.SelectedItem is not ComboBoxItem item) return;
         if (Enum.TryParse<SubtitlePlacement>((string)item.Tag, true, out var placement))
         {
-            controller.Settings = controller.Settings with { Style = controller.Settings.Style with { Placement = placement } };
-            controller.SyncStyle();
-            UpdateTvPreview();
+            EditStyle(st => st with { Placement = placement });
         }
     }
 
@@ -1054,9 +1088,7 @@ public partial class MainView : UserControl
     private void OnBold(object sender, RoutedEventArgs e)
     {
         if (loading) return;
-        controller.Settings = controller.Settings with { Style = controller.Settings.Style with { Bold = BoldCheck.IsChecked == true } };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        EditStyle(st => st with { Bold = BoldCheck.IsChecked == true });
     }
 
     private void OnSharePool(object sender, RoutedEventArgs e)
@@ -1068,9 +1100,7 @@ public partial class MainView : UserControl
     private void OnSpeakerColor(object sender, RoutedEventArgs e)
     {
         if (loading) return;
-        controller.Settings = controller.Settings with { Style = controller.Settings.Style with { SpeakerColor = SpeakerColorCheck.IsChecked == true } };
-        controller.SyncStyle();
-        UpdateTvPreview();
+        EditStyle(st => st with { SpeakerColor = SpeakerColorCheck.IsChecked == true });
     }
 
     private void OnDubbing(object sender, RoutedEventArgs e)
@@ -1304,8 +1334,12 @@ public partial class MainView : UserControl
         DesktopSubtitleOverlay.StartDragMode();
     }
 
+    /// <summary>Anahtar kod tarafından eşitleniyor: kullanıcı seçimi değil, ayar yazılmaz.</summary>
+    private bool syncingOverlay;
+
     private void OnDesktopOverlayToggle(object sender, RoutedEventArgs e)
     {
+        if (syncingOverlay || loading) return;
         if (sender is CheckBox cb)
         {
             var isEnabled = cb.IsChecked == true;
@@ -1319,7 +1353,10 @@ public partial class MainView : UserControl
     /// <summary>Bilgisayar ekranındaki altyazı başka yerden açılıp kapandıysa (kısayol, ilk açılış) anahtar da onu gösterir.</summary>
     private void UpdateOverlayStatusUi(bool enabled)
     {
-        if (DesktopOverlayCheck != null && DesktopOverlayCheck.IsChecked != enabled) DesktopOverlayCheck.IsChecked = enabled;
+        if (DesktopOverlayCheck == null || DesktopOverlayCheck.IsChecked == enabled) return;
+        syncingOverlay = true;
+        DesktopOverlayCheck.IsChecked = enabled;
+        syncingOverlay = false;
     }
 
     // --- Tab 3: Modeller ---
@@ -2009,7 +2046,11 @@ public partial class MainView : UserControl
             // Listede seçili görünen, kullanılan olsun: ayarda hedef yoksa ya da yakalama kartı kaynağında kayıtlı hedef
             // (ör. artık açık olmayan Elgato uygulaması penceresi) listede bulunamadıysa seçilen öğe kaydedilir. Eskiden
             // liste kartı seçili gösterip ayarda eski pencere kalıyordu; görüntü hiç gelmiyordu.
-            if (toSelectMain?.Tag is string defTarget && defTarget != currentTarget &&
+            // Seçilmiş yakalama aygıtı ya da OBS kaynağı o an listede yoksa (kart takılı değil, OBS kapalı) seçim korunur:
+            // eskiden açılışta başka aygıtla (ör. web kamerası) değiştirilip kaydediliyordu.
+            var chosenDevice = currentTarget is { } chosen &&
+                               (chosen.StartsWith(CaptureDeviceStreamSession.Prefix, StringComparison.Ordinal) || chosen.StartsWith(ObsStreamSession.Prefix, StringComparison.Ordinal));
+            if (toSelectMain?.Tag is string defTarget && defTarget != currentTarget && !chosenDevice &&
                 (string.IsNullOrEmpty(currentTarget) || controller.Settings.VideoSource == VideoSourceType.CaptureCard))
             {
                 SubtitleLog.Write($"görüntü kaynağı: kayıtlı hedef \"{currentTarget}\" listede yok, \"{defTarget}\" seçildi");

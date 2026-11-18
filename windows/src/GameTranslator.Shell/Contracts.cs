@@ -64,6 +64,8 @@ public sealed record UserSettings
     /// <summary>Serbest alan çevirisinin (Num 5) sonucu nerede gösterilir.</summary>
     public ResultTarget FreeAreaTarget { get; init; } = ResultTarget.Tv;
     public SubtitleStyle Style { get; init; } = new();
+    /// <summary>OBS katmanının ayrı görünümü; null ise TV'ninkiyle aynıdır (eski ayarlarda alan yoktur: görünüm değişmez).</summary>
+    public SubtitleStyle? ObsStyle { get; init; }
     /// <summary>Bilgisayar ekranında gösterilen altyazının arkasındaki barın görünümü (TV'ye gitmez).</summary>
     public PcBarSettings PcBar { get; init; } = new();
     public string SourceLanguage { get; init; } = "en";

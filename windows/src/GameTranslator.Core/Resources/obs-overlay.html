@@ -237,7 +237,8 @@
     var text = $('subtitle-text');
     var size = Number(fixed.size || style.fontSize);
     if (size > 0) { baseFontSize = size; text.style.fontSize = 'calc(' + size + ' * var(--u))'; }
-    if (TEXT_COLORS[style.textColor]) text.style.color = TEXT_COLORS[style.textColor];
+    if (/^#[0-9A-Fa-f]{6}$/.test(style.color || '')) text.style.color = style.color;
+    else if (TEXT_COLORS[style.textColor]) text.style.color = TEXT_COLORS[style.textColor];
     if (PLACEMENTS[style.placement]) placement = style.placement;
     if (typeof style.speakerColor === 'string') speakerColor = style.speakerColor;
     var bg = fixed.bg !== null ? Number(fixed.bg) : style.background;

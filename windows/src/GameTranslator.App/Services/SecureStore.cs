@@ -50,17 +50,37 @@ public sealed class SecureStore(string path)
 
     private JsonObject ReadAll()
     {
-        if (!File.Exists(path)) return [];
-        try
+        if (!File.Exists(path) && !File.Exists(path + ".bak")) return [];
+        // Ana dosya okunamazsa (yarım yazılmış, bozuk) son sağlam yedeğe dönülür; eskiden boş sayılıyor, ilk kayıtta
+        // da PS5 eşleşmesi, TV anahtarı ve hesap bilgisi tek anahtarla ezilip kayboluyordu.
+        foreach (var file in new[] { path, path + ".bak" })
         {
-            var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
-            return JsonNode.Parse(plain) as JsonObject ?? [];
+            if (TryRead(file) is { } all) return all;
         }
-        catch (Exception error) when (error is CryptographicException or JsonException)
+        // Başka kullanıcıdan kopyalanmış ya da bozulmuş dosya: kurulum baştan yapılır (bozuk dosya yine de saklanır).
+        try { if (File.Exists(path)) File.Copy(path, $"{path}.broken-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return [];
+    }
+
+    private static JsonObject? TryRead(string file)
+    {
+        for (var attempt = 1; File.Exists(file); attempt++)
         {
-            // Başka kullanıcıdan kopyalanmış ya da bozulmuş dosya: kurulum baştan yapılır.
-            return [];
+            try
+            {
+                var plain = ProtectedData.Unprotect(File.ReadAllBytes(file), Entropy, DataProtectionScope.CurrentUser);
+                return JsonNode.Parse(plain) as JsonObject;
+            }
+            catch (Exception error) when (error is CryptographicException or JsonException) { return null; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Dosya o an kilitli (virüs tarayıcı, kapanmakta olan eski sürüm): kısa aralıkla yeniden denenir
+                if (attempt >= 5) return null;
+                Thread.Sleep(150);
+            }
         }
+        return null;
     }
 
     private void WriteAll(JsonObject all)
@@ -69,7 +89,9 @@ public sealed class SecureStore(string path)
         var cipher = ProtectedData.Protect(Encoding.UTF8.GetBytes(all.ToJsonString()), Entropy, DataProtectionScope.CurrentUser);
         var temporary = path + ".tmp";
         File.WriteAllBytes(temporary, cipher);
-        File.Move(temporary, path, overwrite: true);
+        // Önceki sağlam hâl .bak olarak kalır
+        if (File.Exists(path)) File.Replace(temporary, path, path + ".bak", ignoreMetadataErrors: true);
+        else File.Move(temporary, path);
     }
 }
 

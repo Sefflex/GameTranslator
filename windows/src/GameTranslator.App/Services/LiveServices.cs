@@ -695,29 +695,18 @@ public sealed class DpapiAppStore : IAppStore
     public void Remove(string key) => SecureStore.Default.Remove(key);
 }
 
-/// <summary>Sıradan ayarlar: %LOCALAPPDATA%\GameTranslator\settings.json.</summary>
+/// <summary>Sıradan ayarlar: %LOCALAPPDATA%\GameTranslator\settings.json (okuma ve yazma <see cref="SettingsFile"/>'da).</summary>
 public sealed class FileSettingsStore : ISettingsStore
 {
-    private static readonly string FilePath = Path.Combine(AppPaths.Data, "settings.json");
+    private readonly SettingsFile file = new(Path.Combine(AppPaths.Data, "settings.json"), SubtitleLog.Write);
 
-    public UserSettings Load()
-    {
-        // Yeni kurulum (ayar dosyası yok): çeviri dili Windows'un diline göre (listede yoksa İngilizce). Var olan ayar
-        // dosyası olduğu gibi okunur; içinde çeviri dili yoksa Türkçe kalır (eski sürümlerin davranışı).
-        if (!File.Exists(FilePath)) return FirstRun();
-        try { return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(FilePath)) ?? new UserSettings(); }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { return new UserSettings(); }
-    }
+    public UserSettings Load() => file.Load() ?? FirstRun();
 
     /// <summary>İlk açılışın ayarları (sistem diline göre çeviri dili).</summary>
     public static UserSettings FirstRun(System.Globalization.CultureInfo? culture = null) =>
         new() { TargetLanguage = Languages.DefaultTarget(culture ?? System.Globalization.CultureInfo.CurrentUICulture) };
 
-    public void Save(UserSettings settings)
-    {
-        Directory.CreateDirectory(AppPaths.Data);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings));
-    }
+    public void Save(UserSettings settings) => file.Save(settings);
 }
 
 public sealed class WindowsSleepGuard : ISleepGuard

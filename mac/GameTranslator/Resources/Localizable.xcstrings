@@ -19418,6 +19418,102 @@
           }
         }
       }
+    },
+    "Same as the TV": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as the TV"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV ile aynı"
+          }
+        }
+      }
+    },
+    "When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açıkken OBS'teki altyazı TV'dekinin aynısıdır. Kapatınca OBS'e ayrı görünüm verebilirsin; TV etkilenmez."
+          }
+        }
+      }
+    },
+    "In OBS add a Browser source with the address %@ (1920 × 1080). The settings below apply only to OBS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In OBS add a Browser source with the address %@ (1920 × 1080). The settings below apply only to OBS."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OBS'te Tarayıcı kaynağı ekle, adres: %@ (1920 × 1080). Aşağıdaki ayarlar yalnız OBS'i etkiler."
+          }
+        }
+      }
+    },
+    "LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CANLI OBS ÖNİZLEMESİ (ÇEVİRİNİN GÖRÜNDÜĞÜ YER)"
+          }
+        }
+      }
+    },
+    "The TV, OBS and the computer screen each have their own settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV, OBS and the computer screen each have their own settings."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV, OBS ve bilgisayar ekranının ayarları ayrıdır."
+          }
+        }
+      }
+    },
+    "Send a test subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a test subtitle"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deneme altyazısı gönder"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

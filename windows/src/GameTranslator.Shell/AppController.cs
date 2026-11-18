@@ -341,7 +341,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             if (!Set(ref settings, value)) return;
             settingsStore.Save(value);
             if (old.SharePool != value.SharePool) services.Pool?.SetEnabled(value.SharePool);
-            server.SendStyle(value.Style);
+            server.SendStyle(value.Style, value.ObsStyle);
             if (old.Dubbing != value.Dubbing) DubbingSettingsChanged(old.Dubbing);
             if (isRunning && (old.SourceLanguage != value.SourceLanguage || old.TargetLanguage != value.TargetLanguage
                               || old.OnlineTranslation != value.OnlineTranslation || old.Engine != value.Engine || old.UseGpu != value.UseGpu))
@@ -786,12 +786,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     public void SyncStyle()
     {
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
     }
 
     public void SendTestSubtitle()
     {
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
         // Oyunda henüz altyazı görülmediyse altyazı bölgesinin altına yakın tipik bir yer kullanılır.
         var region = settings.Region;
         var box = lastSubtitleBox ?? new TextBox(0.3, region.Bottom - 0.1, 0.7, region.Bottom - 0.03);
@@ -815,7 +815,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.Clear();
             post(() => SubtitlesCleared?.Invoke());
         }
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
         server.SendSubtitle(text[pause ? "Subtitle translation paused" : "Subtitle translation resumed"], 1800);
     }
 
@@ -882,7 +882,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 var message = text["No text found in this area."];
                 if (toTv)
                 {
-                    server.SendStyle(settings.Style);
+                    server.SendStyle(settings.Style, settings.ObsStyle);
                     server.SendSubtitle(message, 2500, new TextBox(region.Left, region.Top, region.Right, region.Bottom));
                 }
                 if (toPcPopup) post(() => PcResultReady?.Invoke(message, 2500));
@@ -891,7 +891,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             var milliseconds = RegionTranslation.DisplayMilliseconds(result.Translation);
             if (toTv)
             {
-                server.SendStyle(settings.Style);
+                server.SendStyle(settings.Style, settings.ObsStyle);
                 server.SendSubtitle(result.Translation, milliseconds, result.Box, result.Structured);
             }
             post(() =>
@@ -936,7 +936,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
         using var work = new CancellationTokenSource();
         screenWork = work;
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
         server.SendSubtitle(text["Translating the screen…"], 2500);
         try
         {
@@ -1035,7 +1035,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             RefreshTranslatorStatus();
             try { await StartServerAsync(); } catch { /* port açılamadıysa TV durumu "bekleniyor" kalır */ }
-            server.SendStyle(settings.Style);
+            server.SendStyle(settings.Style, settings.ObsStyle);
             SubtitlesPaused = false;
             MakePipeline();
             if (DubbingActive) MakeDubber()?.Prepare();
