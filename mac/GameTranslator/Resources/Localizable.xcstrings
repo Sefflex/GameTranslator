@@ -19098,6 +19098,86 @@
           }
         }
       }
+    },
+    "Local model (on this computer, offline)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local model (on this computer, offline)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel model (bu bilgisayarda, internetsiz)"
+          }
+        }
+      }
+    },
+    "Translates on this computer without internet and without a quota. The model runs on the processor (CTranslate2) and is downloaded once (475 MB); until it is ready, the free online translation is used.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translates on this computer without internet and without a quota. The model runs on the processor (CTranslate2) and is downloaded once (475 MB); until it is ready, the free online translation is used."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bilgisayarda internetsiz ve kotasız çevirir. Model işlemcide çalışır (CTranslate2) ve bir kez iner (475 MB); hazır olana kadar ücretsiz çevrimiçi çeviri kullanılır."
+          }
+        }
+      }
+    },
+    "Fast engine ready (CTranslate2, on the processor)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast engine ready (CTranslate2, on the processor)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı motor hazır (CTranslate2, işlemcide)"
+          }
+        }
+      }
+    },
+    "Old engine (ONNX) in use; the fast model is downloaded in the background and used after the app restarts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old engine (ONNX) in use; the fast model is downloaded in the background and used after the app restarts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eski motor (ONNX) kullanılıyor; hızlı model arka planda iniyor, uygulama yeniden açılınca kullanılacak"
+          }
+        }
+      }
+    },
+    "The model is not installed yet: lines are translated with the free online translation for now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model is not installed yet: lines are translated with the free online translation for now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model henüz kurulu değil: satırlar şimdilik ücretsiz çevrimiçi çeviriyle çevriliyor"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

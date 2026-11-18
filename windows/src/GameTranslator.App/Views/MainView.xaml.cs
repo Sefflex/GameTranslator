@@ -1379,8 +1379,22 @@ public partial class MainView : UserControl
         }
     }
 
+    /// <summary>Yerel modelin gerçek durumu: hızlı motor hazır mı, eski motor mu çalışıyor, model hiç yok mu.</summary>
+    private void UpdateLocalEngineStatus()
+    {
+        if (LocalEngineStatus == null) return;
+        var fast = GameTranslator.Translation.MarianTranslator.FastRuntimeAvailable &&
+                   new GameTranslator.Translation.Ct2ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr-ct2")).IsInstalled;
+        var old = new GameTranslator.Translation.ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr")).IsInstalled;
+        (LocalEngineStatus.Text, var brush) = fast ? (Localizer.Current["Fast engine ready (CTranslate2, on the processor)"], "successBrush")
+            : old ? (Localizer.Current["Old engine (ONNX) in use; the fast model is downloaded in the background and used after the app restarts"], "warningBrush")
+            : (Localizer.Current["The model is not installed yet: lines are translated with the free online translation for now"], "textTertiaryBrush");
+        LocalEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
+    }
+
     private void UpdateModelSelectionUi()
     {
+        UpdateLocalEngineStatus();
         if (BorderDirectMl == null || BorderGemini == null || BorderDeepL == null) return;
 
         var prevLoading = loading;
