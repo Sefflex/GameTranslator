@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:GameTranslator.App.Controls"
+             xmlns:s="clr-namespace:GameTranslator.App.Views.Steps"
              xmlns:t="clr-namespace:GameTranslator.App.Theme"
              Background="Transparent" Foreground="{DynamicResource textPrimaryBrush}">
     <UserControl.Resources>
@@ -497,6 +498,10 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                    <!-- TV uygulamasının kurulumu (geliştirici modu, Samsung girişi, TV'de onay, hatalar); yapılacak bir şey
+                         yoksa görünmez. Eskiden yalnız artık açılmayan Ayarlar penceresindeydi: kurulum arka planda sürüyor ama
+                         aşamaları ve hataları hiçbir yerde görünmüyordu. -->
+                    <s:TvAppCard Margin="0,14,0,0" />
                 </StackPanel>
 
                 <!-- ==================== ADIM 4: HAZIR ==================== -->

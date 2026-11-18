@@ -80,6 +80,19 @@ public static class ScreenRenderer
                     return v;
                 }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-giris-{suffix}-{language}.png"));
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}-{language}.png"));
+                // TV uygulaması kurulum kartı (geliştirici modu kapalı): yeni tasarımda nasıl durduğu
+                Save(() =>
+                {
+                    var c = Demo(OnboardingStep.Done);
+                    var card = new Views.Steps.TvAppCard { DataContext = c, Width = 560 };
+                    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    typeof(Views.Steps.TvAppCard).GetField("controller", flags)!.SetValue(card, c);
+                    var show = typeof(Views.Steps.TvAppCard).GetMethod("Show", flags)!;
+                    show.Invoke(card, [new TvAppState(TvAppKind.DevModeOff)]);
+                    // Kart yüklenince kendi durumunu yeniden okur (örnekte bilinmiyor, gizlenir); örnek durum ondan sonra verilir
+                    card.Loaded += (_, _) => show.Invoke(card, [new TvAppState(TvAppKind.DevModeOff)]);
+                    return card;
+                }, 600, 420, Path.Combine(folder, $"tv-kart-{suffix}-{language}.png"));
                 // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
                 Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}-{language}.png"));
                 Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}-{language}.png"));

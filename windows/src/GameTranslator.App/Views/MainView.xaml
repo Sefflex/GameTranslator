@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:GameTranslator.App.Controls"
+             xmlns:s="clr-namespace:GameTranslator.App.Views.Steps"
              xmlns:t="clr-namespace:GameTranslator.App.Theme"
              xmlns:local="clr-namespace:GameTranslator.App.Views"
              Background="Transparent" Foreground="{DynamicResource textPrimaryBrush}">
@@ -689,6 +690,9 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <!-- TV uygulamasının kurulumu: yapılacak bir şey yoksa görünmez -->
+                        <s:TvAppCard Margin="0,0,0,16" />
 
                         <!-- Okuma alanı kısayolu ve canlı önizleme -->
                         <TextBlock Text="{t:T 'Game picture'}" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
