@@ -17,6 +17,8 @@ scripts/bin/*.exe
 *.tar.gz
 *.log
 *.txt
+# Yerel çevirinin sabit sürümlü Python paketleri (scripts/prepare-ct2-runtime.py kullanır)
+!windows/ct2/requirements.txt
 chiaki/
 dotnet-install.ps1
 
