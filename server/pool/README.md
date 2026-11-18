@@ -7,9 +7,20 @@ Windows uygulaması pakette bulunmayan İngilizce altyazı satırlarını CouchS
 | Uç | Ne yapar |
 |---|---|
 | `POST /v1/lines` | Uygulamanın gönderdiği satırlar (CouchSubs havuzuyla aynı biçim; en çok 200 satır, kurulum başına saatte 60 gönderim) |
-| `GET /v1/stats` | Toplam satır, doğrulanmış satır (en az iki kurulumdan gelen) ve kurulum sayısı |
-| `GET /v1/games` | Oyunlara göre satır sayıları (`Authorization: Bearer <ADMIN_TOKEN>`) |
-| `GET /v1/export?game=<ad>&min=<kurulum>&after=<anahtar>` | Bir oyunun satırları, 5000'lik sayfalarla (anahtar gerekir) |
+| `GET /v1/stats` | Gelen satır (tekrarlar dahil), gönderim ve kurulum sayısı (10 dakikada bir yenilenir) |
+| `GET /v1/batches?after=<id>&limit=<n>` | Ham gönderimler, sırayla (`Authorization: Bearer <ADMIN_TOKEN>`) |
+
+Ücretsiz plana sığmak için (D1: günde 100.000 satır yazma) sunucu satırları birleştirmez: her gönderim olduğu gibi
+tek satır olarak saklanır, gönderim başına 2 yazma tutar. Tekrarları ayıklamak, doğrulamak (en az iki kurulumdan gelen
+satır) ve oyunlara ayırmak yerelde yapılır:
+
+```sh
+node tools/pool.mjs pull                                  # yeni gönderimleri data/pool.sqlite'a çeker
+node tools/pool.mjs games                                 # oyunlara göre satır / doğrulanmış satır
+node tools/pool.mjs export "Grand Theft Auto VI" --min 2  # oyunun satırları (JSON)
+```
+
+Anahtar `POOL_ADMIN_TOKEN` ortam değişkeninden ya da ev klasöründeki `gametranslator-pool-admin.txt`'den okunur.
 
 Kurulum ve güncelleme (`C:\dev\node` ya da PATH'teki Node.js ile):
 

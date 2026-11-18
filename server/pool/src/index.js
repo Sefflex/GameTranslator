@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // GameTranslator altyazı havuzu: CouchSubs havuzuyla aynı istek biçimi (POST /v1/lines, GET /v1/stats), ayrıca
-// paket hazırlamak için anahtarla korunan oyun dökümü (GET /v1/games, GET /v1/export).
+// yerel araç için anahtarla korunan gönderim dökümü (GET /v1/batches). Ayıklama ve oyunlara ayırma tools/pool.mjs'te.
 
 const MAX_BODY = 512 * 1024;
 const MAX_LINES = 200;
@@ -23,8 +23,7 @@ export default {
       if (url.pathname === '/' && request.method === 'GET') return new Response('GameTranslator subtitle pool');
       if (url.pathname === '/v1/lines' && request.method === 'POST') return await receive(request, env);
       if (url.pathname === '/v1/stats' && request.method === 'GET') return await stats(env);
-      if (url.pathname === '/v1/games' && request.method === 'GET') return authorized(request, env) ? await games(env) : json({ error: 'unauthorized' }, 401);
-      if (url.pathname === '/v1/export' && request.method === 'GET') return authorized(request, env) ? await exportLines(url, env) : json({ error: 'unauthorized' }, 401);
+      if (url.pathname === '/v1/batches' && request.method === 'GET') return authorized(request, env) ? await batches(url, env) : json({ error: 'unauthorized' }, 401);
       return json({ error: 'not_found' }, 404);
     } catch (error) {
       console.error(error);
@@ -86,54 +85,34 @@ async function receive(request, env) {
     return json({ error: 'rate_limited' }, 429, { 'retry-after': String(Math.max(60, retry)) });
   }
 
-  // Bütün satırlar tek JSON parametresiyle gider (D1'de bağlı parametre sayısı sınırlı)
-  const payload = JSON.stringify(lines);
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO lines (key, text, first_seen, received_at, installs)
-       SELECT j.value ->> 'key', j.value ->> 'text', ?2, ?2, 0 FROM json_each(?1) j WHERE true
-       ON CONFLICT (key) DO NOTHING`).bind(payload, iso),
-    env.DB.prepare(
-      `INSERT OR IGNORE INTO line_installs (key, install)
-       SELECT j.value ->> 'key', ?2 FROM json_each(?1) j`).bind(payload, install),
-    env.DB.prepare(
-      `UPDATE lines SET installs = (SELECT COUNT(*) FROM line_installs li WHERE li.key = lines.key)
-       WHERE key IN (SELECT j.value ->> 'key' FROM json_each(?1) j)`).bind(payload),
-    env.DB.prepare(
-      `INSERT INTO line_games (key, game, title_id, count)
-       SELECT j.value ->> 'key', j.value ->> 'game', j.value ->> 'titleId', 1 FROM json_each(?1) j
-       WHERE j.value ->> 'game' IS NOT NULL
-       ON CONFLICT (key, game) DO UPDATE SET count = line_games.count + 1,
-         title_id = COALESCE(excluded.title_id, line_games.title_id)`).bind(payload),
-  ]);
+  // Gönderim olduğu gibi tek satır olarak saklanır: ücretsiz planda günde 100.000 satır yazılabilir, satır satır
+  // birleştirmek (satır, kurulum, oyun tabloları ve indeksleri) satır başına ~10 yazma tutuyordu. Ayıklama yerelde.
+  await env.DB.prepare(`INSERT INTO batches (install, app, received_at, lines) VALUES (?1, ?2, ?3, ?4)`)
+    .bind(install, app, iso, JSON.stringify(lines)).run();
   return json({ accepted: lines.length });
 }
 
+// Sayım bütün gönderimleri okur; okuma sınırı (günde 5 milyon satır) için isolate başına 10 dakika saklanır
+let statsCache = null;
+
 async function stats(env) {
-  const row = await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM lines) AS lines,
-            (SELECT COUNT(*) FROM lines WHERE installs >= 2) AS confirmed,
-            (SELECT COUNT(*) FROM installs) AS installs`).first();
-  return json({ lines: row.lines, confirmed: row.confirmed, installs: row.installs }, 200, { 'cache-control': 'public, max-age=60' });
+  if (!statsCache || Date.now() - statsCache.at > 600_000) {
+    const row = await env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM batches) AS batches,
+              (SELECT COALESCE(SUM(json_array_length(lines)), 0) FROM batches) AS received,
+              (SELECT COUNT(*) FROM installs) AS installs`).first();
+    statsCache = { at: Date.now(), body: { received: row.received, batches: row.batches, installs: row.installs } };
+  }
+  return json(statsCache.body, 200, { 'cache-control': 'public, max-age=600' });
 }
 
-async function games(env) {
+// Yerel araç (tools/pool.mjs) için: id'si after'dan büyük gönderimler, sırayla
+async function batches(url, env) {
+  const after = Math.max(0, Math.floor(Number(url.searchParams.get('after')) || 0));
+  const limit = Math.max(1, Math.min(200, Math.floor(Number(url.searchParams.get('limit')) || 100)));
   const { results } = await env.DB.prepare(
-    `SELECT g.game, MAX(g.title_id) AS titleId, COUNT(*) AS lines, SUM(CASE WHEN l.installs >= 2 THEN 1 ELSE 0 END) AS confirmed
-     FROM line_games g JOIN lines l ON l.key = g.key
-     GROUP BY g.game ORDER BY lines DESC LIMIT 500`).all();
-  return json({ games: results });
-}
-
-async function exportLines(url, env) {
-  const game = clean(url.searchParams.get('game'), MAX_GAME);
-  if (!game) return json({ error: 'game_required' }, 400);
-  const min = Math.max(1, Math.min(100, Number(url.searchParams.get('min')) || 1));
-  const after = clean(url.searchParams.get('after'), MAX_KEY);
-  const { results } = await env.DB.prepare(
-    `SELECT l.key, l.text, l.installs, l.first_seen AS firstSeen, g.count AS seen
-     FROM line_games g JOIN lines l ON l.key = g.key
-     WHERE g.game = ?1 AND l.installs >= ?2 AND l.key > ?3
-     ORDER BY l.key LIMIT 5000`).bind(game, min, after).all();
-  return json({ game, lines: results, next: results.length === 5000 ? results[results.length - 1].key : null });
+    `SELECT id, install, app, received_at AS receivedAt, lines FROM batches WHERE id > ?1 ORDER BY id LIMIT ?2`)
+    .bind(after, limit).all();
+  const list = results.map(row => ({ ...row, lines: JSON.parse(row.lines) }));
+  return json({ batches: list, next: list.length === limit ? list[list.length - 1].id : null });
 }
