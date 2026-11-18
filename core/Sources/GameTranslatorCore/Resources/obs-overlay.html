@@ -1,86 +1,262 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- GameTranslator OBS katmanı: OBS'de "Tarayıcı kaynağı" olarak eklenir, Türkçe altyazıyı şeffaf zemin üstünde gösterir.
-     Mac ve Windows uygulaması bu dosyayı /obs adresinden verir (aynı dosya). Adres parametreleri:
-     ?size=48 (yazı boyu, 1080p'de piksel), ?bottom=8 (alttan uzaklık, %), ?bg=60 (zemin koyuluğu, 0-100). -->
+     Görünüm TV uygulamasıyla (tv/webos) aynıdır: aynı ölçüler, aynı yerleşimler (sabit, örtme, üstünde, altında), örtmede
+     çeviri oyunun altyazısının alanına sığdırılır, konuşmacı adı renklenir, "temizle" gelince yazı okunacak kadar kalır.
+     Ölçüler 1080p'ye göredir; kaynak 720p ise orantılı küçülür. Mac ve Windows uygulaması bu dosyayı /obs adresinden verir.
+     Adres parametreleri (ayarları ezer): ?size=48 (yazı boyu, 1080p'de piksel), ?bottom=8 (alttan uzaklık, %), ?bg=60 (zemin koyuluğu, 0-100). -->
 <html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GameTranslator Overlay</title>
+<title>GameTranslator OBS</title>
 <style>
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-  #line {
-    position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%);
-    max-width: 84vw; padding: 0.25em 0.6em; border-radius: 0.3em;
-    font: 600 4.4vh/1.3 -apple-system, "Segoe UI", system-ui, sans-serif;
-    color: #fff; text-align: center; white-space: pre-line;
-    text-shadow: 0 0 0.12em #000, 0 0.06em 0.12em #000;
-    background: rgba(0, 0, 0, 0.6);
-    opacity: 0; transition: opacity 0.15s;
+  :root { --u: calc(100vh / 1080); }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; color: #fff;
+    font-family: "Segoe UI", -apple-system, system-ui, Arial, sans-serif; }
+  #subtitle { position: absolute; left: 4%; right: 4%; bottom: 7%; text-align: center; z-index: 10; }
+  #subtitle.hidden { visibility: hidden; }
+  /* "Üstünü örtsün" yerleşiminde oyundaki İngilizce altyazıyı kapatan zemin */
+  #subtitle-cover { position: absolute; z-index: 9; border-radius: calc(10 * var(--u)); background: rgb(10, 10, 12); }
+  #subtitle-cover.hidden { display: none; }
+  #subtitle-text {
+    display: inline-block;
+    padding: calc(10 * var(--u)) calc(26 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: rgba(0, 0, 0, 0.72);
+    font-size: calc(46 * var(--u));
+    line-height: 1.3;
+    font-weight: 600;
+    text-shadow: 0 calc(2 * var(--u)) calc(4 * var(--u)) #000;
+    overflow-wrap: anywhere;
   }
-  #line.on { opacity: 1; }
-  /* İngilizce altyazının yeri biliniyorsa çeviri onu örter (TV'deki "örtme" ile aynı). */
-  #line.cover { transform: translate(-50%, -50%); }
 </style>
 </head>
 <body>
-<div id="line"></div>
+<div id="subtitle-cover" class="hidden"></div>
+<div id="subtitle" class="hidden"><span id="subtitle-text"></span></div>
 <script>
 (function () {
-  var line = document.getElementById('line');
+  function $(id) { return document.getElementById(id); }
   var params = new URLSearchParams(location.search);
   var fixed = { size: params.get('size'), bottom: params.get('bottom'), bg: params.get('bg') };
-  var timer = null;
-  var placement = 'cover';
-  var lastStyle = {};
+  var TEXT_COLORS = { white: '#FFFFFF', yellow: '#FFE135' };
+  var PLACEMENTS = { fixed: 1, cover: 1, above: 1, below: 1 };
+  var HOLD_MAX_MS = 6000;
+  var bottomPercent = 7, placement = 'fixed', speakerColor = '', baseFontSize = 46;
+  var currentBox = null, currentSource = null, currentLine = 0;
+  var fitted = false, coverBackground = '', holdUntil = 0, hideTimer = null;
 
-  function apply(style) {
-    style = style || {};
-    lastStyle = style;
-    var size = Number(fixed.size || style.fontSize);
-    if (size > 0) line.style.fontSize = (size / 10.8) + 'vh';
-    var bottom = Number(fixed.bottom || style.bottomPercent);
-    if (bottom >= 0 && bottom <= 85) line.style.bottom = bottom + '%';
-    var bg = fixed.bg !== null ? Number(fixed.bg) : style.background;
-    if (typeof bg === 'number' && !isNaN(bg)) line.style.background = 'rgba(0, 0, 0, ' + Math.max(0, Math.min(100, bg)) / 100 + ')';
-    if (typeof style.bold === 'boolean') line.style.fontWeight = style.bold ? '700' : '600';
-    if (style.placement) placement = style.placement;
+  // 1080p'deki piksel değerini kaynağın gerçek boyuna çevirir (TV uygulaması 1080p'de çizer).
+  function px(value) { return value * (window.innerHeight || 1080) / 1080; }
+
+  function validBox(box) {
+    if (!box || typeof box !== 'object') return null;
+    var left = Number(box.left), top = Number(box.top), right = Number(box.right), bottom = Number(box.bottom);
+    if (isNaN(left) || isNaN(top) || isNaN(right) || isNaN(bottom)) return null;
+    left = Math.max(0, Math.min(0.98, left));
+    right = Math.max(left + 0.01, Math.min(1.0, right));
+    top = Math.max(0, Math.min(0.98, top));
+    bottom = Math.max(top + 0.01, Math.min(1.0, bottom));
+    return { left: left, top: top, right: right, bottom: bottom };
   }
 
-  function hide() {
-    clearTimeout(timer);
-    line.className = '';
+  // Metin sağdan sola mı okunur (Arapça, Farsça, İbranice): harflerin çoğunluğuna bakılır. Uygulamadaki Languages.IsRtlText ile aynı kural.
+  function isRtl(text) {
+    var rtl = (text.match(/[֐-ࣿיִ-﷿ﹰ-﻿]/g) || []).length;
+    if (!rtl) return false;
+    var letters = (text.match(/[A-Za-zÀ-ɏͰ-ԯ぀-ヿ一-鿿가-힯]/g) || []).length;
+    return rtl >= letters;
   }
 
-  function show(text, duration, box) {
-    clearTimeout(timer);
-    line.textContent = text;
-    var cover = box && placement === 'cover' && !fixed.bottom;
-    if (cover) {
-      line.style.left = ((box.left + box.right) / 2 * 100) + '%';
-      line.style.top = ((box.top + box.bottom) / 2 * 100) + '%';
-      line.style.bottom = 'auto';
-      line.style.minWidth = ((box.right - box.left) * 100) + 'vw';
-      line.style.background = 'rgba(0, 0, 0, 0.97)';
-    } else {
-      line.style.left = '50%';
-      line.style.top = 'auto';
-      line.style.minWidth = '';
-      apply(lastStyle);
+  // Konuşmacı adları ("MARKOS: …") ayarlarda açıksa ayrı renkte yazılır (TV uygulamasıyla aynı kural).
+  var SPEAKER = /(^|[.!?…”"]\s+|\n)([A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*(?: [A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*){0,2}):(?=\s)/g;
+  function setSubtitleText(el, text, paragraphs) {
+    el.dir = isRtl(text) ? 'rtl' : 'ltr';
+    if (!speakerColor || paragraphs) { el.textContent = text; return; }
+    el.textContent = '';
+    var last = 0, match;
+    SPEAKER.lastIndex = 0;
+    while ((match = SPEAKER.exec(text)) !== null) {
+      var nameStart = match.index + match[1].length;
+      if (nameStart > last) el.appendChild(document.createTextNode(text.slice(last, nameStart)));
+      var name = document.createElement('span');
+      name.style.color = speakerColor;
+      name.textContent = match[2] + ':';
+      el.appendChild(name);
+      last = SPEAKER.lastIndex;
     }
-    line.className = text ? (cover ? 'on cover' : 'on') : '';
-    timer = setTimeout(hide, Math.max(1000, duration || 8000));
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
   }
 
-  apply({});
+  function showSubtitle(text, duration, box, paragraphs, source, line) {
+    if (!text) return hideSubtitle();
+    currentSource = paragraphs ? null : validBox(source);
+    currentLine = typeof line === 'number' && line > 0 ? line : 0;
+    holdUntil = Date.now() + Math.min(HOLD_MAX_MS, 2000 + text.length * 60);
+    currentBox = validBox(box);
+    var el = $('subtitle-text');
+    setSubtitleText(el, text, paragraphs);
+    el.style.whiteSpace = paragraphs ? 'pre-line' : '';
+    el.style.textAlign = paragraphs ? (isRtl(text) ? 'right' : 'left') : '';
+    $('subtitle').className = '';
+    layout();
+    clearTimeout(hideTimer);
+    var ms = duration > 0 ? Math.max(1000, duration) : Math.min(8000, 2000 + text.length * 60);
+    hideTimer = setTimeout(hideSubtitle, ms);
+  }
+
+  function hideSubtitle() {
+    clearTimeout(hideTimer);
+    $('subtitle').className = 'hidden';
+    $('subtitle-cover').className = 'hidden';
+  }
+
+  // "Temizle": yazı okunacak kadar görünmediyse kalan süre dolunca kaldırılır (TV'deki gibi).
+  function onClear() {
+    var left = holdUntil - Date.now();
+    if (left <= 0 || $('subtitle').className === 'hidden') return hideSubtitle();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideSubtitle, left);
+  }
+
+  // Altyazıyı seçilen yerleşime göre konumlar. İngilizce altyazının yeri bilinmiyorsa sabit yükseklik kullanılır.
+  function layout() {
+    var el = $('subtitle');
+    var cover = $('subtitle-cover');
+    var box = placement === 'fixed' || fixed.bottom ? null : currentBox;
+    el.style.left = '4%';
+    el.style.right = '4%';
+    el.style.top = 'auto';
+    el.style.bottom = Math.max(2, Math.min(88, bottomPercent)) + '%';
+    el.style.transform = 'none';
+    cover.className = 'hidden';
+    unfit();
+    if (!box || el.className === 'hidden') return;
+
+    var mode = placement;
+    if (mode === 'below' && box.bottom > 0.88) mode = 'above';
+    if (mode === 'above' && box.top < 0.12) mode = 'below';
+
+    if (mode === 'cover' && currentSource) {
+      fitToSource(el, cover, currentSource);
+    } else if (mode === 'cover') {
+      var cLeft = Math.max(0.01, box.left - 0.02), cTop = Math.max(0.01, box.top - 0.015);
+      var cRight = Math.min(0.99, box.right + 0.02), cBottom = Math.min(0.99, box.bottom + 0.015);
+      cover.style.left = (cLeft * 100).toFixed(2) + '%';
+      cover.style.top = (cTop * 100).toFixed(2) + '%';
+      cover.style.width = ((cRight - cLeft) * 100).toFixed(2) + '%';
+      cover.style.height = ((cBottom - cTop) * 100).toFixed(2) + '%';
+      cover.className = '';
+      var centerBottom = (1.0 - (box.top + box.bottom) / 2.0) * 100.0;
+      el.style.bottom = Math.max(2, Math.min(92, centerBottom)).toFixed(2) + '%';
+      el.style.transform = 'translateY(50%)';
+    } else if (mode === 'above') {
+      el.style.bottom = Math.max(5, Math.min(94, (1.0 - box.top) * 100.0 + 1.5)).toFixed(2) + '%';
+    } else if (mode === 'below') {
+      el.style.bottom = 'auto';
+      el.style.top = Math.max(5, Math.min(94, box.bottom * 100.0 + 1.5)).toFixed(2) + '%';
+    }
+  }
+
+  // Çeviriyi oyunun altyazısının kapladığı alana sığdırır (TV uygulamasındaki fitToSource ile aynı): aynı genişlikte
+  // sarılır, yazı boyu alana sığan en büyük boydur; en küçük boyda da sığmıyorsa zemin yazıya göre büyür.
+  function fitToSource(el, cover, box) {
+    var padX = 0.008, padY = 0.006;
+    var left = Math.max(0, box.left - padX), right = Math.min(1, box.right + padX);
+    var top = Math.max(0, box.top - padY), bottom = Math.min(1, box.bottom + padY);
+    var minWidth = 0.16;
+    if (right - left < minWidth) {
+      var center = (left + right) / 2;
+      left = Math.max(0, center - minWidth / 2);
+      right = Math.min(1, center + minWidth / 2);
+    }
+    var place = function (l, t, r, b) {
+      cover.style.left = (l * 100).toFixed(3) + '%';
+      cover.style.top = (t * 100).toFixed(3) + '%';
+      cover.style.width = ((r - l) * 100).toFixed(3) + '%';
+      cover.style.height = ((b - t) * 100).toFixed(3) + '%';
+    };
+    place(left, top, right, bottom);
+    if (!fitted) coverBackground = cover.style.background;
+    cover.style.background = 'rgb(10, 10, 12)';
+    cover.className = '';
+    var area = cover.getBoundingClientRect();
+    var perX = area.width / (right - left), perY = area.height / (bottom - top);
+
+    var text = $('subtitle-text');
+    el.style.left = (left * 100).toFixed(3) + '%';
+    el.style.right = ((1 - right) * 100).toFixed(3) + '%';
+    el.style.bottom = 'auto';
+    el.style.top = (((top + bottom) / 2) * 100).toFixed(3) + '%';
+    el.style.transform = 'translateY(-50%)';
+    text.style.padding = '0 ' + px(6) + 'px';
+    text.style.lineHeight = '1.2';
+
+    var base = px(baseFontSize);
+    var low = Math.max(px(16), Math.round(base * 0.55));
+    var high = currentLine > 0 ? Math.round(currentLine * perY * 1.05) : Math.round(base * 1.15);
+    high = Math.max(low, Math.min(Math.round(base * 1.6), high));
+    var fits = function (size) {
+      text.style.fontSize = size + 'px';
+      var rect = text.getBoundingClientRect();
+      return rect.width <= area.width + 1 && rect.height <= area.height + 1;
+    };
+    var best = low;
+    if (fits(high)) best = high;
+    else if (fits(low)) {
+      var a = low, b = high;
+      while (b - a > 1) {
+        var mid = Math.floor((a + b) / 2);
+        if (fits(mid)) a = mid; else b = mid;
+      }
+      best = a;
+    }
+    text.style.fontSize = best + 'px';
+
+    var rect = text.getBoundingClientRect();
+    var growTop = Math.max(0, area.top - rect.top + 2) / perY, growBottom = Math.max(0, rect.bottom - area.bottom + 2) / perY;
+    var growLeft = Math.max(0, area.left - rect.left + 2) / perX, growRight = Math.max(0, rect.right - area.right + 2) / perX;
+    if (growTop || growBottom || growLeft || growRight)
+      place(Math.max(0, left - growLeft), Math.max(0, top - growTop), Math.min(1, right + growRight), Math.min(1, bottom + growBottom));
+    fitted = true;
+  }
+
+  function unfit() {
+    if (!fitted) return;
+    fitted = false;
+    var text = $('subtitle-text');
+    $('subtitle-cover').style.background = coverBackground;
+    text.style.padding = '';
+    text.style.lineHeight = '';
+    text.style.fontSize = 'calc(' + baseFontSize + ' * var(--u))';
+  }
+
+  function applyStyle(style) {
+    style = style || {};
+    var text = $('subtitle-text');
+    var size = Number(fixed.size || style.fontSize);
+    if (size > 0) { baseFontSize = size; text.style.fontSize = 'calc(' + size + ' * var(--u))'; }
+    if (TEXT_COLORS[style.textColor]) text.style.color = TEXT_COLORS[style.textColor];
+    if (PLACEMENTS[style.placement]) placement = style.placement;
+    if (typeof style.speakerColor === 'string') speakerColor = style.speakerColor;
+    var bg = fixed.bg !== null ? Number(fixed.bg) : style.background;
+    if (typeof bg === 'number' && !isNaN(bg)) text.style.background = 'rgba(0, 0, 0, ' + Math.max(0, Math.min(100, bg)) / 100 + ')';
+    if (typeof style.bold === 'boolean') text.style.fontWeight = style.bold ? '700' : '600';
+    var bottom = fixed.bottom !== null ? Number(fixed.bottom) : Number(style.bottomPercent);
+    if (bottom >= 0 && !isNaN(bottom)) bottomPercent = Math.max(0, Math.min(92, bottom));
+    layout();
+  }
+
+  window.addEventListener('resize', layout);
+  applyStyle({});
   // "obs" parametresi uygulamaya bunun TV olmadığını söyler; "TV bağlı" sayısına katılmaz.
   var events = new EventSource('/events?viewer=obs');
-  events.addEventListener('style', function (e) { try { apply(JSON.parse(e.data)); } catch (err) {} });
+  events.addEventListener('style', function (e) { try { applyStyle(JSON.parse(e.data)); } catch (err) {} });
   events.addEventListener('subtitle', function (e) {
-    try { var d = JSON.parse(e.data); show(d.text, d.duration, d.box); } catch (err) {}
+    try { var d = JSON.parse(e.data); showSubtitle(d.text, d.duration, d.box, d.paragraphs, d.source, d.line); } catch (err) {}
   });
-  events.addEventListener('clear', hide);
+  events.addEventListener('clear', onClear);
 })();
 </script>
 </body>
