@@ -19082,6 +19082,22 @@
           }
         }
       }
+    },
+    "Drag the corners or edges of the blue box to resize it, drag its middle to move it, or drag on an empty spot to draw a new box.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the corners or edges of the blue box to resize it, drag its middle to move it, or drag on an empty spot to draw a new box."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mavi kutuyu köşelerinden ya da kenarlarından çekerek boyutlandır, ortasından tutup taşı ya da boş bir yere sürükleyerek yeni kutu çiz."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

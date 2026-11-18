@@ -153,8 +153,8 @@
                                         <TextBlock x:Name="StreamPlaceholderSubtitle" Text="{t:T 'Start translating to see the picture.'}" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
                                     </StackPanel>
 
-                                    <!-- Üst Rozet & Yenile Butonu -->
-                                    <Grid VerticalAlignment="Top" Margin="8">
+                                    <!-- Üst Rozet & Yenile Butonu (kutu tuvalinin üstünde kalır, düğme tıklanabilsin) -->
+                                    <Grid VerticalAlignment="Top" Margin="8" Panel.ZIndex="2">
                                         <Border HorizontalAlignment="Left" Background="#CC000000" CornerRadius="12" Padding="8,4">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{DynamicResource successBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
@@ -167,15 +167,25 @@
                                     </Grid>
 
                                     <!-- OCR Kutusu Tuvali (Dynamic Viewfinder) -->
-                                    <Canvas x:Name="OcrCanvas" SizeChanged="OnOcrCanvasSizeChanged">
+                                    <Canvas x:Name="OcrCanvas" SizeChanged="OnOcrCanvasSizeChanged" Background="Transparent"
+                                            MouseLeftButtonDown="OnOcrCanvasMouseDown" MouseMove="OnOcrCanvasMouseMove" MouseLeftButtonUp="OnOcrCanvasMouseUp" LostMouseCapture="OnOcrCanvasLostCapture">
                                         <Border x:Name="OcrBoxBorder" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="2" Background="{DynamicResource accentSoftBrush}" CornerRadius="4">
-                                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#EE000000" CornerRadius="3" Padding="4,1.5" Margin="2">
-                                                <TextBlock Text="{t:T 'READING AREA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
-                                            </Border>
+                                            <Grid>
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#EE000000" CornerRadius="3" Padding="4,1.5" Margin="2" IsHitTestVisible="False">
+                                                    <TextBlock Text="{t:T 'READING AREA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
+                                                </Border>
+                                                <!-- Köşe tutamaçları: kutunun çekilerek boyutlandırılabildiği belli olsun -->
+                                                <Border Width="10" Height="10" CornerRadius="2" Background="White" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6" IsHitTestVisible="False" />
+                                                <Border Width="10" Height="10" CornerRadius="2" Background="White" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="-6" IsHitTestVisible="False" />
+                                                <Border Width="10" Height="10" CornerRadius="2" Background="White" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-6" IsHitTestVisible="False" />
+                                                <Border Width="10" Height="10" CornerRadius="2" Background="White" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="-6" IsHitTestVisible="False" />
+                                            </Grid>
                                         </Border>
                                     </Canvas>
                                 </Grid>
                             </Border>
+
+                            <TextBlock Text="{t:T 'Drag the corners or edges of the blue box to resize it, drag its middle to move it, or drag on an empty spot to draw a new box.'}" FontSize="12.5" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="2,-4,0,10" />
 
                             <!-- Anlık OCR Algılama & TV Çeviri Monitörü -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,0,10">
@@ -220,13 +230,13 @@
                                         <TextBlock Text="{t:T 'Top'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropTopLabel" Text="%72" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Slider x:Name="CropTopSlider" Minimum="0" Maximum="0.85" Value="0.72" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
+                                    <Slider x:Name="CropTopSlider" Minimum="0" Maximum="0.96" Value="0.72" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
 
                                     <Grid Margin="0,0,0,2">
                                         <TextBlock Text="{t:T 'Left'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropLeftLabel" Text="%16" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Slider x:Name="CropLeftSlider" Minimum="0" Maximum="0.45" Value="0.16" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
+                                    <Slider x:Name="CropLeftSlider" Minimum="0" Maximum="0.96" Value="0.16" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
                                 </StackPanel>
 
                                 <!-- Sağ Kolon: Alt Bitiş & Sağ Sınır -->
@@ -235,13 +245,13 @@
                                         <TextBlock Text="{t:T 'Bottom'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropBottomLabel" Text="%85" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Slider x:Name="CropBottomSlider" Minimum="0.15" Maximum="1.0" Value="0.85" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
+                                    <Slider x:Name="CropBottomSlider" Minimum="0.04" Maximum="1.0" Value="0.85" ValueChanged="OnCropSliderChanged" Margin="0,0,0,6" IsMoveToPointEnabled="True" />
 
                                     <Grid Margin="0,0,0,2">
                                         <TextBlock Text="{t:T 'Right'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock x:Name="CropRightLabel" Text="%84" HorizontalAlignment="Right" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource accentTextBrush}" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Slider x:Name="CropRightSlider" Minimum="0.55" Maximum="1.0" Value="0.84" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
+                                    <Slider x:Name="CropRightSlider" Minimum="0.04" Maximum="1.0" Value="0.84" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
