@@ -420,7 +420,7 @@ public sealed class LiveServices : IAppServices
         {
             LooksMisread = text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false,
             Score = text => (SubtitlePipeline.ExtraReadingScore ?? OcrNoise.Score)(text),
-            Repair = text => OcrConfusions.Repair(text, SubtitlePipeline.ExtraWordCheck),
+            Repair = text => OcrConfusions.Repair(text, SubtitlePipeline.ExtraWordCheck, language.StartsWith("en", StringComparison.OrdinalIgnoreCase)),
             Log = SubtitleLog.Write,
         };
     }

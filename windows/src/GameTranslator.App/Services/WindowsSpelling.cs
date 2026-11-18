@@ -64,6 +64,12 @@ public sealed class WindowsSpelling
 
     private bool english;
 
+    /// <summary>
+    /// Windows'ta İngilizce yazım denetimi yoksa (İngilizce dil paketi kurulu olmayan Türkçe Windows) yalnız uygulamanın
+    /// kendi sözcük listesiyle denetim; yoksa bozuk okumalar ("thİnk", "hinı") hiç onarılmıyordu.
+    /// </summary>
+    public static Func<string, bool>? EnglishListCheck() => English.Value is { } list ? word => InEnglishList(list, word) : null;
+
     /// <summary>Sözcük yaygın İngilizce sözcük listesinde mi ("'s", sonu düşmüş "-ing" ve tireli parçalar dahil).</summary>
     internal static bool InEnglishList(HashSet<string> words, string word)
     {

@@ -64,12 +64,14 @@ public partial class App : Application
     /// </summary>
     static void UseSpelling()
     {
-        if (WindowsSpelling.Create("en") is not { } spelling) return;
-        var misspelling = new Misspelling(spelling.IsWord);
+        // Windows'un İngilizce yazım denetimi yoksa uygulamanın kendi İngilizce sözcük listesi kullanılır
+        var isWord = WindowsSpelling.Create("en") is { } spelling ? spelling.IsWord : WindowsSpelling.EnglishListCheck();
+        if (isWord is null) return;
+        var misspelling = new Misspelling(isWord);
         SubtitlePipeline.ExtraMisreadCheck = misspelling.LooksMisread;
         SubtitlePipeline.ExtraReadingScore = misspelling.Score;
         SubtitlePipeline.ExtraGarbageCheck = misspelling.IsGarbage;
-        SubtitlePipeline.ExtraWordCheck = spelling.IsWord;
+        SubtitlePipeline.ExtraWordCheck = isWord;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

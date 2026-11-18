@@ -1265,6 +1265,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // sahnede düzgün okuma çoğunlukla yarım saniye içinde geliyor; temiz satır bundan etkilenmez.
         built.CleanWait = 150;
         built.PackWait = 450;
+        built.EnglishSource = settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase);
         // Aynı okuma yinelenirse (yazı tanıma satırı hep böyle okuyor) beklemenin kalanı atlanır.
         built.SettledRelease = SubtitlePipeline.SettledAfterMs;
         built.TidySpeakersAndHeadings = true;

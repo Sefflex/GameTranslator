@@ -16,6 +16,35 @@ public class OcrConfusionsTests
 
     private static string Repair(string line) => OcrConfusions.Repair(line, Words.Contains);
 
+    /// <summary>
+    /// Windows'ta İngilizce okuma paketi yoksa Türkçe okuyucu İngilizce altyazıyı Türkçe harflerle bozuyor (testerların
+    /// GTA Vice City ve Uncharted günlüklerinden gerçek okumalar).
+    /// </summary>
+    private static readonly HashSet<string> GameWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "think", "they'd", "ever", "let", "him", "go", "get", "some", "sleep", "gonna", "drive", "you", "guys", "to", "the",
+        "other", "one", "does", "flying", "but", "it's", "drugs", "blow", "them", "out", "of", "water", "take", "holy",
+        "shit", "ha", "karma's", "a", "bitch", "his", "head", "down", "helps", "people", "brothers", "okay", "is", "then", "lion",
+    };
+
+    private static string RepairTurkish(string line) => OcrConfusions.Repair(line, GameWords.Contains, fromTurkishLetters: true);
+
+    [Theory]
+    [InlineData("thİnk they'd ever let hinı out", "think they'd ever let him out")]
+    [InlineData("Go get some şleep.", "Go get some sleep.")]
+    [InlineData("gonna drive you guyş to the", "gonna drive you guys to the")]
+    [InlineData("the other one does the flyinç", "the other one does the flying")]
+    [InlineData("But İt's drugsı okay", "But It's drugs, okay")]
+    [InlineData("Blow thenı out of the water!", "Blow them out of the water!")]
+    [InlineData("Sanı: Ha ha. Karnıa's a bitch.", "Sam: Ha ha. Karma's a bitch.")]
+    [InlineData("his head downı helps people", "his head down, helps people")]
+    [InlineData("Tommy Vercettı...", "Tommy Vercetti...")]
+    public void TurkishLettersInEnglishAreRepaired(string line, string expected) => Assert.Equal(expected, RepairTurkish(line));
+
+    [Fact]
+    public void TurkishLettersAreKeptWhenTheGameIsNotEnglish() =>
+        Assert.Equal("thİnk şleep", OcrConfusions.Repair("thİnk şleep", GameWords.Contains));
+
     [Theory]
     [InlineData("Crouch Io make your steps quiet.", "Crouch to make your steps quiet.")]
     [InlineData("Knives do nol vanish.", "Knives do not vanish.")]

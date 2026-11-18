@@ -292,7 +292,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var cleaned = raw.WithoutButtonPrompts().WithoutOcrNoise();
         // Karışan harfler ("nol" → "not", "Io" → "to") sözcük denetimi varsa onarılır.
         if (ExtraWordCheck is { } wordCheck)
-            cleaned = new Reading(cleaned.Lines.Select(line => line with { Text = OcrConfusions.Repair(line.Text, wordCheck) }));
+            cleaned = new Reading(cleaned.Lines.Select(line => line with { Text = OcrConfusions.Repair(line.Text, wordCheck, EnglishSource) }));
         // Uygulama altyazı satırlarını kendisi seçebilir (otomatik algılama): okunan alan geniştir, satırlar süzülür.
         if (LineFilter is { } filter) cleaned = filter(cleaned, area);
         var reading = cleaned.SubtitleBlock(area);
@@ -630,6 +630,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// <see cref="DefaultHoldWithoutPacks"/>; Windows uygulaması yazım denetimi varken açar.
     /// </summary>
     public bool HoldWithoutPacks { get; set; } = DefaultHoldWithoutPacks;
+
+    /// <summary>Oyun dili İngilizce: Türkçe okuyucunun Türkçe harflerle bozduğu sözcükler onarılır ("thİnk" → "think").</summary>
+    public bool EnglishSource { get; set; }
     public static bool DefaultHoldWithoutPacks { get; set; }
 
     /// <summary>
