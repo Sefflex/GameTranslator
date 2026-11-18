@@ -262,6 +262,38 @@ public class SubtitlePipelineTests
         Assert.Contains(log, line => line.StartsWith("yeniden-okuma: \"But you sensed nothing.\"", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// GTA III: kesik okunan "t sweet heart, I got a little business to taki" ardından gelen "I got a little job for you pal."
+    /// ortak "I got a little" yüzünden yeniden okuma sayılıp hiç çevrilmiyordu.
+    /// </summary>
+    [Fact]
+    public async Task ANewCleanLineAfterAClippedOneIsNotAReread()
+    {
+        var sender = new FakeSender();
+        var pipeline = new SubtitlePipeline(
+            new FakeReader("t sweet heart, I got a little business to taki", "t sweet heart, I got a little business to taki",
+                "I got a little job for you pal.", "I got a little job for you pal."),
+            new MappedTranslator(new()
+            {
+                ["t sweet heart, I got a little business to taki"] = "Tatlım, halletmem gereken küçük bir iş var",
+                ["I got a little job for you pal."] = "Sana küçük bir işim var dostum.",
+            }), sender);
+        var log = new List<string>();
+        pipeline.Log = log.Add;
+        pipeline.LooksMisread = text => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(word => word is "taki" or "t");
+        pipeline.PackLookup = _ => null;
+        pipeline.CleanWait = 0;
+        pipeline.PackWait = 0;
+        await Run(pipeline, 4);
+        Assert.True(sender.Sent.Contains("Sana küçük bir işim var dostum."), $"gönderilen: [{string.Join(" | ", sender.Sent)}]\n{string.Join("\n", log)}");
+    }
+
+    private sealed class MappedTranslator(Dictionary<string, string> lines) : ITextTranslator
+    {
+        public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default) =>
+            Task.FromResult(lines.GetValueOrDefault(text, "Bilinmeyen satır çevirisi"));
+    }
+
     /// <summary>Kaynağa benzemeyen çeviri verir ("TR: …" uzun satırda "zaten hedef dilde" sayılıyor).</summary>
     private sealed class TurkishTranslator : ITextTranslator
     {

@@ -634,7 +634,14 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             var differing = Enumerable.Range(0, x.Length).Where(i => x[i] != y[i]).ToList();
             if (differing.Count >= 1 && differing.Count * 2 <= x.Length && differing.All(i => LooksMisread(x[i]))) return true;
         }
-        if (LooksMisread(newer) || LooksMisread(older)) return Related(newer, older);
+        if (LooksMisread(newer) || LooksMisread(older))
+        {
+            // Düzgün okunan satırda eskisinde hiç olmayan birkaç gerçek sözcük varsa yeni satırdır: kesik okunan
+            // "t sweet heart, I got a little business to taki" ardından gelen "I got a little job for you pal." ortak
+            // "I got a little" yüzünden yeniden okuma sayılıp hiç çevrilmiyordu (GTA III).
+            if (!LooksMisread(newer) && x.Except(y).Count(word => word.Count(char.IsLetter) >= 2 && !LooksMisread(word)) >= 2) return false;
+            return Related(newer, older);
+        }
         if (x.Length == 0 || x.Length > y.Length) return false;
         // Aradan sözcük düşmüş okuma ("Go to Bluffs." / "Go to Pacific Bluffs."): sözcükler aynı sırada ama bitişik değil.
         if (x.Length >= 2 && x.Length < y.Length && IsGappedSubsequence(x, y)) return true;
