@@ -8,7 +8,7 @@ Windows uygulaması pakette bulunmayan İngilizce altyazı satırlarını CouchS
 |---|---|
 | `POST /v1/lines` | Uygulamanın gönderdiği satırlar (CouchSubs havuzuyla aynı biçim; en çok 200 satır, kurulum başına saatte 60 gönderim) |
 | `GET /v1/stats` | Gelen satır (tekrarlar dahil), gönderim ve kurulum sayısı (10 dakikada bir yenilenir) |
-| `GET /v1/active` | Son 15 dakikada (`now`) ve son 24 saatte (`today`) satır gönderen kurulum sayısı; uygulamanın ana ekranında görünür (5 dakikada bir yenilenir) |
+| `GET /v1/active` | Son 15 dakikada (`now`) ve son 24 saatte (`today`) satır gönderen kurulum sayısı; uygulamanın ana ekranında görünür (1 dakikada bir yenilenir) |
 | `GET /v1/batches?after=<id>&limit=<n>` | Ham gönderimler, sırayla (`Authorization: Bearer <ADMIN_TOKEN>`) |
 
 Ücretsiz plana sığmak için (D1: günde 100.000 satır yazma) sunucu satırları birleştirmez: her gönderim olduğu gibi
