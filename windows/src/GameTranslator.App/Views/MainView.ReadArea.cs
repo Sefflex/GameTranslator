@@ -27,12 +27,33 @@ public partial class MainView
     private (double Top, double Bottom, double Left, double Right) CurrentBox() =>
         (CropTopSlider.Value, CropBottomSlider.Value, CropLeftSlider.Value, CropRightSlider.Value);
 
+    /// <summary>
+    /// Görüntünün tuvalde gerçekten çizildiği alan. Görüntü oranı korunarak sığdırılır (Uniform): geniş önizlemede iki
+    /// yanda, dar önizlemede üstte ve altta boşluk kalır. Kutunun oranları bu alana göredir; eskiden tuvalin tamamına
+    /// göreydi ve görüntüdeki altyazının üstüne çizilen kutu gerçek karede daha dar bir yere düşüyordu (satırların iki ucu
+    /// kesik okunuyordu, 2026-11-18 GTA III yayını). Görüntü yokken tuvalin tamamı.
+    /// </summary>
+    internal static Rect PictureArea(double canvasWidth, double canvasHeight, double pictureWidth, double pictureHeight)
+    {
+        if (pictureWidth <= 0 || pictureHeight <= 0 || canvasWidth <= 0 || canvasHeight <= 0) return new Rect(0, 0, canvasWidth, canvasHeight);
+        var scale = Math.Min(canvasWidth / pictureWidth, canvasHeight / pictureHeight);
+        var (width, height) = (pictureWidth * scale, pictureHeight * scale);
+        return new Rect((canvasWidth - width) / 2, (canvasHeight - height) / 2, width, height);
+    }
+
+    private Rect PictureArea()
+    {
+        var source = LiveStreamImage?.Source;
+        return PictureArea(OcrCanvas.ActualWidth, OcrCanvas.ActualHeight, source?.Width ?? 0, source?.Height ?? 0);
+    }
+
     /// <summary>Farenin olduğu yer kutunun neresi (köşe, kenar, iç, dış).</summary>
     private BoxEdge HitBox(Point p)
     {
-        var w = OcrCanvas.ActualWidth;
-        var h = OcrCanvas.ActualHeight;
+        var area = PictureArea();
+        double w = area.Width, h = area.Height;
         if (w <= 10 || h <= 10) return BoxEdge.None;
+        p = new Point(p.X - area.X, p.Y - area.Y);
         var (top, bottom, left, right) = CurrentBox();
         double x0 = left * w, x1 = right * w, y0 = top * h, y1 = bottom * h;
         var inX = p.X >= x0 - GripPixels && p.X <= x1 + GripPixels;
@@ -75,8 +96,8 @@ public partial class MainView
             OcrCanvas.Cursor = CursorFor(HitBox(p));
             return;
         }
-        var w = OcrCanvas.ActualWidth;
-        var h = OcrCanvas.ActualHeight;
+        var area = PictureArea();
+        double w = area.Width, h = area.Height;
         if (w <= 10 || h <= 10) return;
         var dx = (p.X - dragStart.X) / w;
         var dy = (p.Y - dragStart.Y) / h;
@@ -84,9 +105,9 @@ public partial class MainView
 
         if (boxDrag == BoxEdge.Draw)
         {
-            // Boş yere sürükleme: başlangıç ile fare arası yeni kutu
-            double ax = Math.Clamp(dragStart.X / w, 0, 1), ay = Math.Clamp(dragStart.Y / h, 0, 1);
-            double bx = Math.Clamp(p.X / w, 0, 1), by = Math.Clamp(p.Y / h, 0, 1);
+            // Boş yere sürükleme: başlangıç ile fare arası yeni kutu (görüntünün dışındaki boşluk görüntünün kenarı sayılır)
+            double ax = Math.Clamp((dragStart.X - area.X) / w, 0, 1), ay = Math.Clamp((dragStart.Y - area.Y) / h, 0, 1);
+            double bx = Math.Clamp((p.X - area.X) / w, 0, 1), by = Math.Clamp((p.Y - area.Y) / h, 0, 1);
             (left, right) = (Math.Min(ax, bx), Math.Max(ax, bx));
             (top, bottom) = (Math.Min(ay, by), Math.Max(ay, by));
             if (right - left < MinBoxSize) right = Math.Min(1, left + MinBoxSize);

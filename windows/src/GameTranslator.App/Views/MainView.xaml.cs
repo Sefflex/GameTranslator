@@ -481,7 +481,10 @@ public partial class MainView : UserControl
                 {
                     var bitmap = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null, frame.Pixels, frame.Stride);
                     bitmap.Freeze();
+                    var resized = LiveStreamImage.Source is not { } shown || (int)shown.Width != frame.Width || (int)shown.Height != frame.Height;
                     LiveStreamImage.Source = bitmap;
+                    // Kutu görüntünün çizildiği alana göre yerleşir: ilk karede ve kare boyu değişince yeniden
+                    if (resized) UpdateOcrBox();
                     if (StreamPlaceholder != null) StreamPlaceholder.Visibility = Visibility.Collapsed;
                 }
                 if (updateThumb)
@@ -761,21 +764,19 @@ public partial class MainView : UserControl
     private void UpdateOcrBox()
     {
         if (OcrCanvas == null || OcrBoxBorder == null || CropTopSlider == null || CropBottomSlider == null || CropLeftSlider == null || CropRightSlider == null) return;
-        var w = OcrCanvas.ActualWidth;
-        var h = OcrCanvas.ActualHeight;
-        if (w <= 10 || h <= 10)
-        {
-            w = 520;
-            h = 230;
-        }
+        var area = OcrCanvas.ActualWidth <= 10 || OcrCanvas.ActualHeight <= 10
+            ? new Rect(0, 0, 520, 230)
+            : PictureArea();
+        double w = area.Width, h = area.Height;
 
         var top = CropTopSlider.Value;
         var bottom = CropBottomSlider.Value;
         var left = CropLeftSlider.Value;
         var right = CropRightSlider.Value;
 
-        var boxX = left * w;
-        var boxY = top * h;
+        // Kutu görüntünün çizildiği alana göre (bkz. PictureArea)
+        var boxX = area.X + left * w;
+        var boxY = area.Y + top * h;
         var boxW = Math.Max(40, (right - left) * w);
         var boxH = Math.Max(20, (bottom - top) * h);
 
