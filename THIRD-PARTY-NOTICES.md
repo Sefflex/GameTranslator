@@ -45,6 +45,10 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | FFmpeg 7.1.2 (`libavcodec` H.264 decoder, `libswscale`; statically linked) | LGPL-2.1-or-later | https://ffmpeg.org |
 | .NET runtime and WPF | MIT | https://github.com/dotnet |
 | ONNX Runtime | MIT | https://github.com/microsoft/onnxruntime |
+| CTranslate2 (bundled in `ct2\`, local translation engine) | MIT | OpenNMT — https://github.com/OpenNMT/CTranslate2 |
+| Python 3.12 embeddable package (bundled in `ct2\`) | PSF License | Python Software Foundation — https://www.python.org |
+| NumPy (bundled in `ct2\`) | BSD-3-Clause | https://numpy.org |
+| PyYAML (bundled in `ct2\`) | MIT | https://pyyaml.org |
 | Microsoft.ML.Tokenizers | MIT | https://github.com/dotnet/machinelearning |
 | System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet/runtime |
 | Microsoft WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
@@ -89,7 +93,8 @@ FFmpeg is built from the unmodified upstream release with the configuration in
 |---|---|---|
 | OPUS-MT English→Turkish translation model (`opus-mt-tc-big-en-tr`, ONNX export) | CC BY 4.0 | Language Technology Research Group, University of Helsinki — https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr, ONNX conversion https://huggingface.co/onnx-community/opus-mt-tc-big-en-tr |
 
-The model is used unmodified (int8 quantised ONNX files as published by onnx-community).
+The model is used unmodified (int8 quantised ONNX files as published by onnx-community). The same model is also used in CTranslate2 format (float16 conversion by Live Translator, weights otherwise unchanged:
+https://huggingface.co/Unbakedcookie/live-translator-models, the archive CouchSubs uses), loaded as int8 on the CPU.
 
 ## Optional text recognition model (Windows)
 

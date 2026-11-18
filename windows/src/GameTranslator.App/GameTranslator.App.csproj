@@ -89,4 +89,9 @@
     <ProjectReference Include="..\GameTranslator.TvInstall\GameTranslator.TvInstall.csproj" />
   </ItemGroup>
 
+  <!-- Yerel çevirinin CTranslate2 çalışma zamanı (scripts/prepare-ct2-runtime.py hazırlar): uygulama klasörüne "ct2"
+       olarak kopyalanır. Hazırlanmamışsa uygulama ONNX motoruyla çalışır. -->
+  <ItemGroup Condition="Exists('..\..\build\ct2\python.exe')">
+    <None Include="..\..\build\ct2\**\*" Exclude="..\..\build\ct2\**\__pycache__\**" LinkBase="ct2" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

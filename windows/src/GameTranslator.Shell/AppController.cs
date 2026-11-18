@@ -1266,6 +1266,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         built.CleanWait = 150;
         built.PackWait = 450;
         built.EnglishSource = settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        built.SkipsTurkish = Languages.IsTurkish(settings.TargetLanguage);
         // Aynı okuma yinelenirse (yazı tanıma satırı hep böyle okuyor) beklemenin kalanı atlanır.
         built.SettledRelease = SubtitlePipeline.SettledAfterMs;
         built.TidySpeakersAndHeadings = true;

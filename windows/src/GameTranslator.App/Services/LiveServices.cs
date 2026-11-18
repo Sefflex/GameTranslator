@@ -618,36 +618,66 @@ public sealed class LiveServices : IAppServices
         public void Reconnect() => keeper.Reconnect();
     }
 
-    /// <summary>OPUS-MT modelleri ve Google GTX çeviri motoru hibriti.</summary>
+    /// <summary>
+    /// OPUS-MT modelleri ve Google GTX çeviri motoru hibriti. Yerel model CTranslate2 ile çalışır (aynı model, yaklaşık
+    /// 4 kat hızlı); uygulamayla çalışma zamanı gelmediyse ya da yeni model henüz inmediyse eski ONNX motoru kullanılır.
+    /// </summary>
     private sealed class MarianModel : ITranslationModel
     {
         private readonly ModelStore englishTurkish = new(Path.Combine(AppPaths.Models, "en-tr"));
+        private readonly Ct2ModelStore fastModel = new(Path.Combine(AppPaths.Models, "en-tr-ct2"));
         private MarianTranslator? translator;
+        private int fastDownloadStarted;
 
         public bool IsSupported(string source, string target) => true;
 
         // Yerel Marian modeli indirilmemiş olsa bile dahili Google GTX motoru sıfır kurulumla hazırdır.
         public bool IsInstalled(string source, string target) => true;
 
+        /// <summary>Yeni kurulumda doğrudan CTranslate2 modeli iner (çalışma zamanı uygulamayla geldiyse); yoksa ONNX modeli.</summary>
         public Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken) =>
-            englishTurkish.DownloadAsync(progress, cancellationToken);
+            MarianTranslator.FastRuntimeAvailable
+                ? fastModel.DownloadAsync(progress, cancellationToken)
+                : englishTurkish.DownloadAsync(progress, cancellationToken);
 
         /// <summary>Yerel model yalnız İngilizce→Türkçe çevirir.</summary>
         private static bool IsEnglishTurkish(string source, string target) =>
             source.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(target);
 
+        private bool FastReady => MarianTranslator.FastRuntimeAvailable && fastModel.IsInstalled;
+
         // İngilizce→Türkçede yerel model indirilmişse Marian kullanılır; indirilmemişse ya da başka bir dil çiftinde
         // Google GTX (kurulumsuz, internet ister). Yerel model kuruluyken başka dile çeviri Türkçe çıkıyordu.
         public ITextTranslator Create(string source, string target)
         {
-            if (englishTurkish.IsInstalled && IsEnglishTurkish(source, target))
+            if ((FastReady || englishTurkish.IsInstalled) && IsEnglishTurkish(source, target))
             {
                 if (translator is not null) return translator;
-                translator = new MarianTranslator(englishTurkish.InstallDirectory);
+                translator = MarianTranslator.CreateLocal(FastReady ? fastModel.InstallDirectory : null, englishTurkish.InstallDirectory, SubtitleLog.Write);
                 _ = translator.WarmUpAsync();
+                // Eski ONNX modeliyle çalışan kullanıcıya hızlı model arka planda bir kez iner; sonraki açılışta kullanılır
+                if (!FastReady && MarianTranslator.FastRuntimeAvailable) StartFastModelDownload();
                 return translator;
             }
             return new GoogleGtxTranslator(source, Languages.Find(target)?.GoogleCode ?? target);
+        }
+
+        private void StartFastModelDownload()
+        {
+            if (Interlocked.Exchange(ref fastDownloadStarted, 1) == 1) return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    SubtitleLog.Write($"hızlı çeviri modeli (CTranslate2, {Ct2ModelStore.TotalBytes / 1_000_000} MB) arka planda iniyor");
+                    await fastModel.DownloadAsync(null, CancellationToken.None).ConfigureAwait(false);
+                    SubtitleLog.Write("hızlı çeviri modeli indi; uygulama yeniden açılınca kullanılacak");
+                }
+                catch (Exception error)
+                {
+                    SubtitleLog.Write($"hızlı çeviri modeli inemedi ({error.Message}); sonraki açılışta yeniden denenir");
+                }
+            });
         }
     }
 }

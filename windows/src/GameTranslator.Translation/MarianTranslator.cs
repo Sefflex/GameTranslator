@@ -50,6 +50,36 @@ public sealed class MarianTranslator : ITextTranslator, IDisposable
         : this(() => new OnnxMarianEngine(modelDirectory, maxOutputTokens, beams), () => IsInstalledIn(modelDirectory), cache,
             glossary ?? new GlossaryStore(GlossaryStore.UserDirectory)) { }
 
+    /// <summary>Uygulamayla CTranslate2 çalışma zamanı geldi mi.</summary>
+    public static bool FastRuntimeAvailable => Ct2MarianEngine.RuntimeAvailable;
+
+    /// <summary>
+    /// Yerel çevirmen: CTranslate2 çalışma zamanı ve modeli varsa onunla (yaklaşık 4 kat hızlı), yoksa ya da açılamazsa
+    /// ONNX motoruyla. Hangi motorun açıldığı <paramref name="log"/>'a bir kez yazılır.
+    /// </summary>
+    public static MarianTranslator CreateLocal(string? ct2Directory, string onnxDirectory, Action<string>? log = null)
+    {
+        var useCt2 = ct2Directory is not null && Ct2MarianEngine.RuntimeAvailable && new Ct2ModelStore(ct2Directory).IsInstalled;
+        return new MarianTranslator(() =>
+        {
+            if (useCt2)
+            {
+                try
+                {
+                    var fast = new Ct2MarianEngine(ct2Directory!, 128, OnnxMarianEngine.DefaultBeams);
+                    log?.Invoke("çeviri motoru: CTranslate2 (işlemci, int8)");
+                    return fast;
+                }
+                catch (Exception error) when (IsInstalledIn(onnxDirectory))
+                {
+                    log?.Invoke($"çeviri motoru: CTranslate2 açılamadı ({error.Message}); ONNX motoruna dönüldü");
+                }
+            }
+            log?.Invoke("çeviri motoru: ONNX");
+            return new OnnxMarianEngine(onnxDirectory, 128, OnnxMarianEngine.DefaultBeams);
+        }, () => useCt2 || IsInstalledIn(onnxDirectory), glossary: new GlossaryStore(GlossaryStore.UserDirectory));
+    }
+
     internal MarianTranslator(Func<ISentenceEngine> engineFactory, Func<bool> isInstalled, TranslationCache? cache = null,
         GlossaryStore? glossary = null, Func<DateTimeOffset>? clock = null)
     {

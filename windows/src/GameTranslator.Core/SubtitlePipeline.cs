@@ -326,7 +326,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             }
             var box = reading.Box?.PlacedIn(area).CenteredOnScreen();
             // Satır henüz doğrulanmadı: çevirisi şimdiden başlasın, doğrulanınca beklemeden gösterilsin.
-            if (action.Kind == StabilizerKind.None && translator.Prefetches && reading.Text.Trim() is { Length: >= 6 } early && early != lastPrefetched)
+            if (action.Kind == StabilizerKind.None && translator.Prefetches && reading.Text.Trim() is { Length: >= 6 } early && early != lastPrefetched
+                && !(SkipsTurkish && TurkishText.IsSure(early)))
             {
                 lastPrefetched = early;
                 translator.Prefetch(early);
@@ -633,6 +634,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
 
     /// <summary>Oyun dili İngilizce: Türkçe okuyucunun Türkçe harflerle bozduğu sözcükler onarılır ("thİnk" → "think").</summary>
     public bool EnglishSource { get; set; }
+
+    /// <summary>Hedef dil Türkçe: yüksek güvenle Türkçe olan satır (<see cref="TurkishText.IsSure"/>) çevirmene gönderilmez.</summary>
+    public bool SkipsTurkish { get; set; }
     public static bool DefaultHoldWithoutPacks { get; set; }
 
     /// <summary>
@@ -678,6 +682,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         lineOnScreen = request.Number;
         lastSent = (source, ReadingScore(source), now());
         if (PackLookup?.Invoke(source) is { } packed) return ShowPacked(request, packed);
+        if (SkipsTurkish && TurkishText.IsSure(source))
+        {
+            Remember(request.Number, source, null);
+            Write(request, $"{SubtitleLog.Excerpt(source)} → zaten Türkçe, çevrilmedi");
+            return null;
+        }
         var missed = PackMissed;
         if (inFlight is not { } current)
         {

@@ -69,7 +69,30 @@ internal sealed class Updater : IUpdater
     {
         if (manager == null || pending is null) return;
         await manager.DownloadUpdatesAsync(pending, percent => progress.Report(percent / 100.0));
+        StopTranslationWorkers();
         manager.ApplyUpdatesAndRestart(pending);
+    }
+
+    /// <summary>
+    /// Yerel çevirinin Python süreci (uygulama klasöründeki ct2\python.exe) güncelleme dosyaları değiştirmeden önce
+    /// kapatılır; açık kalırsa klasör kilitli kalıp güncelleme yarım kalabilir.
+    /// </summary>
+    private static void StopTranslationWorkers()
+    {
+        var folder = System.IO.Path.Combine(AppContext.BaseDirectory, "ct2");
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("python"))
+        {
+            try
+            {
+                if (process.MainModule?.FileName is { } file && file.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+                {
+                    process.Kill();
+                    process.WaitForExit(2000);
+                }
+            }
+            catch { }
+            finally { process.Dispose(); }
+        }
     }
 
     /// <summary>
