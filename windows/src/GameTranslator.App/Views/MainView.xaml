@@ -1114,6 +1114,23 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Oyun paketi bandı: sunucuda yeni ya da güncellenen paket varken (sormadan inmez) -->
+                <Border x:Name="PackBanner" Visibility="Collapsed" Background="{DynamicResource accentSoftBrush}" CornerRadius="16" Padding="18,12" Margin="0,24,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,200,0">
+                                <TextBlock x:Name="PackTitle" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="PackHint" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="PackLaterButton" Content="{t:T 'Later'}" Click="OnPackLater" Style="{StaticResource AppleLink}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                                <Button x:Name="PackButton" Content="{t:T 'Update'}" Click="OnPackUpdate" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Padding="16,7" />
+                            </StackPanel>
+                        </Grid>
+                        <ProgressBar x:Name="PackProgress" Height="4" IsIndeterminate="True" Margin="0,8,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
 
                 <!-- Büyük başlık: durum tek cümle -->
                 <StackPanel HorizontalAlignment="Center" Margin="0,48,0,36">
@@ -1135,6 +1152,11 @@
                         <Button Style="{StaticResource AppleLink}" Click="OnGuideShortcut" FontSize="17" Margin="28,0,0,0" VerticalAlignment="Center">
                             <TextBlock><Run Text="{t:T 'How it works'}" /><Run Text=" ›" /></TextBlock>
                         </Button>
+                    </StackPanel>
+                    <!-- Kaç kişi oynuyor (kendi havuzumuzdan; havuz kapalıysa ya da sunucuya ulaşılamazsa gizli) -->
+                    <StackPanel x:Name="ActivePanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0" Visibility="Collapsed">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource successBrush}" Margin="0,1,8,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ActiveText" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </StackPanel>
 

@@ -100,6 +100,7 @@ public partial class App : Application
         window.Show();
         // Güçlü okuyucunun modelleri kurulumda yok; ilk açılışta arka planda iner.
         LiveServices.DownloadReaderModelsInBackground();
-        LiveServices.RefreshPacksInBackground();
+        // Yeni ya da güncellenen oyun paketi var mı: varsa ana ekranda sorulur, sormadan inmez
+        _ = Task.Run(Services.PackUpdates.CheckAsync);
     }
 }

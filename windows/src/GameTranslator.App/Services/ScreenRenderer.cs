@@ -48,11 +48,13 @@ public static class ScreenRenderer
                     Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 1120, 820, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
                     Save(() => { var v = new OnboardingView(Demo(OnboardingStep.Welcome)); v.ShowStep(n); return v; }, 960, 640, Path.Combine(folder, $"adim-{step}-kucuk-{suffix}-{language}.png"));
                 }
-                Save(() => new MainView(Demo(OnboardingStep.Done)), 1120, 820, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowActive(new GameTranslator.Core.PoolActivity(79, 329)); return v; }, 1120, 820, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
                 // Ana ekranın tamamı (altındaki destek kartıyla)
                 Save(() => new MainView(Demo(OnboardingStep.Done)), 1120, 1000, Path.Combine(folder, $"ana-uzun-{suffix}-{language}.png"));
                 // Ana ekran, yeni sürüm bandıyla
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowUpdatePreview("1.8.0"); return v; }, 640, 720, Path.Combine(folder, $"guncelleme-{suffix}-{language}.png"));
+                // Ana ekran, yeni oyun paketi bandıyla
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowPackPreview(); return v; }, 1120, 820, Path.Combine(folder, $"paket-bandi-{suffix}-{language}.png"));
                 // İlk ekrandaki dil düğmesinin açtığı kutu
                 Save(() => Controls.LanguageButton.BuildPanel(new UserSettings { TargetLanguage = "ja" }, _ => { }, _ => { }), 460, 520, Path.Combine(folder, $"dil-kutusu-{suffix}-{language}.png"));
                 // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan)

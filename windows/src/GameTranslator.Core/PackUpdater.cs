@@ -100,6 +100,47 @@ public sealed partial class PackUpdater : IDisposable
 
     public IReadOnlyList<Installed> InstalledPacks => Load().Packs;
 
+    /// <summary>İndirilmeyi bekleyen paket; <c>IsNew</c>: bu bilgisayarda hiç yok (uygulamayla da gelmedi).</summary>
+    public sealed record Pending(RemotePack Pack, bool IsNew);
+
+    private enum Decision { Keep, Skip, Download }
+
+    /// <summary>
+    /// Paketin ne olacağı: elde aynısı var (Keep), indirilmez (Skip: uygulamayla gelenle aynı ya da kullanıcının kendi
+    /// dosyası) ya da indirilir (Download).
+    /// </summary>
+    private Decision Decide(RemotePack pack, State state, out Installed? existing, out string? onDisk)
+    {
+        var wanted = pack.Sha256.ToLowerInvariant();
+        existing = state.Packs.FirstOrDefault(p => p.Id == pack.Id);
+        onDisk = Sha256OfFile(PackFile(pack.Id));
+        if (existing is not null && existing.Version == pack.Version && existing.Sha256 == wanted && onDisk == wanted) return Decision.Keep;
+        // Uygulamayla gelen paket sunucudakiyle aynıysa indirilmez (ilk açılışta bütün paketler boşuna iniyordu).
+        if (onDisk is null && BundledSha256?.Invoke(pack.Id) == wanted) return Decision.Skip;
+        // Bizim indirmediğimiz (ya da indirdikten sonra değiştirilmiş) dosyaya dokunulmaz.
+        if (onDisk is not null && onDisk != existing?.Sha256 && onDisk != wanted) return Decision.Skip;
+        return Decision.Download;
+    }
+
+    /// <summary>
+    /// Yalnız bakar, hiçbir şey indirmez: sunucuda yeni ya da güncellenmiş paket var mı (açılışta kullanıcıya sorulur,
+    /// onaylarsa <see cref="RefreshAsync"/> indirir). Liste alınamazsa null.
+    /// </summary>
+    public async Task<IReadOnlyList<Pending>?> CheckAsync(CancellationToken cancellationToken = default)
+    {
+        var remote = await ListAsync(cancellationToken).ConfigureAwait(false);
+        if (remote is null) return null;
+        var state = Load();
+        var pending = new List<Pending>();
+        foreach (var pack in remote)
+        {
+            if (!PackId().IsMatch(pack.Id) || !Hex64().IsMatch(pack.Sha256)) continue;
+            if (Decide(pack, state, out _, out var onDisk) != Decision.Download) continue;
+            pending.Add(new Pending(pack, IsNew: onDisk is null && BundledSha256?.Invoke(pack.Id) is null));
+        }
+        return pending;
+    }
+
     /// <summary>
     /// Süresi geldiyse (ya da <paramref name="force"/>) sunucuya bakar ve değişen paketleri indirir. Liste alınamazsa elde
     /// olanlar kalır; inemeyen paket sonraki açılışta yeniden denenir.
@@ -124,18 +165,10 @@ public sealed partial class PackUpdater : IDisposable
             {
                 if (!PackId().IsMatch(pack.Id) || !Hex64().IsMatch(pack.Sha256)) continue;
                 var wanted = pack.Sha256.ToLowerInvariant();
-                var existing = state.Packs.FirstOrDefault(p => p.Id == pack.Id);
                 var file = PackFile(pack.Id);
-                var onDisk = Sha256OfFile(file);
-                if (existing is not null && existing.Version == pack.Version && existing.Sha256 == wanted && onDisk == wanted)
-                {
-                    kept.Add(existing);
-                    continue;
-                }
-                // Uygulamayla gelen paket sunucudakiyle aynıysa indirilmez (ilk açılışta bütün paketler boşuna iniyordu).
-                if (onDisk is null && BundledSha256?.Invoke(pack.Id) == wanted) continue;
-                // Bizim indirmediğimiz (ya da indirdikten sonra değiştirilmiş) dosyaya dokunulmaz.
-                if (onDisk is not null && onDisk != existing?.Sha256 && onDisk != wanted) continue;
+                var decision = Decide(pack, state, out var existing, out var onDisk);
+                if (decision == Decision.Keep) kept.Add(existing!);
+                if (decision != Decision.Download) continue;
                 var data = await GetAsync($"v1/packs/{pack.Id}", cancellationToken).ConfigureAwait(false);
                 if (data is null || data.Length > MaxPackBytes || Sha256(data) != wanted)
                 {

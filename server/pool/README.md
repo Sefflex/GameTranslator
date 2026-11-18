@@ -8,6 +8,7 @@ Windows uygulaması pakette bulunmayan İngilizce altyazı satırlarını CouchS
 |---|---|
 | `POST /v1/lines` | Uygulamanın gönderdiği satırlar (CouchSubs havuzuyla aynı biçim; en çok 200 satır, kurulum başına saatte 60 gönderim) |
 | `GET /v1/stats` | Gelen satır (tekrarlar dahil), gönderim ve kurulum sayısı (10 dakikada bir yenilenir) |
+| `GET /v1/active` | Son 15 dakikada (`now`) ve son 24 saatte (`today`) satır gönderen kurulum sayısı; uygulamanın ana ekranında görünür (5 dakikada bir yenilenir) |
 | `GET /v1/batches?after=<id>&limit=<n>` | Ham gönderimler, sırayla (`Authorization: Bearer <ADMIN_TOKEN>`) |
 
 Ücretsiz plana sığmak için (D1: günde 100.000 satır yazma) sunucu satırları birleştirmez: her gönderim olduğu gibi
@@ -18,6 +19,9 @@ satır) ve oyunlara ayırmak yerelde yapılır:
 node tools/pool.mjs pull                                  # yeni gönderimleri data/pool.sqlite'a çeker
 node tools/pool.mjs games                                 # oyunlara göre satır / doğrulanmış satır
 node tools/pool.mjs export "Grand Theft Auto VI" --min 2  # oyunun satırları (JSON)
+node tools/pool.mjs export "Grand Theft Auto VI" --min 2 --clean > gta6.json
+#   aynı cümlenin farklı hâlleri (konuşmacı adı, noktalama, 1–2 harflik okuma hatası, yarım ya da birleşik okuma)
+#   birleşir, İngilizce olmayan ve tek kelimelik satırlar atılır; özet standart hataya yazılır
 ```
 
 Anahtar `POOL_ADMIN_TOKEN` ortam değişkeninden ya da ev klasöründeki `gametranslator-pool-admin.txt`'den okunur.

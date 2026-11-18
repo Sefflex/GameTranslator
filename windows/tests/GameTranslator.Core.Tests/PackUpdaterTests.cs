@@ -101,6 +101,40 @@ public sealed class PackUpdaterTests : IDisposable
         Assert.Null(Content("gta-6"));
     }
 
+    /// <summary>Açılışta yalnız bakılır: yeni ve güncellenen paketler listelenir, hiçbir şey inmez; onaydan sonra iner.</summary>
+    [Fact]
+    public async Task CheckListsNewAndUpdatedPacksWithoutDownloading()
+    {
+        server.Add("gta-v", 1, "bundled");
+        server.Add("rdr-2", 1, "old");
+        using var updater = new PackUpdater(new Uri("https://packs.example.test"), Packs, Path.Combine(root, "packs-remote.json"), server, () => now)
+        {
+            BundledSha256 = id => id == "gta-v" ? PackUpdater.Sha256(Encoding.UTF8.GetBytes("bundled")) : null,
+        };
+        await updater.RefreshAsync(force: true); // rdr-2 v1 iner; gta-v uygulamayla gelenle aynı
+        Assert.Empty(await updater.CheckAsync() ?? throw new Xunit.Sdk.XunitException("liste yok"));
+
+        server.Add("rdr-2", 2, "new");
+        server.Add("gta-v", 2, "fixed");
+        server.Add("gta-6", 1, "first");
+        var count = server.Downloads.Count;
+        var pending = await updater.CheckAsync();
+        Assert.NotNull(pending);
+        Assert.Equal(count, server.Downloads.Count);
+        Assert.Equal(["gta-6", "gta-v", "rdr-2"], pending!.Select(p => p.Pack.Id).Order());
+        Assert.True(pending.Single(p => p.Pack.Id == "gta-6").IsNew);
+        Assert.False(pending.Single(p => p.Pack.Id == "gta-v").IsNew);
+        Assert.False(pending.Single(p => p.Pack.Id == "rdr-2").IsNew);
+        Assert.Equal("old", Content("rdr-2"));
+
+        Assert.Equal(3, (await updater.RefreshAsync(force: true)).Downloaded.Count);
+        Assert.Equal("new", Content("rdr-2"));
+        Assert.Empty(await updater.CheckAsync() ?? []);
+
+        server.ListStatus = HttpStatusCode.ServiceUnavailable;
+        Assert.Null(await updater.CheckAsync());
+    }
+
     /// <summary>Kullanıcının klasöre kendisi bıraktığı aynı adlı dosyanın üstüne yazılmaz, silinmez.</summary>
     [Fact]
     public async Task UserFilesAreLeftAlone()

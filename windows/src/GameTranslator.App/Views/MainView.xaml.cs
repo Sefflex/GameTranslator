@@ -110,9 +110,58 @@ public partial class MainView : UserControl
         updateWatch.Tick += async (_, _) => await controller.CheckForUpdateAsync();
         Loaded += (_, _) => updateWatch.Start();
         Unloaded += (_, _) => updateWatch.Stop();
+        // Oyun paketleri: açılışta bakılır (App), açık kaldıkça yeni sürüm bakışıyla birlikte; bekleyen varsa bant sorar
+        Action packsChanged = () =>
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            Dispatcher.BeginInvoke(ShowPacks);
+        };
+        Services.PackUpdates.Changed += packsChanged;
+        Unloaded += (_, _) => Services.PackUpdates.Changed -= packsChanged;
+        updateWatch.Tick += (_, _) => _ = Task.Run(Services.PackUpdates.CheckAsync);
+        ShowPacks();
+        // Kaç kişi oynuyor: açılışta ve arada bir
+        activeWatch.Tick += async (_, _) => await RefreshActiveAsync();
+        Loaded += async (_, _) => { activeWatch.Start(); await RefreshActiveAsync(); };
+        Unloaded += (_, _) => activeWatch.Stop();
     }
 
     private readonly DispatcherTimer updateWatch = new() { Interval = TimeSpan.FromHours(6) };
+    private readonly DispatcherTimer activeWatch = new() { Interval = PoolActivity.RefreshInterval };
+
+    /// <summary>
+    /// Ana ekrandaki "şu an X kişi oynuyor" satırı. Sayı kendi havuzumuzdan gelir; havuzu kapatan kullanıcının
+    /// uygulaması sunucuya hiç sormaz ve satır gizlenir.
+    /// </summary>
+    private async Task RefreshActiveAsync()
+    {
+        if (!controller.Settings.SharePool)
+        {
+            ActivePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var activity = await PoolActivity.FetchAsync(LinePool.OwnEndpointOrOverride);
+        ShowActive(controller.Settings.SharePool ? activity : null);
+    }
+
+    /// <summary>Sayıyı gösterir (null ya da hiç kimse yoksa gizler); ekran görüntüsü aracı da örnek sayıyla çağırır.</summary>
+    internal void ShowActive(PoolActivity? activity)
+    {
+        // Az sayı gösterilmez: "şu an" kısmı 50 kişinin altındaysa yalnız son 24 saat, o da 50'nin altındaysa hiçbiri
+        if (activity is null || activity.Today < PoolActivity.MinShown)
+        {
+            ActivePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var text = Localizer.Current;
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(text.Language == "tr" ? "tr-TR" : "en-US");
+        var today = activity.Today.ToString("N0", culture);
+        ActiveText.Text = activity.Now >= PoolActivity.MinShown
+            ? text.Format("%@ people are playing with GameTranslator right now", activity.Now.ToString("N0", culture))
+              + " · " + text.Format("%@ in the last 24 hours", today)
+            : text.Format("%@ people played with GameTranslator in the last 24 hours", today);
+        ActivePanel.Visibility = Visibility.Visible;
+    }
 
     /// <summary>Yeni sürüm bandı: sürüm numarası, ne olacağı, indirme ilerlemesi ve hata.</summary>
     private void ShowUpdate()
@@ -137,6 +186,77 @@ public partial class MainView : UserControl
     }
 
     private async void OnInstallUpdate(object sender, RoutedEventArgs e) => await controller.InstallUpdateAsync();
+
+    private DispatcherTimer? packDoneTimer;
+
+    /// <summary>Oyun paketi bandı: yeni / güncellenen paketler, indirme, sonuç ("güncellendi" birkaç saniye görünür).</summary>
+    private void ShowPacks()
+    {
+        if (PackBanner == null) return;
+        var text = Localizer.Current;
+        var pending = Services.PackUpdates.Pending;
+        var installing = Services.PackUpdates.Installing;
+        var done = Services.PackUpdates.JustInstalled;
+        PackProgress.Visibility = installing ? Visibility.Visible : Visibility.Collapsed;
+        PackButton.IsEnabled = !installing;
+        PackLaterButton.Visibility = installing ? Visibility.Collapsed : Visibility.Visible;
+
+        if (installing)
+        {
+            PackBanner.Visibility = Visibility.Visible;
+            PackHint.Text = text["Downloading…"];
+            return;
+        }
+        if (pending.Count == 0 && done.Count > 0 && !Services.PackUpdates.Failed)
+        {
+            PackBanner.Visibility = Visibility.Visible;
+            PackTitle.Text = text["Game packs updated"];
+            PackHint.Text = string.Join(", ", done);
+            PackButton.Visibility = Visibility.Collapsed;
+            PackLaterButton.Visibility = Visibility.Collapsed;
+            packDoneTimer?.Stop();
+            packDoneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            packDoneTimer.Tick += (_, _) =>
+            {
+                packDoneTimer!.Stop();
+                Services.PackUpdates.ForgetInstalled();
+                ShowPacks();
+            };
+            packDoneTimer.Start();
+            return;
+        }
+        if (pending.Count == 0)
+        {
+            PackBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        PackBanner.Visibility = Visibility.Visible;
+        PackButton.Visibility = Visibility.Visible;
+        PackButton.Content = text["Update"];
+        PackTitle.Text = pending.Count == 1
+            ? text.Format(pending[0].IsNew ? "New game pack: %@" : "Game pack updated: %@", pending[0].Pack.Title)
+            : text.Format("%@ game packs are new or updated", pending.Count.ToString());
+        var question = Services.PackUpdates.Failed
+            ? text["Some packs could not be downloaded. Try again?"]
+            : text["Do you want to update? Translation keeps running."];
+        PackHint.Text = pending.Count == 1
+            ? question
+            : string.Join(", ", pending.Select(p => p.IsNew ? text.Format("%@ (new)", p.Pack.Title) : p.Pack.Title)) + "\n" + question;
+    }
+
+    private async void OnPackUpdate(object sender, RoutedEventArgs e) => await Task.Run(Services.PackUpdates.InstallAsync);
+
+    private void OnPackLater(object sender, RoutedEventArgs e) => Services.PackUpdates.Postpone();
+
+    /// <summary>Ekran görüntüsü aracı için: paket bandını örnek paketlerle gösterir.</summary>
+    internal void ShowPackPreview()
+    {
+        var text = Localizer.Current;
+        PackBanner.Visibility = Visibility.Visible;
+        PackTitle.Text = text.Format("%@ game packs are new or updated", "2");
+        PackHint.Text = text.Format("%@ (new)", "Grand Theft Auto VI") + ", Grand Theft Auto V\n" + text["Do you want to update? Translation keeps running."];
+    }
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) bandı çizebilsin diye: yeni sürüm varmış gibi gösterir.</summary>
     internal void ShowUpdatePreview(string version)
@@ -1197,6 +1317,7 @@ public partial class MainView : UserControl
     {
         if (loading) return;
         controller.Settings = controller.Settings with { SharePool = SharePoolCheck.IsChecked == true };
+        _ = RefreshActiveAsync();
     }
 
     private void OnSpeakerColor(object sender, RoutedEventArgs e)

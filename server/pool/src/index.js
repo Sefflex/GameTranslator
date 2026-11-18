@@ -23,6 +23,7 @@ export default {
       if (url.pathname === '/' && request.method === 'GET') return new Response('GameTranslator subtitle pool');
       if (url.pathname === '/v1/lines' && request.method === 'POST') return await receive(request, env);
       if (url.pathname === '/v1/stats' && request.method === 'GET') return await stats(env);
+      if (url.pathname === '/v1/active' && request.method === 'GET') return await active(env);
       if (url.pathname === '/v1/batches' && request.method === 'GET') return authorized(request, env) ? await batches(url, env) : json({ error: 'unauthorized' }, 401);
       return json({ error: 'not_found' }, 404);
     } catch (error) {
@@ -104,6 +105,21 @@ async function stats(env) {
     statsCache = { at: Date.now(), body: { received: row.received, batches: row.batches, installs: row.installs } };
   }
   return json(statsCache.body, 200, { 'cache-control': 'public, max-age=600' });
+}
+
+// Uygulamanın ana ekranı için: son 15 dakikada ve son 24 saatte satır gönderen kurulum sayısı (gönderim 5 dakikada
+// bir). Her açık uygulama arada bir sorar; okuma sınırı için isolate başına 5 dakika saklanır, yazma yok.
+let activeCache = null;
+
+async function active(env) {
+  if (!activeCache || Date.now() - activeCache.at > 300_000) {
+    const now = Date.now();
+    const row = await env.DB.prepare(
+      `SELECT COALESCE(SUM(last_seen > ?1), 0) AS now, COALESCE(SUM(last_seen > ?2), 0) AS today FROM installs`)
+      .bind(new Date(now - 15 * 60_000).toISOString(), new Date(now - 24 * 3_600_000).toISOString()).first();
+    activeCache = { at: now, body: { now: row.now, today: row.today } };
+  }
+  return json(activeCache.body, 200, { 'cache-control': 'public, max-age=300' });
 }
 
 // Yerel araç (tools/pool.mjs) için: id'si after'dan büyük gönderimler, sırayla

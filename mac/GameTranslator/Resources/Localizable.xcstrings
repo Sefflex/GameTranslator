@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ people are playing with GameTranslator right now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ people are playing with GameTranslator right now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an %@ kişi GameTranslator ile oynuyor"
+          }
+        }
+      }
+    },
+    "%@ in the last 24 hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ in the last 24 hours"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "son 24 saatte %@ kişi"
+          }
+        }
+      }
+    },
+    "%@ people played with GameTranslator in the last 24 hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ people played with GameTranslator in the last 24 hours"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son 24 saatte %@ kişi GameTranslator ile oynadı"
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonra"
+          }
+        }
+      }
+    },
+    "Game packs updated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game packs updated"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun paketleri güncellendi"
+          }
+        }
+      }
+    },
+    "New game pack: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New game pack: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni oyun paketi: %@"
+          }
+        }
+      }
+    },
+    "Game pack updated: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game pack updated: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun paketi güncellendi: %@"
+          }
+        }
+      }
+    },
+    "%@ game packs are new or updated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ game packs are new or updated"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ oyun paketi yeni ya da güncellendi"
+          }
+        }
+      }
+    },
+    "Some packs could not be downloaded. Try again?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some packs could not be downloaded. Try again?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bazı paketler indirilemedi. Yeniden denensin mi?"
+          }
+        }
+      }
+    },
+    "Do you want to update? Translation keeps running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do you want to update? Translation keeps running."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncellemek ister misin? Çeviri durmadan devam eder."
+          }
+        }
+      }
+    },
+    "%@ (new)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (new)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (yeni)"
+          }
+        }
+      }
+    },
     "Find the subtitles automatically": {
       "localizations": {
         "en": {
