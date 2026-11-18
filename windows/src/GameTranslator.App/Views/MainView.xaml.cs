@@ -54,7 +54,11 @@ public partial class MainView : UserControl
         DataContext = controller;
         InitializeComponent();
         RenderGuide();
-        Action gpuChanged = () => Dispatcher.BeginInvoke(UpdateGpuUi);
+        Action gpuChanged = () => Dispatcher.BeginInvoke(() => { UpdateGpuUi(); Refresh(); });
+        if (controller.Settings.Engine == TranslationEngine.DirectML && !controller.Settings.OnlineTranslation &&
+            controller.Settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(controller.Settings.TargetLanguage) &&
+            !new GameTranslator.Translation.ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr")).IsInstalled)
+            LocalTranslation.StartModelDownload();
         LocalTranslation.CudaChanged += gpuChanged;
         Unloaded += (_, _) => LocalTranslation.CudaChanged -= gpuChanged;
 
@@ -409,8 +413,15 @@ public partial class MainView : UserControl
         _ => target,
     };
 
+    /// <summary>Çalışan çeviri hattı yerel modelle mi kuruldu (çeviri başlarken model hazır mıydı).</summary>
+    private bool localEngineActive;
+    private bool wasRunning;
+
     private void RefreshHome(bool running, bool streaming)
     {
+        if (!running) localEngineActive = false;
+        else if (!wasRunning) localEngineActive = LocalTranslation.FastModelReady;
+        wasRunning = running;
         if (HomeHint == null) return;
         var green = (Brush)FindResource("successBrush");
         var orange = (Brush)FindResource("warningBrush");
@@ -451,6 +462,17 @@ public partial class MainView : UserControl
             : Localizer.Current["You can play; the translation appears over the game on the TV."];
 
         // Uyarı yalnız bir şey yolunda değilken.
+        // Yerel model seçili ama hızlı model inmemiş: çeviri geçici olarak çevrimiçi gidiyor, kullanıcı bunu görmeli
+        var localChosen = controller.Settings.Engine == TranslationEngine.DirectML && !controller.Settings.OnlineTranslation &&
+                          controller.Settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) &&
+                          Languages.IsTurkish(controller.Settings.TargetLanguage) && GameTranslator.Translation.MarianTranslator.FastRuntimeAvailable;
+        var oldModel = new GameTranslator.Translation.ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr")).IsInstalled;
+        (string Title, string Text)? modelNotice = !localChosen || oldModel ? null
+            : LocalTranslation.ModelDownloading ? (Localizer.Current["The local model is not downloaded yet"], Localizer.Current.Format("Downloading it: %lld%% (475 MB). Until it finishes, lines are translated online for now; restart translating when it is done.", (int)Math.Round(LocalTranslation.ModelProgress * 100)))
+            : LocalTranslation.ModelError is { } modelError ? (Localizer.Current["The local model is not downloaded yet"], Localizer.Current.Format("It could not be downloaded (%@). Lines are translated online for now; the app tries again the next time it starts.", modelError))
+            : LocalTranslation.FastModelReady && running && !localEngineActive ? (Localizer.Current["The local model is ready"], Localizer.Current["Stop and start translating again to switch to the local model."])
+            : !LocalTranslation.FastModelReady ? (Localizer.Current["The local model is not downloaded yet"], Localizer.Current.Format("Downloading it: %lld%% (475 MB). Until it finishes, lines are translated online for now; restart translating when it is done.", 0))
+            : null;
         (string Title, string Text)? notice = !paired
             ? (Localizer.Current["PS5 is not paired"], Localizer.Current["Pair the PS5 once in the Connection tab in Settings."])
             : phase == SessionPhase.Disconnected && controller.SessionState.Reason is { Kind: not DisconnectKind.Stopped } reason
@@ -458,7 +480,7 @@ public partial class MainView : UserControl
                             : (Localizer.Current["Could not connect to the PS5"], controller.Ps5StatusText))
                 : running && !tvOn && controller.Tv is null
                     ? (Localizer.Current["No TV selected"], Localizer.Current["Add your TV in the Connection tab in Settings; for now the translation appears on the computer."])
-                    : null;
+                    : modelNotice;
         HomeNotice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         if (notice is { } n)
         {

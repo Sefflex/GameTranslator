@@ -19338,6 +19338,86 @@
           }
         }
       }
+    },
+    "The local model is not downloaded yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local model is not downloaded yet"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel model henüz inmedi"
+          }
+        }
+      }
+    },
+    "Downloading it: %lld%% (475 MB). Until it finishes, lines are translated online for now; restart translating when it is done.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading it: %lld%% (475 MB). Until it finishes, lines are translated online for now; restart translating when it is done."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İniyor: %%%lld (475 MB). Bitene kadar satırlar geçici olarak çevrimiçi çevriliyor; bitince çeviriyi yeniden başlat."
+          }
+        }
+      }
+    },
+    "It could not be downloaded (%@). Lines are translated online for now; the app tries again the next time it starts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It could not be downloaded (%@). Lines are translated online for now; the app tries again the next time it starts."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnemedi (%@). Satırlar şimdilik çevrimiçi çevriliyor; uygulama bir sonraki açılışta yeniden dener."
+          }
+        }
+      }
+    },
+    "The local model is ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local model is ready"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel model hazır"
+          }
+        }
+      }
+    },
+    "Stop and start translating again to switch to the local model.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop and start translating again to switch to the local model."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel modele geçmek için çeviriyi durdurup yeniden başlat."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
