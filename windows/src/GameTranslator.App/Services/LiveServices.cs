@@ -625,7 +625,7 @@ public sealed class LiveServices : IAppServices
     private sealed class MarianModel : ITranslationModel
     {
         private readonly ModelStore englishTurkish = new(Path.Combine(AppPaths.Models, "en-tr"));
-        private readonly Ct2ModelStore fastModel = new(Path.Combine(AppPaths.Models, "en-tr-ct2"));
+        private static Ct2ModelStore fastModel => LocalTranslation.FastModel;
         private MarianTranslator? translator;
         private int fastDownloadStarted;
         private bool useGpu;
@@ -643,7 +643,7 @@ public sealed class LiveServices : IAppServices
                     translator = null;
                     _ = Task.Delay(3000).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
                 }
-                if (value) LocalTranslation.StartCudaDownload();
+                if (value) { LocalTranslation.StartCudaDownload(); LocalTranslation.StartModelDownload(); }
             }
         }
 
@@ -676,29 +676,14 @@ public sealed class LiveServices : IAppServices
                 if (useGpu && LocalTranslation.CudaDirectoryIfReady is null) LocalTranslation.StartCudaDownload();
                 _ = translator.WarmUpAsync();
                 // Eski ONNX modeliyle çalışan kullanıcıya hızlı model arka planda bir kez iner; sonraki açılışta kullanılır
-                if (!FastReady && MarianTranslator.FastRuntimeAvailable) StartFastModelDownload();
+                if (!FastReady) LocalTranslation.StartModelDownload();
                 return translator;
             }
+            // İngilizce→Türkçede yerel model hiç yoksa: şimdilik çevrimiçi çeviri, hızlı model arka planda iner
+            if (IsEnglishTurkish(source, target)) LocalTranslation.StartModelDownload();
             return new GoogleGtxTranslator(source, Languages.Find(target)?.GoogleCode ?? target);
         }
 
-        private void StartFastModelDownload()
-        {
-            if (Interlocked.Exchange(ref fastDownloadStarted, 1) == 1) return;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    SubtitleLog.Write($"hızlı çeviri modeli (CTranslate2, {Ct2ModelStore.TotalBytes / 1_000_000} MB) arka planda iniyor");
-                    await fastModel.DownloadAsync(null, CancellationToken.None).ConfigureAwait(false);
-                    SubtitleLog.Write("hızlı çeviri modeli indi; uygulama yeniden açılınca kullanılacak");
-                }
-                catch (Exception error)
-                {
-                    SubtitleLog.Write($"hızlı çeviri modeli inemedi ({error.Message}); sonraki açılışta yeniden denenir");
-                }
-            });
-        }
     }
 }
 

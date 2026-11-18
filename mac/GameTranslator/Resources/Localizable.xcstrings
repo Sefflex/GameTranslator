@@ -19290,6 +19290,54 @@
           }
         }
       }
+    },
+    "Downloading the fast model: %lld%% (475 MB). Until then the free online translation is used; restart translating when it is done.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the fast model: %lld%% (475 MB). Until then the free online translation is used; restart translating when it is done."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı model iniyor: %%%lld (475 MB). O zamana kadar ücretsiz çevrimiçi çeviri kullanılıyor; bitince çeviriyi yeniden başlat."
+          }
+        }
+      }
+    },
+    "The fast model is ready; restart translating to use it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fast model is ready; restart translating to use it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı model hazır; kullanmak için çeviriyi yeniden başlat."
+          }
+        }
+      }
+    },
+    "The fast model could not be downloaded (%@); it is retried the next time the app starts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fast model could not be downloaded (%@); it is retried the next time the app starts."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı model inemedi (%@); uygulama bir sonraki açılışta yeniden dener."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

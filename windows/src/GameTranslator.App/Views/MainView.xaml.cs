@@ -1386,11 +1386,12 @@ public partial class MainView : UserControl
     private void UpdateLocalEngineStatus()
     {
         if (LocalEngineStatus == null) return;
-        var fast = GameTranslator.Translation.MarianTranslator.FastRuntimeAvailable &&
-                   new GameTranslator.Translation.Ct2ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr-ct2")).IsInstalled;
+        var fast = LocalTranslation.FastModelReady;
         var old = new GameTranslator.Translation.ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr")).IsInstalled;
         var onGpu = controller.Settings.UseGpu && LocalTranslation.CudaDirectoryIfReady is not null;
         (LocalEngineStatus.Text, var brush) = fast ? (onGpu ? Localizer.Current["Fast engine ready (CTranslate2, on the graphics card)"] : Localizer.Current["Fast engine ready (CTranslate2, on the processor)"], "successBrush")
+            : LocalTranslation.ModelDownloading ? (Localizer.Current.Format("Downloading the fast model: %lld%% (475 MB). Until then the free online translation is used; restart translating when it is done.", (int)Math.Round(LocalTranslation.ModelProgress * 100)), "warningBrush")
+            : LocalTranslation.ModelError is { } modelError ? (Localizer.Current.Format("The fast model could not be downloaded (%@); it is retried the next time the app starts.", modelError), "dangerBrush")
             : old ? (Localizer.Current["Old engine (ONNX) in use; the fast model is downloaded in the background and used after the app restarts"], "warningBrush")
             : (Localizer.Current["The model is not installed yet: lines are translated with the free online translation for now"], "textTertiaryBrush");
         LocalEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
