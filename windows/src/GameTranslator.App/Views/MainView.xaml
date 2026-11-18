@@ -378,6 +378,14 @@
                                         <ComboBoxItem Content="{t:T 'At a fixed height on the screen'}" Tag="Fixed" />
                                     </ComboBox>
                                 </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{t:T 'Font:'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="FontBox" SelectionChanged="OnFont" DropDownOpened="OnFontListOpened" HorizontalAlignment="Stretch" MaxDropDownHeight="360" />
+                                    <TextBlock x:Name="FontNote" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource textTertiaryBrush}" Margin="0,4,0,0" Visibility="Collapsed">
+                                        <Run x:Name="FontNoteText" />
+                                        <Hyperlink x:Name="FontDownloadLink" Click="OnFontDownload"><Run Text="{t:T 'Download and install the font'}" /></Hyperlink>
+                                    </TextBlock>
+                                </StackPanel>
                             </Grid>
 
 

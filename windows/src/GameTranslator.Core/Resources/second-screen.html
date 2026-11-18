@@ -124,6 +124,29 @@
     }
   }
 
+  // Her konuşmacının kendi rengi: ilk görülme sırasıyla verilir, aynı ad hep aynı renkte kalır (TV uygulamasıyla aynı).
+  var speakerColors = [], speakerMap = {}, speakerRecent = [];
+  function setSpeakerColors(list) {
+    list = list || [];
+    if (list.join(',') === speakerColors.join(',')) return;
+    speakerColors = list; speakerMap = {}; speakerRecent = [];
+  }
+  function colorForSpeaker(name) {
+    if (!speakerColors.length) return speakerColor;
+    var key = String(name).toUpperCase();
+    var at = speakerRecent.indexOf(key);
+    if (at >= 0) speakerRecent.splice(at, 1);
+    else {
+      var used = {}, free = null, k, i;
+      for (k in speakerMap) used[speakerMap[k]] = true;
+      for (i = 0; i < speakerColors.length; i++) if (!used[speakerColors[i]]) { free = speakerColors[i]; break; }
+      if (free === null) { var oldest = speakerRecent.shift(); free = speakerMap[oldest]; delete speakerMap[oldest]; }
+      speakerMap[key] = free;
+    }
+    speakerRecent.push(key);
+    return speakerMap[key];
+  }
+
   // "MARKOS: Merhaba" → konuşmacı adı renkli (uygulamada "Konuşmacı adı renkli" açıksa).
   function render(target, text) {
     target.textContent = '';
@@ -132,7 +155,7 @@
     if (match) {
       var name = document.createElement('span');
       name.className = 'speaker';
-      name.style.color = speakerColor;
+      name.style.color = colorForSpeaker(match[1]);
       name.textContent = match[1] + ': ';
       target.appendChild(name);
       target.appendChild(document.createTextNode(match[2]));
@@ -227,8 +250,31 @@
     wake();
   };
   events.addEventListener('style', function (e) {
-    try { var s = JSON.parse(e.data); speakerColor = typeof s.speakerColor === 'string' ? s.speakerColor : ''; } catch (err) {}
+    try {
+      var s = JSON.parse(e.data);
+      speakerColor = typeof s.speakerColor === 'string' ? s.speakerColor : '';
+      setSpeakerColors(speakerColor && s.speakerColors instanceof Array ? s.speakerColors : []);
+      if (typeof s.fontFamily === 'string') applyFont(s.fontFamily, s.fontUrl);
+    } catch (err) {}
   });
+
+  // Altyazı fontu: uygulama kurulu fontun dosyasını fontUrl'den verir; dosya yoksa standart yazı kalır.
+  var fontKey = '';
+  function applyFont(family, url) {
+    var key = family + '|' + (url || '');
+    if (key === fontKey) return;
+    fontKey = key;
+    var tag = document.getElementById('subtitle-font-face');
+    if (!tag) { tag = document.createElement('style'); tag.id = 'subtitle-font-face'; document.head.appendChild(tag); }
+    var name = url ? 'GTFont' + url.replace(/[^a-z0-9]/gi, '') : family.replace(/['"\\]/g, '');
+    tag.textContent = url ? "@font-face { font-family: '" + name + "'; src: url('" + url + "'); font-weight: 100 900; }" : '';
+    var value = name ? "'" + name + "', -apple-system, \"Segoe UI\", Roboto, system-ui, sans-serif" : '';
+    line.style.fontFamily = value;
+    previous.style.fontFamily = value;
+    // Yeni fontun genişliği farklı: yazı yeniden sığdırılır (font inince bir kez daha)
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  }
   events.addEventListener('subtitle', function (e) {
     try { var d = JSON.parse(e.data); show(d.text, d.duration, d.replace === true); } catch (err) {}
   });

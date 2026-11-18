@@ -675,7 +675,8 @@ public partial class MainView : UserControl
         var selected = pm.SelectedGameId;
         // Paketler henüz yükleniyor: ad yükleme bitince gelen olayla yazılır, arayüz beklemez.
         // Otomatik'te PS5'in bildirdiği oyun da yazılır ("Otomatik · Mafia: The Old Country").
-        var name = selected is null ? (pm.RunningGame?.Name is { } running ? $"{Localizer.Current["Automatic"]} · {running}" : Localizer.Current["Automatic"])
+        var name = pm.CustomGameName is { } custom ? custom
+            : selected is null ? (pm.RunningGame?.Name is { } running ? $"{Localizer.Current["Automatic"]} · {running}" : Localizer.Current["Automatic"])
             : pm.PacksReady ? pm.Games.FirstOrDefault(g => g.Id == selected).Title ?? selected
             : "…";
         if (HomeGameText != null) HomeGameText.Text = name;
@@ -935,6 +936,7 @@ public partial class MainView : UserControl
                 break;
             }
         }
+        ShowFonts(st.Font);
         // OBS sekmesi: "TV ile aynı" açıkken denetimler TV'nin değerlerini gösterir, değiştirilemez
         ObsSameCheck.IsChecked = controller.Settings.ObsStyle is null;
         StyleControls.IsEnabled = !editingObs || controller.Settings.ObsStyle is not null;
@@ -950,6 +952,105 @@ public partial class MainView : UserControl
         controller.Settings = s with { ObsStyle = ObsSameCheck.IsChecked == true ? null : s.ObsStyle ?? s.Style };
         controller.SyncStyle();
         LoadStyleControls();
+    }
+
+    /// <summary>
+    /// Font menüsü: standart yazı, hazır seçenek (Pricedown) ve bilgisayarda kurulu bütün fontlar. Her ad
+    /// kendi fontuyla yazılır. Kurulu olmayan hazır seçenek seçilirse indirme bağlantısı gösterilir.
+    /// </summary>
+    private void ShowFonts(string? chosen)
+    {
+        var was = loading;
+        loading = true;
+        chosen = SubtitleFonts.MenuKey(chosen);
+        Services.InstalledFonts.Forget();
+        FontBox.Items.Clear();
+        FontBox.Items.Add(new ComboBoxItem { Content = Localizer.Current["Standard"], Tag = "" });
+        foreach (var (key, label) in SubtitleFonts.Presets)
+        {
+            var family = Services.InstalledFonts.Family(key);
+            FontBox.Items.Add(new ComboBoxItem
+            {
+                Content = family is null ? $"{label} ({Localizer.Current["not installed"]})" : label,
+                Tag = key,
+                FontFamily = family ?? FontBox.FontFamily,
+            });
+        }
+        FontBox.Items.Add(new Separator());
+        var families = Services.InstalledFonts.Families();
+        foreach (var name in families)
+            FontBox.Items.Add(new ComboBoxItem { Content = name, Tag = name, FontFamily = new FontFamily(name) });
+        // Kayıtlı font artık kurulu değilse de adıyla listede kalır (seçim kaybolmasın)
+        if (chosen.Length > 0 && !FontBox.Items.OfType<ComboBoxItem>().Any(i => string.Equals((string)i.Tag, chosen, StringComparison.OrdinalIgnoreCase)))
+            FontBox.Items.Add(new ComboBoxItem { Content = $"{chosen} ({Localizer.Current["not installed"]})", Tag = chosen });
+        FontBox.SelectedItem = FontBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, chosen, StringComparison.OrdinalIgnoreCase));
+        UpdateFontNote(chosen);
+        loading = was;
+    }
+
+    private void UpdateFontNote(string font)
+    {
+        var missing = font.Length > 0 && !Services.InstalledFonts.IsInstalled(font);
+        FontNote.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
+        if (!missing) return;
+        var download = SubtitleFonts.DownloadPage(font);
+        FontNoteText.Text = download is null
+            ? Localizer.Current["This font is not installed on this PC; the standard font is used."]
+            : Localizer.Current["Not installed on this PC."] + " ";
+        FontDownloadLink.NavigateUri = download is null ? null : new Uri(download);
+        FontDownloadLink.IsEnabled = true;
+        SetFontLinkText(download is null ? "" : Localizer.Current["Download and install the font"]);
+    }
+
+    private void SetFontLinkText(string text) =>
+        FontDownloadLink.Inlines.FirstInline?.SetValue(System.Windows.Documents.Run.TextProperty, text);
+
+    private void OnFont(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || FontBox.SelectedItem is not ComboBoxItem { Tag: string font }) return;
+        UpdateFontNote(font);
+        EditStyle(st => st with { Font = font });
+    }
+
+    /// <summary>Menü açılınca kurulu fontlar yeniden okunur: kullanıcı fontu az önce kurmuş olabilir.</summary>
+    private void OnFontListOpened(object sender, EventArgs e)
+    {
+        if (!StyleControls.IsEnabled) return;
+        var font = EditedStyle.Font;
+        var installedBefore = Services.InstalledFonts.IsInstalled(font);
+        ShowFonts(font);
+        if (!installedBefore && Services.InstalledFonts.IsInstalled(font)) controller.RefreshFonts();
+    }
+
+    /// <summary>
+    /// "Fontu indir ve kur": tıklayınca font indirilir ve bu kullanıcı için kurulur, seçim hemen o fonta geçer (TV, OBS
+    /// ve ikinci ekrana da gider). İndirme olmazsa fontun sayfası tarayıcıda açılır.
+    /// </summary>
+    private async void OnFontDownload(object sender, RoutedEventArgs e)
+    {
+        if (FontDownloadLink.NavigateUri is not { } uri || !FontDownloadLink.IsEnabled) return;
+        var font = EditedStyle.Font;
+        FontDownloadLink.IsEnabled = false;
+        SetFontLinkText(Localizer.Current["Downloading…"]);
+        try
+        {
+            var installed = await Services.FontInstaller.DownloadAndInstallAsync(uri.AbsoluteUri);
+            if (installed.Count == 0) throw new InvalidDataException("no font in the download");
+            ShowFonts(font);
+            controller.RefreshFonts();
+            UpdateTvPreview();
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or IOException
+                                       or InvalidDataException or UnauthorizedAccessException)
+        {
+            FontDownloadLink.IsEnabled = true;
+            SetFontLinkText(Localizer.Current["Download and install the font"]);
+            if (SubtitleFonts.WebPage(font) is { } page)
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true }); }
+                catch (System.ComponentModel.Win32Exception) { }
+            }
+        }
     }
 
     private void OnColorWhite(object sender, RoutedEventArgs e) => SelectColor("#FFFFFF");
@@ -1129,6 +1230,8 @@ public partial class MainView : UserControl
         var size = TextSizeSlider.Value;
         TvPreviewSubtitleText.FontSize = Math.Max(11, size * 0.35);
         TvPreviewSubtitleText.FontWeight = BoldCheck.IsChecked == true ? FontWeights.Bold : FontWeights.Normal;
+        if (Services.InstalledFonts.Family(EditedStyle.Font) is { } family) TvPreviewSubtitleText.FontFamily = family;
+        else TvPreviewSubtitleText.ClearValue(TextBlock.FontFamilyProperty);
 
         var opacity = BackgroundSlider.Value / 100.0;
         var byteAlpha = (byte)Math.Clamp(Math.Round(opacity * 255), 0, 255);

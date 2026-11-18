@@ -18,6 +18,8 @@
     <EmbeddedResource Include="Resources\packs\*.json.gz" LogicalName="packs/%(Filename)%(Extension)" />
     <!-- Ücretsiz çevirinin terim sözlüğü (adlar ve oyun terimleri korunur); CouchSubs'ta gömülüydü, taşınırken düşmüştü. -->
     <EmbeddedResource Include="Resources\glossary-en-tr.json" LogicalName="glossary-en-tr.json" />
+    <!-- Gömülü altyazı fontu (SIL OFL, değiştirilmeden); lisansı Resources\fonts\Quicksand-OFL.txt. -->
+    <EmbeddedResource Include="Resources\fonts\Quicksand-Bold.ttf" LogicalName="fonts/Quicksand-Bold.ttf" />
   </ItemGroup>
 
   <ItemGroup>

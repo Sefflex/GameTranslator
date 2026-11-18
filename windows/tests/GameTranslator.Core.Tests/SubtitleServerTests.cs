@@ -287,6 +287,135 @@ public class SubtitleServerTests
     }
 
     [Fact]
+    public async Task ChosenFontIsSentAndItsFileIsServed()
+    {
+        using var server = new SubtitleServer(0);
+        var asked = new List<string>();
+        var bytes = new byte[] { 0, 1, 0, 0, 42 };
+        server.FindFont = family => { asked.Add(family); return family == "Pricedown" ? new FontFile(bytes, "font/ttf") : null; };
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(Font: SubtitleFonts.Gta6));
+
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        Assert.Contains("\"fontFamily\":\"Pricedown\"", data);
+        var url = System.Text.Json.JsonDocument.Parse(data!["data:".Length..]).RootElement.GetProperty("fontUrl").GetString();
+        Assert.StartsWith("/font/", url);
+        Assert.EndsWith(".ttf", url);
+        Assert.Equal(bytes, await Http.GetByteArrayAsync($"http://127.0.0.1:{port}{url}"));
+        // Dosya bir kez aranır (her görünüm gönderiminde diskten okunmaz)
+        server.SendStyle(new SubtitleStyle(Font: SubtitleFonts.Pricedown));
+        Assert.Single(asked);
+    }
+
+    [Fact]
+    public async Task EmbeddedQuicksandIsServedWithoutInstalling()
+    {
+        using var server = new SubtitleServer(0);
+        server.FindFont = _ => null;
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(Font: SubtitleFonts.Quicksand));
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        var url = System.Text.Json.JsonDocument.Parse(data!["data:".Length..]).RootElement.GetProperty("fontUrl").GetString();
+        Assert.StartsWith("/font/", url);
+        var font = await Http.GetByteArrayAsync($"http://127.0.0.1:{port}{url}");
+        Assert.Equal(SubtitleFonts.Embedded("Quicksand")!.Data, font);
+        Assert.True(font.Length > 50_000);
+    }
+
+    [Fact]
+    public void EachSpeakerKeepsTheirOwnColor()
+    {
+        var palette = SpeakerColors.Palette(SubtitleTextColor.White);
+        var speakers = new SpeakerColors();
+        string? Color(string text, string name) => speakers.Split(text, palette).Single(p => p.Text == name + ":").Color;
+
+        var jason = Color("Jason: Hadi gidelim.", "Jason");
+        var lucia = Color("Lucia: Bekle!", "Lucia");
+        Assert.Equal(palette[0], jason);
+        Assert.Equal(palette[1], lucia);
+        Assert.Equal(jason, Color("Jason: Tamam.", "Jason"));
+        // Aynı satırda iki konuşmacı: ikisi de kendi renginde
+        var both = speakers.Split("Lucia: Şimdi! Jason: Geliyorum.", palette).Where(p => p.Color is not null).ToList();
+        Assert.Equal([("Lucia:", lucia), ("Jason:", jason)], both);
+        // Adsız satır olduğu gibi kalır
+        Assert.Equal([("Hepsi bu kadar.", (string?)null)], speakers.Split("Hepsi bu kadar.", palette));
+    }
+
+    [Fact]
+    public void SpeakerColorsAvoidTheTextColorAndRecycleTheQuietestSpeaker()
+    {
+        Assert.DoesNotContain("#FFD60A", SpeakerColors.Palette(SubtitleTextColor.Yellow));
+        Assert.Equal("#64D2FF", SpeakerColors.Palette(SubtitleTextColor.Yellow)[0]);
+        var palette = new[] { "#1", "#2" };
+        var speakers = new SpeakerColors();
+        speakers.Split("Ali: a", palette);
+        speakers.Split("Veli: b", palette);
+        speakers.Split("Ali: c", palette);
+        // Renk kalmadı: en uzun süredir konuşmayan Veli'nin rengi Ayşe'ye geçer
+        Assert.Equal("#2", speakers.Split("Ayşe: d", palette)[0].Color);
+        Assert.Equal("#1", speakers.Split("Ali: e", palette)[0].Color);
+    }
+
+    [Fact]
+    public async Task StyleSendsOneColorPerSpeakerOnlyWhenTurnedOn()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(SpeakerColor: true));
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        var json = System.Text.Json.JsonDocument.Parse(data!["data:".Length..]).RootElement;
+        Assert.Equal("#FFD60A", json.GetProperty("speakerColor").GetString());
+        Assert.True(json.GetProperty("speakerColors").GetArrayLength() >= 5);
+    }
+
+    [Fact]
+    public async Task MissingOrStandardFontSendsNoFile()
+    {
+        using var server = new SubtitleServer(0);
+        server.FindFont = _ => null;
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(Font: "Bilinmeyen Font"));
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        Assert.Contains("\"fontFamily\":\"Bilinmeyen Font\"", data);
+        Assert.Contains("\"fontUrl\":\"\"", data);
+    }
+
+    [Fact]
+    public void FontPresetsAndOldSettings()
+    {
+        Assert.Null(SubtitleFonts.Family(""));
+        Assert.Equal("Pricedown", SubtitleFonts.Family(SubtitleFonts.Gta6));
+        Assert.Equal("Pricedown", SubtitleFonts.Family(SubtitleFonts.Pricedown));
+        Assert.Equal("Arial", SubtitleFonts.Family("Arial"));
+        // Menüde tek seçenek: eski "GTA 6" kaydı Pricedown olarak görünür
+        Assert.Equal([SubtitleFonts.Quicksand, SubtitleFonts.Pricedown], SubtitleFonts.Presets.Select(p => p.Key));
+        Assert.Equal(SubtitleFonts.Pricedown, SubtitleFonts.MenuKey(SubtitleFonts.Gta6));
+        Assert.Equal("Arial", SubtitleFonts.MenuKey("Arial"));
+        Assert.NotNull(SubtitleFonts.DownloadPage(SubtitleFonts.Gta6));
+        Assert.Null(SubtitleFonts.DownloadPage("Arial"));
+        // Eski sürümün kaydettiği görünümde font yok: standart yazı
+        var old = System.Text.Json.JsonSerializer.Deserialize<SubtitleStyle>("{\"FontSize\":58,\"Bold\":true}");
+        Assert.Equal("", old!.Font);
+        Assert.True(old.Bold);
+    }
+
+    [Fact]
     public void DisplayModeIsSavedAndOldSettingsStayInsideTheApp()
     {
         var old = System.Text.Json.JsonSerializer.Deserialize<SubtitleStyle>("{\"FontSize\":58}");

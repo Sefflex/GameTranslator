@@ -118,6 +118,15 @@ and SHA-256 (`windows/src/GameTranslator.Translation/PpOcrReader.cs`).
 The model and voices are used unmodified. GameTranslator shortens long pauses in the generated audio. The voices are
 synthetic and are not recordings of real people.
 
+## Subtitle font (Windows app)
+
+| Component | License | Source |
+|---|---|---|
+| Quicksand Bold (`Quicksand-Bold.ttf`, unmodified) | SIL Open Font License 1.1, Copyright 2011 The Quicksand Project Authors, Reserved Font Name "Quicksand" | https://github.com/andrew-paglinawan/QuicksandFamily |
+
+The full license is in `windows/src/GameTranslator.Core/Resources/fonts/Quicksand-OFL.txt`. Other subtitle fonts
+(such as Pricedown) are not bundled: the user installs them on their own PC and the app uses the installed copy.
+
 ## Mac app
 
 Text recognition (Vision) and translation (Translation framework) are provided by macOS.
@@ -139,3 +148,5 @@ app (AGPL-3.0, see `NOTICE`). The full MIT notices for the ported projects are i
 GameTranslator is not affiliated with or endorsed by Sony Interactive Entertainment. "PlayStation" and "PS5"
 are trademarks of Sony Interactive Entertainment Inc. LG and webOS are trademarks of LG Electronics Inc.
 GameTranslator is not affiliated with or endorsed by Microsoft. "Xbox" is a trademark of the Microsoft group of companies.
+GameTranslator is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. "GTA" and "Grand Theft
+Auto" are trademarks of Take-Two Interactive Software, Inc.; the font menu uses the name only to describe a look.

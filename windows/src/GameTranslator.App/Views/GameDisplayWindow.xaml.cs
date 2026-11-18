@@ -161,6 +161,9 @@ public sealed partial class GameDisplayWindow : Window
         }
     }
 
+    /// <summary>Konuşmacı başına renk (aynı ad hep aynı renkte).</summary>
+    private readonly SpeakerColors speakers = new();
+
     private void OnLiveSubtitleShown(string text, int durationMs, TextBox? box)
     {
         Dispatcher.BeginInvoke(() =>
@@ -169,7 +172,7 @@ public sealed partial class GameDisplayWindow : Window
             {
                 ApplyStyle(controller.Settings.Style, box);
                 SubtitleTextBlock.FlowDirection = Languages.IsRtlText(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-                SubtitleTextBlock.Text = text;
+                Services.SpeakerText.Show(SubtitleTextBlock, text, controller.Settings.Style, speakers);
                 SubtitleContainer.Visibility = Visibility.Visible;
 
                 subtitleTimer.Stop();
@@ -193,6 +196,8 @@ public sealed partial class GameDisplayWindow : Window
         SubtitleTextBlock.Effect = DesktopSubtitleOverlay.TextEdgeEffect(barLook.Edge);
         SubtitleTextBlock.LineHeight = targetSize * 1.35;
         SubtitleTextBlock.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
+        if (Services.InstalledFonts.Family(style.Font) is { } family) SubtitleTextBlock.FontFamily = family;
+        else SubtitleTextBlock.ClearValue(System.Windows.Controls.TextBlock.FontFamilyProperty);
 
         // Bar: kullanıcının "PC altyazı barı" ayarları (yerleşim ne olursa olsun)
         var bar = (controller.Settings.PcBar ?? new()).Normalized();

@@ -71,6 +71,29 @@
 
   // Konuşmacı adları ("MARKOS: …") ayarlarda açıksa ayrı renkte yazılır (TV uygulamasıyla aynı kural).
   var SPEAKER = /(^|[.!?…”"]\s+|\n)([A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*(?: [A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*){0,2}):(?=\s)/g;
+  // Her konuşmacının kendi rengi: ilk görülme sırasıyla verilir, aynı ad hep aynı renkte kalır (TV uygulamasıyla aynı).
+  var speakerColors = [], speakerMap = {}, speakerRecent = [];
+  function setSpeakerColors(list) {
+    list = list || [];
+    if (list.join(',') === speakerColors.join(',')) return;
+    speakerColors = list; speakerMap = {}; speakerRecent = [];
+  }
+  function colorForSpeaker(name) {
+    if (!speakerColors.length) return speakerColor;
+    var key = String(name).toUpperCase();
+    var at = speakerRecent.indexOf(key);
+    if (at >= 0) speakerRecent.splice(at, 1);
+    else {
+      var used = {}, free = null, k, i;
+      for (k in speakerMap) used[speakerMap[k]] = true;
+      for (i = 0; i < speakerColors.length; i++) if (!used[speakerColors[i]]) { free = speakerColors[i]; break; }
+      if (free === null) { var oldest = speakerRecent.shift(); free = speakerMap[oldest]; delete speakerMap[oldest]; }
+      speakerMap[key] = free;
+    }
+    speakerRecent.push(key);
+    return speakerMap[key];
+  }
+
   function setSubtitleText(el, text, paragraphs) {
     el.dir = isRtl(text) ? 'rtl' : 'ltr';
     if (!speakerColor || paragraphs) { el.textContent = text; return; }
@@ -81,7 +104,7 @@
       var nameStart = match.index + match[1].length;
       if (nameStart > last) el.appendChild(document.createTextNode(text.slice(last, nameStart)));
       var name = document.createElement('span');
-      name.style.color = speakerColor;
+      name.style.color = colorForSpeaker(match[2]);
       name.textContent = match[2] + ':';
       el.appendChild(name);
       last = SPEAKER.lastIndex;
@@ -241,12 +264,27 @@
     else if (TEXT_COLORS[style.textColor]) text.style.color = TEXT_COLORS[style.textColor];
     if (PLACEMENTS[style.placement]) placement = style.placement;
     if (typeof style.speakerColor === 'string') speakerColor = style.speakerColor;
+    setSpeakerColors(speakerColor && style.speakerColors instanceof Array ? style.speakerColors : []);
     var bg = fixed.bg !== null ? Number(fixed.bg) : style.background;
     if (typeof bg === 'number' && !isNaN(bg)) text.style.background = 'rgba(0, 0, 0, ' + Math.max(0, Math.min(100, bg)) / 100 + ')';
     if (typeof style.bold === 'boolean') text.style.fontWeight = style.bold ? '700' : '600';
     var bottom = fixed.bottom !== null ? Number(fixed.bottom) : Number(style.bottomPercent);
     if (bottom >= 0 && !isNaN(bottom)) bottomPercent = Math.max(0, Math.min(92, bottom));
+    if (typeof style.fontFamily === 'string') applyFont(text, style.fontFamily, style.fontUrl);
     layout();
+  }
+
+  // Altyazı fontu: uygulama kurulu fontun dosyasını fontUrl'den verir; dosya yoksa ad denenir, o da yoksa standart yazı.
+  var fontKey = '';
+  function applyFont(text, family, url) {
+    var key = family + '|' + (url || '');
+    if (key === fontKey) return;
+    fontKey = key;
+    var tag = document.getElementById('subtitle-font-face');
+    if (!tag) { tag = document.createElement('style'); tag.id = 'subtitle-font-face'; document.head.appendChild(tag); }
+    var name = url ? 'GTFont' + url.replace(/[^a-z0-9]/gi, '') : family.replace(/['"\\]/g, '');
+    tag.textContent = url ? "@font-face { font-family: '" + name + "'; src: url('" + url + "'); font-weight: 100 900; }" : '';
+    text.style.fontFamily = name ? "'" + name + "', \"Segoe UI\", -apple-system, system-ui, Arial, sans-serif" : '';
   }
 
   window.addEventListener('resize', layout);

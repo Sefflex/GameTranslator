@@ -92,6 +92,8 @@ public partial class App : Application
         {
             // Samsung'un sertifika için giriş sayfası varsayılan tarayıcıda açılır.
             OpenInBrowser = url => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }),
+            // Altyazı fontu: kullanıcının kurduğu font dosyası TV'ye, OBS'e ve ikinci ekrana verilir
+            FontFinder = Services.InstalledFonts.File,
         };
         var window = new ShellWindow(controller);
         MainWindow = window;

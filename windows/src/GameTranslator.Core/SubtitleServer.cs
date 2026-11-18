@@ -40,7 +40,77 @@ public sealed record SubtitleStyle(
     SubtitleTextColor TextColor = SubtitleTextColor.White,
     TvDisplayMode DisplayMode = TvDisplayMode.InApp,
     bool StackPrevious = true,
-    bool SpeakerColor = false);
+    bool SpeakerColor = false,
+    string Font = "");
+
+/// <summary>Bilgisayarda kurulu bir font dosyası (TV, OBS ve ikinci ekran onu sunucudan indirir).</summary>
+public sealed record FontFile(byte[] Data, string Type);
+
+/// <summary>
+/// Altyazı fontu. <see cref="SubtitleStyle.Font"/> boşsa her ekranın kendi standart yazısı, hazır seçeneklerden biriyse
+/// onun font adı, değilse bilgisayarda kurulu bir fontun adıdır. Font dosyaları uygulamaya gömülmez (lisansları
+/// dağıtıma izin vermez); kullanıcı fontu kendi bilgisayarına kurar, uygulama onu bulup kendi ekranlarına verir.
+/// </summary>
+public static class SubtitleFonts
+{
+    /// <summary>Eski ad: menüde artık yok, kaydedilmişse Pricedown sayılır.</summary>
+    public const string Gta6 = "gta6";
+    public const string Pricedown = "pricedown";
+    /// <summary>Uygulamaya gömülü (SIL OFL): GTA 6 altyazılarına en yakın açık lisanslı font.</summary>
+    public const string Quicksand = "quicksand";
+
+    /// <summary>Menüde gösterilecek anahtar (eski "gta6" → "pricedown").</summary>
+    public static string MenuKey(string? font) => font?.Trim() is Gta6 ? Pricedown : font?.Trim() ?? "";
+
+    /// <summary>
+    /// Pricedown Black'in bedava indirmesi (Typodermic'in dafont'ta Typodermic Desktop License ile yayımladığı zip;
+    /// Typodermic'in kendi sayfası artık yalnız ücretli satıcılara gidiyor). Uygulama zip'i indirip fontu kullanıcının
+    /// kendi bilgisayarına kurar; dosya uygulamayla dağıtılmaz.
+    /// </summary>
+    public const string PricedownDownload = "https://dl.dafont.com/dl/?f=pricedown";
+
+    /// <summary>İndirme olmazsa tarayıcıda açılan sayfa.</summary>
+    public const string PricedownPage = "https://www.dafont.com/pricedown.font";
+
+    /// <summary>Menüdeki hazır seçenekler: ayardaki anahtar ve gösterilen ad.</summary>
+    public static IReadOnlyList<(string Key, string Label)> Presets { get; } = [(Quicksand, "Quicksand (GTA 6)"), (Pricedown, "Pricedown")];
+
+    /// <summary>Ayardaki fontun aranacak adı; null: standart yazı.</summary>
+    public static string? Family(string? font) => font?.Trim() switch
+    {
+        null or "" => null,
+        Gta6 or Pricedown => "Pricedown",
+        Quicksand => "Quicksand",
+        var name => name,
+    };
+
+    /// <summary>Uygulamanın içindeki font dosyaları (aile adı → kaynak adı).</summary>
+    private static readonly Dictionary<string, string> EmbeddedFonts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Quicksand"] = "fonts/Quicksand-Bold.ttf",
+    };
+
+    /// <summary>Gömülü fontun dosyası (kurulum gerekmez); yoksa null.</summary>
+    public static FontFile? Embedded(string? family)
+    {
+        if (family is null || !EmbeddedFonts.TryGetValue(family, out var resource)) return null;
+        using var stream = typeof(SubtitleFonts).Assembly.GetManifestResourceStream(resource);
+        if (stream is null) return null;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return new FontFile(memory.ToArray(), "font/ttf");
+    }
+
+    /// <summary>Gömülü fontun dosya adı ("Quicksand-Bold.ttf"); bilgisayardaki pencereler onu diske açıp kullanır.</summary>
+    public static string? EmbeddedFileName(string? family) =>
+        family is not null && EmbeddedFonts.TryGetValue(family, out var resource) ? Path.GetFileName(resource) : null;
+
+    /// <summary>Hazır seçeneğin font zip'i (kurulu değilse "Fontu indir ve kur" bunu indirir).</summary>
+    public static string? DownloadPage(string? font) => font is Gta6 or Pricedown ? PricedownDownload : null;
+
+    /// <summary>İndirme olmazsa tarayıcıda açılacak sayfa.</summary>
+    public static string? WebPage(string? font) => font is Gta6 or Pricedown ? PricedownPage : null;
+}
 
 /// <summary>
 /// Android TV'de PS5 görüntüsünün nasıl gösterildiği. Yalnız Android TV uygulaması kullanır; diğer TV'ler ve OBS
@@ -77,6 +147,78 @@ public static class SubtitleTextColors
         SubtitleTextColor.Orange => "#FF9F0A",
         _ => "#FFFFFF",
     };
+}
+
+/// <summary>
+/// Konuşmacı adlarının renkleri ("Konuşmacı adı renkli" açıkken). GTA 6'daki gibi her konuşmacı kendi rengini alır: renk
+/// ilk görülme sırasıyla verilir, aynı ad hep aynı renkte kalır; renkler biterse en uzun süredir konuşmayanınki alınır.
+/// TV uygulaması, OBS katmanı ve ikinci ekran aynı kuralı uygular (style olayındaki <c>speakerColors</c>).
+/// </summary>
+public sealed class SpeakerColors
+{
+    private static readonly (string Hex, SubtitleTextColor? Clash)[] All =
+    [
+        ("#FFD60A", SubtitleTextColor.Yellow), ("#64D2FF", SubtitleTextColor.Cyan), ("#FF9F0A", SubtitleTextColor.Orange),
+        ("#30D158", SubtitleTextColor.Green), ("#FF7AB6", null), ("#C49BFF", null),
+    ];
+
+    /// <summary>Yazı rengine karışmayan renkler; ilki eski tek renkle aynıdır (sarı, yazı sarıysa açık mavi).</summary>
+    public static IReadOnlyList<string> Palette(SubtitleTextColor text) => [.. All.Where(c => c.Clash != text).Select(c => c.Hex)];
+
+    /// <summary>Ad: büyük harfle başlayan en çok üç sözcük, satır başında ya da cümle bitiminde, ardından ":" (TV ile aynı).</summary>
+    private static readonly System.Text.RegularExpressions.Regex Speaker = new(
+        @"(^|[.!?…”""]\s+|\n)([A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*(?: [A-ZÇĞİÖŞÜÂÎÛ][^\s:.!?]*){0,2}):(?=\s)",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private IReadOnlyList<string> palette = [];
+    private readonly Dictionary<string, string> colors = new(StringComparer.Ordinal);
+    private readonly List<string> recent = [];
+
+    /// <summary>Metni parçalara böler: konuşmacı adı (":" dahil) rengiyle, gerisi null renkle.</summary>
+    public IReadOnlyList<(string Text, string? Color)> Split(string text, IReadOnlyList<string> palette)
+    {
+        if (!this.palette.SequenceEqual(palette))
+        {
+            this.palette = [.. palette];
+            colors.Clear();
+            recent.Clear();
+        }
+        var parts = new List<(string, string?)>();
+        if (palette.Count == 0)
+        {
+            parts.Add((text, null));
+            return parts;
+        }
+        var last = 0;
+        foreach (System.Text.RegularExpressions.Match match in Speaker.Matches(text))
+        {
+            var start = match.Index + match.Groups[1].Length;
+            if (start > last) parts.Add((text[last..start], null));
+            parts.Add((match.Groups[2].Value + ":", ColorFor(match.Groups[2].Value)));
+            last = match.Index + match.Length;
+        }
+        if (last < text.Length) parts.Add((text[last..], null));
+        return parts;
+    }
+
+    private string ColorFor(string name)
+    {
+        var key = name.ToUpperInvariant();
+        if (!recent.Remove(key))
+        {
+            var free = palette.FirstOrDefault(c => !colors.ContainsValue(c));
+            if (free is null)
+            {
+                var oldest = recent[0];
+                recent.RemoveAt(0);
+                free = colors[oldest];
+                colors.Remove(oldest);
+            }
+            colors[key] = free;
+        }
+        recent.Add(key);
+        return colors[key];
+    }
 }
 
 /// <summary>Altyazıları TV'ye ileten taraf (gerçekte <see cref="SubtitleServer"/>).</summary>
@@ -143,6 +285,45 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     private readonly Dictionary<string, (byte[] Data, string Type)> files = new(StringComparer.Ordinal);
     private readonly Queue<string> speechPaths = new();
     private int speechNumber;
+    /// <summary>Font adı → sunucudaki adresi (null: bilgisayarda bulunamadı). Bir kez aranır.</summary>
+    private readonly Dictionary<string, string?> fontPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Font adından bilgisayarda kurulu font dosyasını bulur (Windows uygulaması verir). Bulunan dosya
+    /// <c>/font/...</c> adresinden verilir; TV, OBS katmanı ve ikinci ekran <c>style</c> olayındaki <c>fontUrl</c>'den yükler.
+    /// </summary>
+    public Func<string, FontFile?>? FindFont { get; set; }
+
+    /// <summary>Font dosyası sunucudaki adrese konur (adres font adından türer; aynı font için aynı kalır).</summary>
+    private string? FontPath(string family)
+    {
+        lock (gate)
+        {
+            if (fontPaths.TryGetValue(family, out var known)) return known;
+        }
+        // Gömülü font önce (her yerde aynı dosya), sonra bilgisayarda kurulu olan
+        var file = SubtitleFonts.Embedded(family);
+        try { file ??= FindFont?.Invoke(family); } catch { }
+        string? path = null;
+        if (file is { Data.Length: > 0 })
+        {
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(file.Data))[..12].ToLowerInvariant();
+            var extension = file.Type.Contains("otf", StringComparison.OrdinalIgnoreCase) || file.Type.Contains("opentype", StringComparison.OrdinalIgnoreCase) ? "otf" : "ttf";
+            path = $"/font/{hash}.{extension}";
+        }
+        lock (gate)
+        {
+            if (path is not null) files[path] = (file!.Data, file.Type);
+            fontPaths[family] = path;
+        }
+        return path;
+    }
+
+    /// <summary>Kurulan ya da kaldırılan font yeniden aransın (font menüsü açılınca).</summary>
+    public void ForgetFonts()
+    {
+        lock (gate) fontPaths.Clear();
+    }
 
     /// <summary>Bağlı TV sayısı değişince çağrılır (iş parçacığı havuzunda).</summary>
     public event Action<int>? ClientsChanged;
@@ -543,8 +724,19 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// olduğu için arkada iki ayrı çubuk görünüyordu. Çevirinin kendi zemini kapatılır (yalnız örtü kalır), önceki
     /// satır da üstüne yığılmaz; örtü kutusu çeviriye göre büyütülür (<see cref="CoverFit"/>).
     /// </summary>
-    private static string StyleFrame(SubtitleStyle style) =>
-        Frame("style", new SortedDictionary<string, object>
+    private string StyleFrame(SubtitleStyle style)
+    {
+        // Font: ekranlar fontUrl'deki dosyayı kendi adıyla yükler; dosya yoksa adı yine gönderilir (OBS aynı bilgisayarda
+        // kuruluysa adla bulur). Boş: standart yazı. Eski TV uygulamaları bu alanları tanımaz, standart yazıda kalır.
+        var family = SubtitleFonts.Family(style.Font);
+        var frame = StyleJson(style);
+        frame["fontFamily"] = family ?? "";
+        frame["fontUrl"] = family is null ? "" : FontPath(family) ?? "";
+        return Frame("style", frame);
+    }
+
+    private static SortedDictionary<string, object> StyleJson(SubtitleStyle style) =>
+        new SortedDictionary<string, object>
         {
             ["background"] = style.Placement == SubtitlePlacement.Cover ? 0 : Math.Clamp(style.Background, 0, 100),
             ["bold"] = style.Bold,
@@ -553,12 +745,14 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             ["fontSize"] = style.FontSize,
             ["placement"] = style.Placement.ToString().ToLowerInvariant(),
             // Konuşmacı adının rengi ("" kapalı): yazı sarıysa ad açık mavi, değilse sarı yazılır (yeni TV uygulaması).
-            ["speakerColor"] = !style.SpeakerColor ? "" : style.TextColor == SubtitleTextColor.Yellow ? "#64D2FF" : "#FFD60A",
+            ["speakerColor"] = !style.SpeakerColor ? "" : SpeakerColors.Palette(style.TextColor)[0],
+            // Her konuşmacıya ayrı renk (yeni TV uygulaması, OBS, ikinci ekran); eski TV uygulaması yalnız speakerColor'ı kullanır
+            ["speakerColors"] = style.SpeakerColor ? SpeakerColors.Palette(style.TextColor) : Array.Empty<string>(),
             // TV uygulaması rengi bu alandan okur (textColor'ı tanımıyordu: sarı da dahil hiçbir renk TV'ye geçmiyordu)
             ["color"] = style.TextColor.Hex(),
             ["stackPrevious"] = style.StackPrevious && style.Placement != SubtitlePlacement.Cover,
             ["textColor"] = style.TextColor.ToString().ToLowerInvariant(),
-        });
+        };
 
     private static string Frame(string name, SortedDictionary<string, object> json) =>
         $"event: {name}\ndata: {JsonSerializer.Serialize(json, JsonOptions)}\n\n";

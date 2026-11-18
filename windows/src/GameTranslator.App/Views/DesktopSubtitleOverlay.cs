@@ -434,6 +434,9 @@ public sealed class DesktopSubtitleOverlay : Window
         ReleaseMouseCapture();
     }
 
+    /// <summary>Konuşmacı başına renk (aynı ad hep aynı renkte).</summary>
+    private readonly SpeakerColors _speakers = new();
+
     private void ShowText(string text, int durationMs, SubtitleStyle? style, GameTranslator.Core.TextBox? box)
     {
         if (_isPositioningMode) return;
@@ -444,7 +447,7 @@ public sealed class DesktopSubtitleOverlay : Window
         ApplyBar();
         // Arapça, Farsça, İbranice sağdan sola okunur: noktalama ve satır kırma o yöne göre dizilir (ortalama aynı kalır)
         _subtitleText.FlowDirection = Languages.IsRtlText(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        _subtitleText.Text = text;
+        Services.SpeakerText.Show(_subtitleText, text, style, _speakers);
 
         UpdatePosition(style, box);
 
@@ -473,6 +476,9 @@ public sealed class DesktopSubtitleOverlay : Window
         _subtitleText.FontSize = targetSize;
         _subtitleText.LineHeight = targetSize * 1.3;
         _subtitleText.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.SemiBold;
+        // Seçilen font kuruluysa o, değilse standart yazı
+        if (Services.InstalledFonts.Family(style.Font) is { } family) _subtitleText.FontFamily = family;
+        else _subtitleText.ClearValue(TextBlock.FontFamilyProperty);
     }
 
     /// <summary>Barın opaklığı, yüksekliği, köşesi ve çerçevesi; genişlik <see cref="UpdatePosition"/> içinde verilir.</summary>
