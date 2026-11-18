@@ -569,10 +569,13 @@
                                             </StackPanel>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="{t:T 'Translates on this computer without internet and without a quota. The model runs on the processor (CTranslate2) and is downloaded once (475 MB); until it is ready, the free online translation is used.'}"
+                                    <TextBlock Text="{t:T 'Translates on this computer without internet and without a quota. The model runs on the processor or, if you choose, on the graphics card (CTranslate2), and is downloaded once (475 MB); until it is ready, the free online translation is used.'}"
                                                FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,0,0,0" />
                                     <!-- Hangi motorun çalıştığı (hızlı CTranslate2, eski ONNX ya da model yokken çevrimiçi) -->
                                     <TextBlock x:Name="LocalEngineStatus" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="22,6,0,0" />
+                                    <!-- Ekran kartı (NVIDIA): açılınca CUDA kütüphaneleri bir kez iner -->
+                                    <CheckBox x:Name="GpuCheck" Content="{t:T 'Run on the graphics card (NVIDIA)'}" Checked="OnGpuToggle" Unchecked="OnGpuToggle" Margin="22,10,0,0" />
+                                    <TextBlock x:Name="GpuHint" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="22,4,0,0" />
                                 </StackPanel>
                             </Border>
 

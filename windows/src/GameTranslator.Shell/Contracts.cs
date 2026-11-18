@@ -94,6 +94,8 @@ public sealed record UserSettings
     /// ekranında oynayan çeviriyi hiç görmüyordu. null: hiç seçilmemiş; hedef "PC &amp; OBS" ise açık sayılır.
     /// </summary>
     public bool? PcOverlay { get; init; }
+    /// <summary>Yerel çeviri ekran kartında (NVIDIA, CUDA) çalışsın; kütüphaneler hazır değilse işlemcide sürer.</summary>
+    public bool UseGpu { get; init; }
     /// <summary>
     /// Xbox kaynağında görüntü uygulamanın kendi Xbox penceresinden değil, kullanıcının açtığı pencereden (Xbox
     /// uygulaması ya da tarayıcı) alınır. Varsayılan kapalı: uygulama akışı kendisi açar (PS5'teki gibi).
@@ -277,6 +279,8 @@ public interface ITranslationModel
     bool IsInstalled(string source, string target);
     Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken);
     ITextTranslator Create(string source, string target);
+    /// <summary>Yerel model ekran kartında çalışsın (destekleyen modelde; değişince çevirmen yeniden kurulur).</summary>
+    bool UseGpu { get => false; set { } }
 }
 
 /// <summary>Dış dünyayla (PS5, PSN, TV, OCR, çeviri) konuşan her şey; testlerde sahtesi kullanılır.</summary>

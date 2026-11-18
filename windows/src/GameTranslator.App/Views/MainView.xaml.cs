@@ -54,6 +54,9 @@ public partial class MainView : UserControl
         DataContext = controller;
         InitializeComponent();
         RenderGuide();
+        Action gpuChanged = () => Dispatcher.BeginInvoke(UpdateGpuUi);
+        LocalTranslation.CudaChanged += gpuChanged;
+        Unloaded += (_, _) => LocalTranslation.CudaChanged -= gpuChanged;
 
         HistoryListBox.ItemsSource = history;
         LanguageSwitch.Controller = controller;
@@ -1386,15 +1389,44 @@ public partial class MainView : UserControl
         var fast = GameTranslator.Translation.MarianTranslator.FastRuntimeAvailable &&
                    new GameTranslator.Translation.Ct2ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr-ct2")).IsInstalled;
         var old = new GameTranslator.Translation.ModelStore(System.IO.Path.Combine(AppPaths.Models, "en-tr")).IsInstalled;
-        (LocalEngineStatus.Text, var brush) = fast ? (Localizer.Current["Fast engine ready (CTranslate2, on the processor)"], "successBrush")
+        var onGpu = controller.Settings.UseGpu && LocalTranslation.CudaDirectoryIfReady is not null;
+        (LocalEngineStatus.Text, var brush) = fast ? (onGpu ? Localizer.Current["Fast engine ready (CTranslate2, on the graphics card)"] : Localizer.Current["Fast engine ready (CTranslate2, on the processor)"], "successBrush")
             : old ? (Localizer.Current["Old engine (ONNX) in use; the fast model is downloaded in the background and used after the app restarts"], "warningBrush")
             : (Localizer.Current["The model is not installed yet: lines are translated with the free online translation for now"], "textTertiaryBrush");
         LocalEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, brush);
     }
 
+    /// <summary>Ekran kartı anahtarı ve altındaki durum satırı.</summary>
+    private void UpdateGpuUi()
+    {
+        if (GpuCheck == null || GpuHint == null) return;
+        var was = loading;
+        loading = true;
+        GpuCheck.IsChecked = controller.Settings.UseGpu;
+        GpuCheck.IsEnabled = LocalTranslation.GpuPossible;
+        loading = was;
+        var cuda = LocalTranslation.Cuda;
+        GpuHint.Text = !LocalTranslation.GpuPossible ? Localizer.Current["No NVIDIA graphics card was found; translation runs on the processor."]
+            : !controller.Settings.UseGpu ? Localizer.Current["Much faster translation on an NVIDIA graphics card. When turned on, the needed NVIDIA files are downloaded once (566 MB)."]
+            : cuda.IsInstalled ? Localizer.Current["The graphics card is ready; it is used from the next time you start translating."]
+            : cuda.Downloading ? Localizer.Current.Format("Downloading the graphics card files: %lld%%", (int)Math.Round(LocalTranslation.CudaProgress * 100))
+            : LocalTranslation.CudaError is { } error ? Localizer.Current.Format("The graphics card files could not be downloaded (%@). Turn it off and on to try again; translation keeps running on the processor.", error)
+            : Localizer.Current["Much faster translation on an NVIDIA graphics card. When turned on, the needed NVIDIA files are downloaded once (566 MB)."];
+        UpdateLocalEngineStatus();
+    }
+
+    private void OnGpuToggle(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        var on = GpuCheck.IsChecked == true;
+        controller.Settings = controller.Settings with { UseGpu = on };
+        if (on) LocalTranslation.StartCudaDownload();
+        UpdateGpuUi();
+    }
+
     private void UpdateModelSelectionUi()
     {
-        UpdateLocalEngineStatus();
+        UpdateGpuUi();
         if (BorderDirectMl == null || BorderGemini == null || BorderDeepL == null) return;
 
         var prevLoading = loading;

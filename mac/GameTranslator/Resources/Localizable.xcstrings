@@ -19115,22 +19115,6 @@
         }
       }
     },
-    "Translates on this computer without internet and without a quota. The model runs on the processor (CTranslate2) and is downloaded once (475 MB); until it is ready, the free online translation is used.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Translates on this computer without internet and without a quota. The model runs on the processor (CTranslate2) and is downloaded once (475 MB); until it is ready, the free online translation is used."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu bilgisayarda internetsiz ve kotasız çevirir. Model işlemcide çalışır (CTranslate2) ve bir kez iner (475 MB); hazır olana kadar ücretsiz çevrimiçi çeviri kullanılır."
-          }
-        }
-      }
-    },
     "Fast engine ready (CTranslate2, on the processor)": {
       "localizations": {
         "en": {
@@ -19175,6 +19159,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model henüz kurulu değil: satırlar şimdilik ücretsiz çevrimiçi çeviriyle çevriliyor"
+          }
+        }
+      }
+    },
+    "Run on the graphics card (NVIDIA)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run on the graphics card (NVIDIA)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartında çalıştır (NVIDIA)"
+          }
+        }
+      }
+    },
+    "Much faster translation on an NVIDIA graphics card. When turned on, the needed NVIDIA files are downloaded once (566 MB).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Much faster translation on an NVIDIA graphics card. When turned on, the needed NVIDIA files are downloaded once (566 MB)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA ekran kartında çeviri çok daha hızlı. Açılınca gereken NVIDIA dosyaları bir kez iner (566 MB)."
+          }
+        }
+      }
+    },
+    "No NVIDIA graphics card was found; translation runs on the processor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No NVIDIA graphics card was found; translation runs on the processor."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA ekran kartı bulunamadı; çeviri işlemcide çalışır."
+          }
+        }
+      }
+    },
+    "Downloading the graphics card files: %lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the graphics card files: %lld%%"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartı dosyaları iniyor: %%%lld"
+          }
+        }
+      }
+    },
+    "The graphics card is ready; it is used from the next time you start translating.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The graphics card is ready; it is used from the next time you start translating."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartı hazır; çeviriyi bir sonraki başlatışta kullanılır."
+          }
+        }
+      }
+    },
+    "The graphics card files could not be downloaded (%@). Turn it off and on to try again; translation keeps running on the processor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The graphics card files could not be downloaded (%@). Turn it off and on to try again; translation keeps running on the processor."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartı dosyaları inemedi (%@). Yeniden denemek için kapatıp aç; çeviri işlemcide sürüyor."
+          }
+        }
+      }
+    },
+    "Fast engine ready (CTranslate2, on the graphics card)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast engine ready (CTranslate2, on the graphics card)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı motor hazır (CTranslate2, ekran kartında)"
+          }
+        }
+      }
+    },
+    "Translates on this computer without internet and without a quota. The model runs on the processor or, if you choose, on the graphics card (CTranslate2), and is downloaded once (475 MB); until it is ready, the free online translation is used.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translates on this computer without internet and without a quota. The model runs on the processor or, if you choose, on the graphics card (CTranslate2), and is downloaded once (475 MB); until it is ready, the free online translation is used."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bilgisayarda internetsiz ve kotasız çevirir. Model işlemcide ya da istersen ekran kartında çalışır (CTranslate2) ve bir kez iner (475 MB); hazır olana kadar ücretsiz çevrimiçi çeviri kullanılır."
           }
         }
       }

@@ -628,6 +628,24 @@ public sealed class LiveServices : IAppServices
         private readonly Ct2ModelStore fastModel = new(Path.Combine(AppPaths.Models, "en-tr-ct2"));
         private MarianTranslator? translator;
         private int fastDownloadStarted;
+        private bool useGpu;
+
+        /// <summary>Ekran kartı seçimi değişince çevirmen yeniden kurulur (eski Python süreci biraz sonra kapatılır).</summary>
+        public bool UseGpu
+        {
+            get => useGpu;
+            set
+            {
+                if (useGpu == value) return;
+                useGpu = value;
+                if (translator is { } old)
+                {
+                    translator = null;
+                    _ = Task.Delay(3000).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
+                }
+                if (value) LocalTranslation.StartCudaDownload();
+            }
+        }
 
         public bool IsSupported(string source, string target) => true;
 
@@ -653,7 +671,9 @@ public sealed class LiveServices : IAppServices
             if ((FastReady || englishTurkish.IsInstalled) && IsEnglishTurkish(source, target))
             {
                 if (translator is not null) return translator;
-                translator = MarianTranslator.CreateLocal(FastReady ? fastModel.InstallDirectory : null, englishTurkish.InstallDirectory, SubtitleLog.Write);
+                translator = MarianTranslator.CreateLocal(FastReady ? fastModel.InstallDirectory : null, englishTurkish.InstallDirectory, SubtitleLog.Write,
+                    useGpu ? LocalTranslation.CudaDirectoryIfReady : null);
+                if (useGpu && LocalTranslation.CudaDirectoryIfReady is null) LocalTranslation.StartCudaDownload();
                 _ = translator.WarmUpAsync();
                 // Eski ONNX modeliyle çalışan kullanıcıya hızlı model arka planda bir kez iner; sonraki açılışta kullanılır
                 if (!FastReady && MarianTranslator.FastRuntimeAvailable) StartFastModelDownload();

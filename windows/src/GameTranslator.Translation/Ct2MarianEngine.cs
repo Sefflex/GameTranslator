@@ -21,8 +21,13 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
     private readonly int maxOutputTokens;
     private readonly int beams;
     private readonly int threads;
+    private readonly string? cudaDirectory;
+    private readonly Action<string>? log;
     private Process worker;
     private bool disposed;
+
+    /// <summary>Şu an ekran kartında mı çalışıyor (seçildiyse ve CUDA açılabildiyse).</summary>
+    public bool GpuActive { get; private set; }
 
     /// <summary>Çalışma zamanının klasörü (geliştirmede GAMETRANSLATOR_CT2_RUNTIME ile değiştirilebilir).</summary>
     public static string RuntimeDirectory =>
@@ -32,18 +37,36 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
     public static bool RuntimeAvailable =>
         File.Exists(Path.Combine(RuntimeDirectory, "python.exe")) && File.Exists(Path.Combine(RuntimeDirectory, "worker.py"));
 
-    public Ct2MarianEngine(string modelDirectory, int maxOutputTokens, int beams, int threads = 2)
+    /// <param name="cudaDirectory">Ekran kartında çalışsın: NVIDIA'nın CUDA kütüphanelerinin klasörü (<see cref="CudaRuntimeStore"/>).
+    /// Verilmezse ya da CUDA açılamazsa işlemcide çalışır.</param>
+    public Ct2MarianEngine(string modelDirectory, int maxOutputTokens, int beams, int threads = 2, string? cudaDirectory = null,
+        Action<string>? log = null)
     {
         this.modelDirectory = modelDirectory;
         this.maxOutputTokens = maxOutputTokens;
         this.beams = Math.Max(1, beams);
         this.threads = Math.Clamp(threads, 1, Math.Max(1, Environment.ProcessorCount));
+        this.cudaDirectory = cudaDirectory;
+        this.log = log;
         tokenizer = MarianTokenizer.Load(Path.Combine(modelDirectory, ModelStore.SourceSpmFile),
             Path.Combine(modelDirectory, ModelStore.VocabFile));
-        worker = Start();
+        if (cudaDirectory is not null)
+        {
+            try
+            {
+                worker = Start(gpu: true);
+                GpuActive = true;
+                return;
+            }
+            catch (Exception error)
+            {
+                log?.Invoke($"çeviri motoru: ekran kartı açılamadı ({error.Message}); işlemcide çalışacak");
+            }
+        }
+        worker = Start(gpu: false);
     }
 
-    private Process Start()
+    private Process Start(bool gpu)
     {
         var runtime = RuntimeDirectory;
         var python = Path.Combine(runtime, "python.exe");
@@ -73,8 +96,9 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
         info.ArgumentList.Add("utf8");
         info.ArgumentList.Add(script);
         info.ArgumentList.Add(modelDirectory);
-        info.ArgumentList.Add("cpu");
-        info.ArgumentList.Add(threads.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        info.ArgumentList.Add(gpu ? "cuda" : "cpu");
+        info.ArgumentList.Add((gpu ? 2 : threads).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (gpu && cudaDirectory is not null) info.ArgumentList.Add(cudaDirectory);
         var process = Process.Start(info) ?? throw new IOException("CTranslate2 worker did not start");
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) Debug.WriteLine("CTranslate2: " + e.Data); };
         process.BeginErrorReadLine();
@@ -102,11 +126,20 @@ internal sealed class Ct2MarianEngine : ISentenceEngine
         {
             return TranslateCurrent(sentence, cancellationToken);
         }
+        catch (Exception error) when (!disposed && GpuActive && error is not OperationCanceledException)
+        {
+            // Ekran kartında hata (bellek yetmedi, sürücü sıfırlandı): işlemciye geçilir, satır orada çevrilir
+            log?.Invoke($"çeviri motoru: ekran kartında hata ({error.Message}); işlemciye geçildi");
+            Stop(worker);
+            GpuActive = false;
+            worker = Start(gpu: false);
+            return TranslateCurrent(sentence, cancellationToken);
+        }
         catch (IOException) when (!disposed)
         {
             // Alt süreç kapandıysa (çöktü, sonlandırıldı) bir kez yeniden açılır; yine olmazsa hata çevirmene gider
             Stop(worker);
-            worker = Start();
+            worker = Start(gpu: false);
             return TranslateCurrent(sentence, cancellationToken);
         }
     }

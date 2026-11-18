@@ -57,7 +57,8 @@ public sealed class MarianTranslator : ITextTranslator, IDisposable
     /// Yerel çevirmen: CTranslate2 çalışma zamanı ve modeli varsa onunla (yaklaşık 4 kat hızlı), yoksa ya da açılamazsa
     /// ONNX motoruyla. Hangi motorun açıldığı <paramref name="log"/>'a bir kez yazılır.
     /// </summary>
-    public static MarianTranslator CreateLocal(string? ct2Directory, string onnxDirectory, Action<string>? log = null)
+    /// <param name="cudaDirectory">Ekran kartında çalışsın (CUDA kütüphaneleri hazırsa); null: işlemcide.</param>
+    public static MarianTranslator CreateLocal(string? ct2Directory, string onnxDirectory, Action<string>? log = null, string? cudaDirectory = null)
     {
         var useCt2 = ct2Directory is not null && Ct2MarianEngine.RuntimeAvailable && new Ct2ModelStore(ct2Directory).IsInstalled;
         return new MarianTranslator(() =>
@@ -66,8 +67,8 @@ public sealed class MarianTranslator : ITextTranslator, IDisposable
             {
                 try
                 {
-                    var fast = new Ct2MarianEngine(ct2Directory!, 128, OnnxMarianEngine.DefaultBeams);
-                    log?.Invoke("çeviri motoru: CTranslate2 (işlemci, int8)");
+                    var fast = new Ct2MarianEngine(ct2Directory!, 128, OnnxMarianEngine.DefaultBeams, cudaDirectory: cudaDirectory, log: log);
+                    log?.Invoke(fast.GpuActive ? "çeviri motoru: CTranslate2 (ekran kartı, float16)" : "çeviri motoru: CTranslate2 (işlemci, int8)");
                     return fast;
                 }
                 catch (Exception error) when (IsInstalledIn(onnxDirectory))

@@ -49,6 +49,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | Python 3.12 embeddable package (bundled in `ct2\`) | PSF License | Python Software Foundation — https://www.python.org |
 | NumPy (bundled in `ct2\`) | BSD-3-Clause | https://numpy.org |
 | PyYAML (bundled in `ct2\`) | MIT | https://pyyaml.org |
+| NVIDIA CUDA 12 runtime (cuBLAS 12.8.4.1, cudart 12.8.90) — not bundled; downloaded from NVIDIA only when the user turns on "Run on the graphics card", licence saved next to it as `CUDA-LICENSE.txt` | NVIDIA CUDA EULA (redistributable components) | NVIDIA — https://developer.download.nvidia.com/compute/cuda/redist/ |
 | Microsoft.ML.Tokenizers | MIT | https://github.com/dotnet/machinelearning |
 | System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet/runtime |
 | Microsoft WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |

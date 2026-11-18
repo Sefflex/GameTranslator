@@ -344,7 +344,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.SendStyle(value.Style);
             if (old.Dubbing != value.Dubbing) DubbingSettingsChanged(old.Dubbing);
             if (isRunning && (old.SourceLanguage != value.SourceLanguage || old.TargetLanguage != value.TargetLanguage
-                              || old.OnlineTranslation != value.OnlineTranslation || old.Engine != value.Engine))
+                              || old.OnlineTranslation != value.OnlineTranslation || old.Engine != value.Engine || old.UseGpu != value.UseGpu))
             {
                 RefreshTranslatorStatus();
                 MakePipeline();
@@ -1414,6 +1414,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         var translation = services.Translation;
         var (source, target) = (settings.SourceLanguage, settings.TargetLanguage);
+        translation.UseGpu = settings.UseGpu;
         return translation.Create(source, target);
     }
 
