@@ -1780,6 +1780,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// İkinci ekran kartı açıkken: güvenlik duvarı gelen bağlantıyı engelliyor mu (kural eksik ya da engelleme kuralı var).
+    /// Engelliyorsa tablet sayfayı hiç alamaz ve tarayıcı beyaz ekranda bekler. Okunamazsa false (yersiz uyarı yok).
+    /// </summary>
+    public async Task<bool> FirewallBlocksIncomingAsync() =>
+        services.Firewall is { } firewall && !await HasFirewallRuleAsync(firewall);
+
     /// <summary>Eşleştirme başarısız oldu: kural eksikse düğme önerilir.</summary>
     private async Task OfferFirewallAsync()
     {

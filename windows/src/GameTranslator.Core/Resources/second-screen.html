@@ -151,7 +151,8 @@
   function render(target, text) {
     target.textContent = '';
     target.dir = isRtl(text) ? 'rtl' : 'ltr';
-    var match = speakerColor ? /^([^\s:][^:\n]{0,28}):\s+(.+)$/s.exec(text) : null;
+    // [\s\S]: "s" bayrağı (dotAll) eski tabletlerin tarayıcısında sözdizimi hatası, bütün betik çalışmıyordu
+    var match = speakerColor ? /^([^\s:][^:\n]{0,28}):\s+([\s\S]+)$/.exec(text) : null;
     if (match) {
       var name = document.createElement('span');
       name.className = 'speaker';

@@ -177,6 +177,54 @@
         }
       }
     },
+    "Allow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin ver"
+          }
+        }
+      }
+    },
+    "Windows Firewall is blocking the phone or tablet, so the page cannot open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows Firewall is blocking the phone or tablet, so the page cannot open."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows Güvenlik Duvarı telefonu ya da tableti engelliyor, sayfa bu yüzden açılmıyor."
+          }
+        }
+      }
+    },
+    "Page stays white? Open the address in Chrome or Safari (not inside the QR scanner app), and make sure the device is not on a guest Wi-Fi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page stays white? Open the address in Chrome or Safari (not inside the QR scanner app), and make sure the device is not on a guest Wi-Fi."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfa beyaz mı kalıyor? Adresi QR okuyucu uygulamanın içinde değil, Chrome ya da Safari'de aç; cihaz misafir Wi-Fi'ye bağlı olmasın."
+          }
+        }
+      }
+    },
     "Find the subtitles automatically": {
       "localizations": {
         "en": {

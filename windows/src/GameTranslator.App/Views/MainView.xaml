@@ -907,6 +907,16 @@
                                         </Grid>
                                         <TextBlock x:Name="SecondScreenHint" FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                                                    Text="{t:T 'Subtitles appear while translation is on. If GameTranslator is on your phone, &quot;Show the computer\'s subtitles&quot; on its home screen connects without typing the address.'}" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource textTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Text="{t:T 'Page stays white? Open the address in Chrome or Safari (not inside the QR scanner app), and make sure the device is not on a guest Wi-Fi.'}" />
+                                        <!-- Güvenlik duvarı gelen bağlantıyı engelliyorsa tablet sayfayı alamaz (beyaz ekran) -->
+                                        <Border x:Name="SecondScreenFirewall" Visibility="Collapsed" Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="10,8" Margin="0,8,0,0">
+                                            <Grid>
+                                                <TextBlock x:Name="SecondScreenFirewallText" FontSize="12" Foreground="{DynamicResource warningBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,120,0"
+                                                           Text="{t:T 'Windows Firewall is blocking the phone or tablet, so the page cannot open.'}" />
+                                                <Button x:Name="SecondScreenFirewallButton" Content="{t:T 'Allow'}" Click="OnSecondScreenFirewall" Style="{StaticResource PillButton}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
                                     </StackPanel>
                                     <Border Grid.Column="1" Background="White" CornerRadius="6" Padding="6" VerticalAlignment="Center">
                                         <Image x:Name="SecondScreenQr" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor" />

@@ -1372,6 +1372,7 @@ public partial class MainView : UserControl
     private void UpdateSecondScreen()
     {
         if (SecondScreenUrlText == null || SecondScreenQr == null) return;
+        _ = CheckSecondScreenFirewallAsync();
         var url = controller.SecondScreenUrl;
         if (url == shownSecondScreenUrl && SecondScreenQr.Source != null) return;
         shownSecondScreenUrl = url;
@@ -1400,6 +1401,36 @@ public partial class MainView : UserControl
         {
             SecondScreenQr.Source = null;   // QR çizilemese de adres yazılı durur
         }
+    }
+
+    private DateTime secondScreenFirewallChecked = DateTime.MinValue;
+
+    /// <summary>
+    /// Güvenlik duvarı telefon ve tabletten gelen bağlantıyı engelliyorsa kartta "İzin ver" çıkar: engelliyken sayfa
+    /// tablete hiç gelmez, tarayıcı beyaz ekranda bekler. Kurallar en çok 30 saniyede bir taranır.
+    /// </summary>
+    private async Task CheckSecondScreenFirewallAsync(bool force = false)
+    {
+        if (!force && DateTime.UtcNow - secondScreenFirewallChecked < TimeSpan.FromSeconds(30)) return;
+        secondScreenFirewallChecked = DateTime.UtcNow;
+        var blocked = await controller.FirewallBlocksIncomingAsync();
+        SecondScreenFirewall.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
+        SecondScreenFirewallButton.IsEnabled = true;
+        SecondScreenFirewallText.Text = Localizer.Current["Windows Firewall is blocking the phone or tablet, so the page cannot open."];
+    }
+
+    private async void OnSecondScreenFirewall(object sender, RoutedEventArgs e)
+    {
+        SecondScreenFirewallButton.IsEnabled = false;
+        SecondScreenFirewallText.Text = Localizer.Current["Waiting for Windows…"];
+        var added = await controller.AllowThroughFirewallAsync();
+        if (!added)
+        {
+            SecondScreenFirewallButton.IsEnabled = true;
+            SecondScreenFirewallText.Text = Localizer.Current["The firewall rule was not added. Try again and choose Yes when Windows asks."];
+            return;
+        }
+        await CheckSecondScreenFirewallAsync(force: true);
     }
 
     private void OnCopySecondScreen(object sender, RoutedEventArgs e)
