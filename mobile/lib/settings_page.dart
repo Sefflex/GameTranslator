@@ -505,6 +505,82 @@ class _SettingsTabState extends State<SettingsTab> {
           ],
         ),
 
+        // ---------------------------------------------------------------- Ek alanlar (Deneysel)
+        // Görev yazısı, ipucu kutusu, telefon mesajı gibi yazılar ayrı okunup TV'de kendi yerlerinde çevrilir. Telefonda
+        // alanlar hazır seçimlerdir (yer ve boy düzenlenmez); en çok üçü aynı anda açık olur.
+        GroupHeader(t('settings.extra.header')),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              key: const ValueKey('extra-gta6'),
+              icon: CupertinoIcons.wand_stars,
+              iconColor: Tokens.purple,
+              title: t('settings.extra.gta6'),
+              subtitle: t('settings.extra.gta6.sub'),
+              titleColor: Tokens.accent,
+              onTap: () {
+                change((s) => s.applyGta6Reading());
+                toast(context, t('settings.extra.gta6.done'));
+              },
+            ),
+            for (final preset in AppSettings.extraPresets)
+              Cell(
+                key: ValueKey('extra-$preset'),
+                icon: CupertinoIcons.text_bubble_fill,
+                iconColor: Tokens.teal,
+                title: t('settings.extra.preset.$preset'),
+                subtitle: t('settings.extra.preset.$preset.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.hasExtraPreset(preset),
+                  activeTrackColor: Tokens.success,
+                  // Üç alan açıkken kapalı olanlar açılamaz (bildirim aşağıda).
+                  onChanged: s.hasExtraPreset(preset) || !s.extraFull ? (value) => change((s) => s.setExtraPreset(preset, value)) : null,
+                ),
+              ),
+          ],
+        ),
+        if (s.extraFull)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Notice(
+              key: const ValueKey('extra-full'),
+              icon: CupertinoIcons.info_circle_fill,
+              color: Tokens.warning,
+              text: t('settings.extra.full'),
+            ),
+          ),
+        const SizedBox(height: 14),
+        Group(
+          children: [
+            _SliderRow(
+              title: t('settings.extra.background'),
+              value: (style['regionBackground'] as num? ?? 100).toDouble().clamp(0, 100).toDouble(),
+              min: 0,
+              max: 100,
+              divisions: 20,
+              onChanged: (value) => setStyle('regionBackground', value.round()),
+            ),
+            _SliderRow(
+              title: t('settings.extra.size'),
+              value: (style['regionScale'] as num? ?? 100).toDouble().clamp(70, 150).toDouble(),
+              min: 70,
+              max: 150,
+              divisions: 8,
+              onChanged: (value) => setStyle('regionScale', value.round()),
+            ),
+            _ControlRow(
+              title: t('settings.extra.color'),
+              child: _Segmented(
+                value: style['regionColor'] as String? ?? '',
+                items: {'': t('settings.extra.color.same'), 'white': t('settings.look.color.white'), 'yellow': t('settings.look.color.yellow')},
+                onChanged: (value) => setStyle('regionColor', value),
+              ),
+            ),
+          ],
+        ),
+        GroupFooter(t('settings.extra.footer')),
+
         // ---------------------------------------------------------------- TV uygulaması
         GroupHeader(t('settings.tv.header')),
         Group(
@@ -682,6 +758,37 @@ class _ControlRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [Text(title, style: Txt.body), const SizedBox(height: 10), child],
+      ),
+    );
+  }
+}
+
+/// Başlığı ve yüzde değeri üstte, sürgüsü altında olan satır.
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({required this.title, required this.value, required this.min, required this.max, required this.divisions, required this.onChanged});
+
+  final String title;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: Txt.body)),
+              Text(t('settings.percent', [value.round()]), style: Txt.body.copyWith(color: Tokens.textSecondary)),
+            ],
+          ),
+          CupertinoSlider(value: value, min: min, max: max, divisions: divisions, activeColor: Tokens.accent, onChanged: onChanged),
+        ],
       ),
     );
   }

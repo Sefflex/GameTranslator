@@ -648,6 +648,8 @@ void toast(BuildContext context, String text) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text, textAlign: TextAlign.center),
+      // Kenar boşluğu yalnız yüzen bildirimde geçerli (uygulamanın teması da yüzen; burada açıkça söylenir).
+      behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(24, 0, 24, 96),
       duration: const Duration(seconds: 3),
     ));

@@ -3,11 +3,16 @@ package com.gametranslator.gametranslator_mobile
 
 import android.content.Context
 import android.util.Base64
+import com.gametranslator.gametranslator_mobile.core.ExtraAreaPreset
+import com.gametranslator.gametranslator_mobile.core.ExtraAreas
 import com.gametranslator.gametranslator_mobile.core.Glossary
 import com.gametranslator.gametranslator_mobile.core.Languages
 import com.gametranslator.gametranslator_mobile.core.SubtitleStyle
+import com.gametranslator.gametranslator_mobile.core.TextBox
 import com.gametranslator.gametranslator_mobile.core.UiText
+import com.gametranslator.gametranslator_mobile.core.WatchedArea
 import com.gametranslator.gametranslator_mobile.xbox.XboxConsole
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
@@ -23,7 +28,33 @@ class Console(val host: String, val name: String, val registKey: ByteArray, val 
 }
 
 /** Altyazının oyunda arandığı bölge, ekrana oranla (0–1). */
-data class Region(val top: Double = 0.62, val bottom: Double = 0.97, val left: Double = 0.14, val right: Double = 0.86)
+data class Region(val top: Double = 0.62, val bottom: Double = 0.97, val left: Double = 0.14, val right: Double = 0.86) {
+    /** Aynı bölge çekirdeğin kutu biçiminde (sol, üst, sağ, alt). */
+    fun toBox() = TextBox(left, top, right, bottom)
+
+    fun toJson(): JSONObject = JSONObject().put("top", top).put("bottom", bottom).put("left", left).put("right", right)
+
+    companion object {
+        fun of(box: TextBox) = Region(top = box.top, bottom = box.bottom, left = box.left, right = box.right)
+
+        /** Kayıttaki bölge; kenarlar karenin içinde, en az %5 yükseklik ve genişlikte. */
+        fun fromJson(r: JSONObject?, defaults: Region = Region()): Region {
+            val top = (r?.optDouble("top", defaults.top) ?: defaults.top).coerceIn(0.0, 0.95)
+            val left = (r?.optDouble("left", defaults.left) ?: defaults.left).coerceIn(0.0, 0.95)
+            return Region(
+                top = top,
+                bottom = (r?.optDouble("bottom", defaults.bottom) ?: defaults.bottom).coerceIn(top + 0.05, 1.0),
+                left = left,
+                right = (r?.optDouble("right", defaults.right) ?: defaults.right).coerceIn(left + 0.05, 1.0))
+        }
+    }
+}
+
+/**
+ * Ek alan yuvası (Windows: UserSettings.ExtraRegion1-3 ve ExtraLive1-3): [region] null ise yuva boş; [live] açıksa alan
+ * sürekli okunup çevrilir. Telefonda bölge yalnız hazır seçimlerden gelir ([ExtraAreaPreset]).
+ */
+data class ExtraSlot(val region: Region? = null, val live: Boolean = false)
 
 data class Settings(
     val region: Region = Region(),
@@ -48,7 +79,58 @@ data class Settings(
      * [region] yalnız kapalıyken kullanılır. Yeni kurulumda açık; ayarları kayıtlı eski kurulumda elle seçilen bölge kalır.
      */
     val autoRegion: Boolean = true,
+    /** Sürekli okunan ek alanların yuvaları ([ExtraAreas.SLOTS] tane; varsayılan hepsi boş ve kapalı). */
+    val extraAreas: List<ExtraSlot> = List(ExtraAreas.SLOTS) { ExtraSlot() },
 ) {
+    /** 1, 2 ya da 3 numaralı ek alanın bölgesi; boşsa null. */
+    fun extraRegion(slot: Int): Region? = extraAreas.getOrNull(slot - 1)?.region
+
+    fun extraLive(slot: Int): Boolean = extraAreas.getOrNull(slot - 1)?.live == true
+
+    private fun withSlot(slot: Int, edit: (ExtraSlot) -> ExtraSlot): Settings =
+        if (slot !in 1..ExtraAreas.SLOTS) this
+        else copy(extraAreas = List(ExtraAreas.SLOTS) { i -> extraAreas.getOrElse(i) { ExtraSlot() }.let { if (i == slot - 1) edit(it) else it } })
+
+    fun withExtraRegion(slot: Int, region: Region?): Settings = withSlot(slot) { it.copy(region = region) }
+
+    fun withExtraLive(slot: Int, live: Boolean): Settings = withSlot(slot) { it.copy(live = live) }
+
+    /** Hazır ek alan sürekli okunuyor mu. */
+    fun hasExtraPreset(preset: ExtraAreaPreset): Boolean =
+        (1..ExtraAreas.SLOTS).any { slot -> extraLive(slot) && extraRegion(slot) == Region.of(preset.region) }
+
+    /**
+     * Hazır ek alanı açar ya da kapatır (Windows: WithExtraPreset). Açarken sürekli okunmayan ilk yuva kullanılır (aynı
+     * bölgeli yuva önce); üç yuva da doluysa ayar değişmez. Kapatınca yuvanın bölgesi kalır.
+     */
+    fun withExtraPreset(preset: ExtraAreaPreset, on: Boolean): Settings {
+        val region = Region.of(preset.region)
+        if (!on) {
+            var result = this
+            for (slot in 1..ExtraAreas.SLOTS) if (result.extraRegion(slot) == region) result = result.withExtraLive(slot, false)
+            return result
+        }
+        if (hasExtraPreset(preset)) return this
+        val free = (1..ExtraAreas.SLOTS).filter { !extraLive(it) }.sortedBy { if (extraRegion(it) == region) 0 else 1 }.firstOrNull()
+            ?: return this
+        return withExtraRegion(free, region).withExtraLive(free, true)
+    }
+
+    /**
+     * GTA 6 için tek dokunuş (Windows: WithGta6Reading): altyazı otomatik bulunur, üç ek alan (alttaki görev yazısı,
+     * soldaki ipucu kutusu, sağ alttaki telefon mesajı) sürekli okunur.
+     */
+    fun withGta6Reading(): Settings = copy(autoRegion = true)
+        .withExtraRegion(1, Region.of(ExtraAreaPreset.BOTTOM_OBJECTIVE.region)).withExtraLive(1, true)
+        .withExtraRegion(2, Region.of(ExtraAreaPreset.HELP_BOX.region)).withExtraLive(2, true)
+        .withExtraRegion(3, Region.of(ExtraAreaPreset.PHONE_MESSAGE.region)).withExtraLive(3, true)
+
+    /** Sürekli okunan ek alanlar (bölgesi olan ve açık yuvalar). */
+    fun watchedAreas(): List<WatchedArea> = (1..ExtraAreas.SLOTS).mapNotNull { slot ->
+        val region = extraRegion(slot)
+        if (!extraLive(slot) || region == null) null else WatchedArea("area$slot", "Alan $slot", region.toBox())
+    }
+
     /** Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük. */
     fun parsedGlossary(): Glossary {
         if (glossary.isBlank()) return Glossary.EMPTY
@@ -72,6 +154,15 @@ data class Settings(
         .put("uiLanguage", uiLanguage)
         .put("sharePool", sharePool)
         .put("autoRegion", autoRegion)
+        // Yuva: bölge, sürekli okuma ve (bölge hazır seçimse) seçimin adı; arayüz hazır seçimleri adıyla açıp kapatır.
+        .put("extraAreas", JSONArray().also { list ->
+            for (slot in 1..ExtraAreas.SLOTS) {
+                val region = extraRegion(slot)
+                if (region == null) list.put(JSONObject.NULL)
+                else list.put(JSONObject().put("region", region.toJson()).put("live", extraLive(slot))
+                    .also { item -> ExtraAreaPreset.matching(region.toBox())?.let { item.put("preset", it.key) } })
+            }
+        })
         .put("style", JSONObject()
             .put("fontSize", style.fontSize).put("bottomPercent", style.bottomPercent).put("placement", style.placement)
             .put("background", style.background).put("bold", style.bold).put("textColor", style.textColor)
@@ -88,17 +179,18 @@ data class Settings(
         fun fromJson(json: JSONObject?, defaultTarget: String = "tr"): Settings {
             val defaults = Settings(targetLanguage = defaultTarget)
             if (json == null) return defaults
-            val r = json.optJSONObject("region")
             val s = json.optJSONObject("style")
             val d = defaults.style
-            val top = (r?.optDouble("top", defaults.region.top) ?: defaults.region.top).coerceIn(0.0, 0.95)
-            val left = (r?.optDouble("left", defaults.region.left) ?: defaults.region.left).coerceIn(0.0, 0.95)
+            val extras = json.optJSONArray("extraAreas")
             return Settings(
-                region = Region(
-                    top = top,
-                    bottom = (r?.optDouble("bottom", defaults.region.bottom) ?: defaults.region.bottom).coerceIn(top + 0.05, 1.0),
-                    left = left,
-                    right = (r?.optDouble("right", defaults.region.right) ?: defaults.region.right).coerceIn(left + 0.05, 1.0)),
+                region = Region.fromJson(json.optJSONObject("region"), defaults.region),
+                // Hazır seçimin adı yazılıysa bölgesi addan gelir (arayüz yalnız adı yazar); yoksa kayıtlı bölge.
+                extraAreas = List(ExtraAreas.SLOTS) { i ->
+                    val item = extras?.optJSONObject(i) ?: return@List ExtraSlot()
+                    val preset = ExtraAreaPreset.byKey(item.optString("preset", "").ifEmpty { null })
+                    val region = preset?.let { Region.of(it.region) } ?: item.optJSONObject("region")?.let { Region.fromJson(it) }
+                    ExtraSlot(region, region != null && item.optBoolean("live", false))
+                },
                 sourceLanguage = json.optString("sourceLanguage", defaults.sourceLanguage),
                 targetLanguage = json.optString("targetLanguage", defaults.targetLanguage),
                 engine = json.optString("engine", defaults.engine),

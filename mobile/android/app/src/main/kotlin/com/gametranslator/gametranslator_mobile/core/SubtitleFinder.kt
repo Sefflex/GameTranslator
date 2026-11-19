@@ -310,6 +310,16 @@ object ButtonPrompts {
 
     private fun isButton(token: String) = token.uppercase(java.util.Locale.ROOT) in buttons
 
+    /**
+     * Sözcük bir düğme simgesi ya da adı mı ("✕", "R2", "Ⓑ"); harfe dönüşmüş "O" / "X" de sayılır (Windows:
+     * ButtonPrompts.IsIcon). Ek alanlarda simgeli metnin işlenmesinde kullanılır.
+     */
+    fun isIcon(token: String): Boolean {
+        val t = token.trim { it in BRACKETS }
+        if (t.length == 1 && t[0] in 'Ⓐ'..'Ⓩ') return true
+        return isButton(t) || t == "O" || t == "X"
+    }
+
     /** Simge yazı tanımada harfe dönüşebilir; yalnız ipucu kalıbında düğme sayılır. */
     private val lookalikes = setOf("X", "O")
 

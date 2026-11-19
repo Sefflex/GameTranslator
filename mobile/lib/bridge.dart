@@ -190,6 +190,61 @@ class AppSettings {
   /// Oyun paketleri şu an kullanılıyor mu?
   bool get packsApply => turkishExtras && packsEnabled;
 
+  // ---------------------------------------------------------------- Ek alanlar
+  // Sürekli okunan ek alanlar (görev yazısı, ipucu kutusu, telefon mesajı): üç yuva. Yuva JSON'da
+  // {"preset": ad, "live": açık mı} (Kotlin bölgeyi addan bulur; core/ExtraAreas.kt) ya da boş (null).
+
+  /// Hazır ek alanların adları (core/ExtraAreas.kt ExtraAreaPreset.key), arayüzdeki sırayla.
+  static const extraPresets = ['bottom_objective', 'help_box', 'phone_message', 'quest', 'notification', 'phone'];
+
+  /// Aynı anda en çok bu kadar ek alan okunur.
+  static const extraSlots = 3;
+
+  /// Üç yuva; eksik ya da bozuk yuva boştur (null).
+  List<Map<String, dynamic>?> get extraAreas {
+    final raw = json['extraAreas'];
+    final list = raw is List ? raw : const [];
+    return [for (var i = 0; i < extraSlots; i++) i < list.length && list[i] is Map ? (list[i] as Map).cast<String, dynamic>() : null];
+  }
+
+  bool _live(Map<String, dynamic>? slot) => slot != null && slot['live'] == true;
+
+  /// Hazır ek alan sürekli okunuyor mu?
+  bool hasExtraPreset(String preset) => extraAreas.any((slot) => _live(slot) && slot!['preset'] == preset);
+
+  /// Açık ek alan sayısı.
+  int get extraLiveCount => extraAreas.where(_live).length;
+
+  /// Üç yuva da dolu: yeni alan açılamaz.
+  bool get extraFull => extraLiveCount >= extraSlots;
+
+  /// Hazır ek alanı açar ya da kapatır (Kotlin'deki withExtraPreset ile aynı kural). Yuvalar doluysa false döner.
+  bool setExtraPreset(String preset, bool on) {
+    final slots = extraAreas;
+    if (!on) {
+      for (final slot in slots) {
+        if (slot != null && slot['preset'] == preset) slot['live'] = false;
+      }
+      json['extraAreas'] = slots;
+      return true;
+    }
+    if (hasExtraPreset(preset)) return true;
+    final free = [for (var i = 0; i < slots.length; i++) if (!_live(slots[i])) i]
+      ..sort((a, b) => (slots[a]?['preset'] == preset ? 0 : 1).compareTo(slots[b]?['preset'] == preset ? 0 : 1));
+    if (free.isEmpty) return false;
+    slots[free.first] = {'preset': preset, 'live': true};
+    json['extraAreas'] = slots;
+    return true;
+  }
+
+  /// GTA 6 için tek dokunuş: altyazı otomatik, alttaki görev yazısı, ipucu kutusu ve telefon mesajı okunur.
+  void applyGta6Reading() {
+    json['autoRegion'] = true;
+    json['extraAreas'] = [
+      for (final preset in const ['bottom_objective', 'help_box', 'phone_message']) {'preset': preset, 'live': true},
+    ];
+  }
+
   AppSettings copy() => AppSettings(jsonDecode(jsonEncode(json)) as Map<String, dynamic>);
 }
 

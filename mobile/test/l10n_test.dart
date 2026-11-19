@@ -313,6 +313,38 @@ void main() {
       await close(tester);
     });
 
+    // Ekrandaki başka yazılar (Deneysel): GTA 6 düğmesi üç alanı açar; üçü açıkken dördüncüsü açılamaz ve bildirim çıkar.
+    testWidgets('the GTA 6 button turns on three extra areas and a fourth is blocked', (tester) async {
+      await open(tester, settingsJson()..['autoRegion'] = false);
+      expect(find.byKey(const ValueKey('extra-full')), findsNothing);
+      final gta = find.byKey(const ValueKey('extra-gta6'));
+      await tester.ensureVisible(gta);
+      await tester.tap(gta);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(saved.last['autoRegion'], true);
+      expect((saved.last['extraAreas'] as List).map((slot) => (slot as Map)['preset']), ['bottom_objective', 'help_box', 'phone_message']);
+      expect(find.byKey(const ValueKey('extra-full')), findsOneWidget);
+      CupertinoSwitch switchOf(String preset) =>
+          tester.widget<CupertinoSwitch>(find.descendant(of: find.byKey(ValueKey('extra-$preset')), matching: find.byType(CupertinoSwitch)));
+      expect(switchOf('help_box').value, isTrue);
+      expect(switchOf('quest').onChanged, isNull);
+
+      // Bir alan kapanınca yuva boşalır, başka alan açılabilir.
+      switchOf('help_box').onChanged!(false);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('extra-full')), findsNothing);
+      switchOf('quest').onChanged!(true);
+      await tester.pump(const Duration(milliseconds: 400));
+      final slots = (saved.last['extraAreas'] as List).cast<Map>();
+      expect(slots.where((slot) => slot['live'] == true).map((slot) => slot['preset']).toSet(), {'bottom_objective', 'phone_message', 'quest'});
+
+      // Kutunun görünümü stil anahtarlarına yazılır.
+      final same = find.text(trStrings['settings.extra.color.same']!);
+      expect(same, findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await close(tester);
+    });
+
     testWidgets('same game and translation language shows a warning', (tester) async {
       await open(tester, settingsJson(target: 'en'), ui: 'en');
       expect(find.byKey(const ValueKey('lang-same')), findsOneWidget);

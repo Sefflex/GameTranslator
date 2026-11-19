@@ -9,6 +9,16 @@ import android.os.SystemClock
 import android.util.Log
 import com.gametranslator.gametranslator_mobile.core.ContinuationTranslator
 import com.gametranslator.gametranslator_mobile.core.EnglishWords
+import com.gametranslator.gametranslator_mobile.core.ExtraAreas
+import com.gametranslator.gametranslator_mobile.core.IconReader
+import com.gametranslator.gametranslator_mobile.core.OcrLine
+import com.gametranslator.gametranslator_mobile.core.OcrWord
+import com.gametranslator.gametranslator_mobile.core.PackMatch
+import com.gametranslator.gametranslator_mobile.core.PixelImage
+import com.gametranslator.gametranslator_mobile.core.RegionFrame
+import com.gametranslator.gametranslator_mobile.core.RegionSender
+import com.gametranslator.gametranslator_mobile.core.RegionWatcher
+import com.gametranslator.gametranslator_mobile.core.UiPrompts
 import com.gametranslator.gametranslator_mobile.core.FreeTranslator
 import com.gametranslator.gametranslator_mobile.core.GamePackLibrary
 import com.gametranslator.gametranslator_mobile.core.LinePool
@@ -39,6 +49,7 @@ import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxError
 import com.gametranslator.gametranslator_mobile.xbox.XboxFrames
 import com.gametranslator.gametranslator_mobile.xbox.XboxStreamSession
+import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -350,6 +361,10 @@ object Engine : Native.SessionListener {
             closeSession()
             pipeline?.reset()
             pipeline = null
+            // Ek alan kutuları da TV'den kalkar (süren tur bırakılır).
+            regionWatcher?.reset()
+            regionWatcher = null
+            server.clearRegions()
             clearSubtitle()
             server.stop()
             otherServer = null
@@ -376,6 +391,11 @@ object Engine : Native.SessionListener {
             if (now.region != before.region || now.autoRegion != before.autoRegion) {
                 scheduler.reset()
                 pipeline?.reset()
+            }
+            if (now.extraAreas != before.extraAreas) {
+                // Ek alan değişti: altyazı okuması alanları yeniden süzsün; okuyucu gerekiyorsa kurulur, gerekmiyorsa kalkar.
+                scheduler.reset()
+                updateRegionWatcher()
             }
         }
     }
@@ -410,6 +430,9 @@ object Engine : Native.SessionListener {
         val offline: TextTranslator = if (turkishExtras) FreeTranslator(local, glossary) else local
         val onlineWithGlossary = online?.let { if (glossary.isEmpty) it else GlossaryTranslator(glossary, it) }
         val engine = if (onlineWithGlossary == null) offline else FallbackTranslator(onlineWithGlossary, offline)
+        // Ek alanlar aynı motorla çevrilir (bilgisayarda MakeTranslator); altyazıya özgü sarmalayıcılar (konuşmacı adı,
+        // bölünmüş cümle) görev yazısına uygulanmaz.
+        regionTranslator = engine
         // Baştaki konuşmacı işareti ("- ", ">>") motorlara gönderilmez; hangi motor çevirirse çevirsin korunur. Ekranda
         // sarılmış satırlar motora tek satır olarak gider.
         val prefixed = PrefixTranslator(engine)
@@ -443,6 +466,13 @@ object Engine : Native.SessionListener {
         built.onTranslateFailed = { source -> log(1, "çevrilemedi: \"${source.replace('\n', ' ')}\"") }
         // Oyun paketi: satır paketteyse motora gidilmez. Bulanık arama yalnız son tam eşleşmenin paketinde (oynanan oyun).
         val app = appContext
+        // Ek alanların paketi: önce tuş çubuğu sözlüğü ("OPEN ✕" → "Aç ✕"; motora gitmez), sonra oyun paketi. Görev yazısı
+        // gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
+        val regionLibrary = if (app != null && s.packsEnabled && turkishExtras) packLibrary(app) else null
+        regionPackLookup = if (!turkishExtras) null else { text ->
+            UiPrompts.translate(text)?.let { PackMatch(it) }
+                ?: regionLibrary?.takeIf { it.gameKnown }?.let { library -> PackTranslation.match(library, text) }
+        }
         if (app != null && s.packsEnabled && PackTranslation.applies(s.sourceLanguage, s.targetLanguage)) {
             val library = packLibrary(app)
             // Paketler çeviri iş parçacığında ilk istekten önce açılır (birkaç saniye; arayüz ve okuma beklemez).
@@ -485,6 +515,7 @@ object Engine : Native.SessionListener {
         scheduler.reset()
         if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         pipeline = built
+        updateRegionWatcher()
     }
 
     // --- İngilizce sözcük listesi ---
@@ -505,6 +536,7 @@ object Engine : Native.SessionListener {
                 englishWords = words
                 log(2, "İngilizce sözcük listesi: ${words.size} sözcük (${SystemClock.elapsedRealtime() - started} ms)")
                 pipeline?.let { current -> if (settings.sourceLanguage == "en") current.wordCheck = words::isWord }
+                regionWatcher?.let { watcher -> if (settings.sourceLanguage == "en") watcher.wordCheck = words::isWord }
             } catch (error: Throwable) {
                 // Liste yoksa okuma onarılmadan sürer.
                 log(1, "İngilizce sözcük listesi açılamadı: ${error.javaClass.simpleName}")
@@ -749,6 +781,7 @@ object Engine : Native.SessionListener {
         }
         frameCount++
         if (frameCount % MAX_FPS == 1L) notifyChanged()
+        offerRegions()
         // Önceki kare hâlâ okunuyorsa bu kare atlanır; okuma kareleri biriktirmez.
         if (pipeline == null || !reading.compareAndSet(false, true)) return
         reader.execute { readFrame() }
@@ -837,6 +870,7 @@ object Engine : Native.SessionListener {
         }
         frameCount++
         if (frameCount % MAX_FPS == 1L) notifyChanged()
+        offerRegions()
         // Önceki kare hâlâ okunuyorsa bu kare atlanır; okuma kareleri biriktirmez.
         if (pipeline == null || !reading.compareAndSet(false, true)) return
         reader.execute { readFrame() }
@@ -886,6 +920,8 @@ object Engine : Native.SessionListener {
                     // Otomatik algılamada alan sert bir kırpma değildir: şeritteki satırlar ve onlara bitişik satırlar
                     // altyazıdır; şerit henüz öğrenilmediyse ortadan belirgin biçimde uzak satırlar atılır.
                     if (auto) found = autoBand?.let { band -> SubtitleFinder.grow(found, band) } ?: SubtitleFinder.withoutOffCenterLines(found)
+                    // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
+                    found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas())
                     val lines = found.map { it.text }
                     val box = union(found)
                     lastLines = lines
@@ -1026,6 +1062,97 @@ object Engine : Native.SessionListener {
             left = AUTO_START.left, right = AUTO_START.right)
         regionMoved.set(true)
         log(2, "otomatik: altyazı şeridi %${(band.first * 100).toInt()}–%${(band.second * 100).toInt()} (okunan alan güncellendi)")
+    }
+
+    // --- Ek alanlar (RegionWatcher) ---
+    // Görev yazısı, ipucu kutusu, telefon mesajı gibi alanlar altyazıdan ayrı, kendi iş parçacığında ve kendi yazı tanıma
+    // istemcisiyle okunur (Windows: UpdateRegionWatcher). Tur en çok 450 ms'de bir atılır, görüntüsü değişmeyen alan
+    // yeniden okunmaz; altyazının okuyucusu ve çevirisi beklemez. Yalnız en az bir alan açıkken çalışır. Çeviriler TV'ye
+    // ayrı kutu olarak gider (SubtitleServer.sendRegion); ek alan satırları ortak havuza gönderilmez.
+
+    private val regionThread = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-regions").apply { isDaemon = true } }
+    /** Kararlılık beklenirken çevirinin şimdiden istendiği iş parçacığı (okuma turunu bekletmesin). */
+    private val regionPrefetch = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-region-translate").apply { isDaemon = true } }
+    @Volatile private var regionWatcher: RegionWatcher? = null
+    @Volatile private var regionTranslator: TextTranslator? = null
+    @Volatile private var regionPackLookup: ((String) -> PackMatch?)? = null
+    private var regionRecognizer: TextRecognizer? = null
+
+    private val regionSender = object : RegionSender {
+        override fun sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) = server.sendRegion(id, text, box, lineHeight)
+        override fun clearRegions() = server.clearRegions()
+    }
+
+    /** Ek alanın kesiti, son kareden (kare yoksa ya da alan çok küçükse null). */
+    private val regionFrame = RegionFrame { region ->
+        synchronized(frameLock) {
+            val source = frame ?: return@synchronized null
+            val left = kotlin.math.floor(source.width * region.left).toInt().coerceIn(0, source.width)
+            val top = kotlin.math.floor(source.height * region.top).toInt().coerceIn(0, source.height)
+            val right = kotlin.math.ceil(source.width * region.right).toInt().coerceIn(left, source.width)
+            val bottom = kotlin.math.ceil(source.height * region.bottom).toInt().coerceIn(top, source.height)
+            val w = right - left
+            val h = bottom - top
+            if (w < 16 || h < 16) return@synchronized null
+            val pixels = IntArray(w * h)
+            source.getPixels(pixels, 0, w, left, top, w, h)
+            PixelImage(w, h, pixels)
+        }
+    }
+
+    /** Denetim iş parçacığında: ek alan okuyucusu gerekiyorsa kurulur ya da güncellenir, gerekmiyorsa kaldırılır. */
+    private fun updateRegionWatcher() {
+        val translator = regionTranslator
+        if (!running || pipeline == null || translator == null || settings.watchedAreas().isEmpty()) {
+            regionWatcher?.let {
+                it.reset()
+                log(2, "ek alanlar kapandı")
+            }
+            regionWatcher = null
+            return
+        }
+        val watcher = regionWatcher ?: RegionWatcher(IconReader(::recognizeRegion), translator, regionSender,
+            RegionWatcher.PHONE_INTERVAL_MS, regionThread, regionPrefetch).also { created ->
+            // Okuyucu kumanda simgelerini görüntüden tanır: tuş ipuçları atılmaz, simgesiyle çevrilir ("Hold ✕ to climb").
+            created.keepsPrompts = true
+            created.log = { text -> log(2, text) }
+            // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez.
+            created.skipLine = { text -> ExtraAreas.skipLine(text, lastSource.ifEmpty { null }) }
+            log(2, "ek alanlar açık: ${settings.watchedAreas().size}")
+        }
+        watcher.translator = translator
+        watcher.packLookup = regionPackLookup
+        watcher.wordCheck = if (settings.sourceLanguage == "en") englishWords?.let { words -> words::isWord } else null
+        regionWatcher = watcher
+    }
+
+    /** Kare geldikçe çağrılır; tur vakti geldiyse ek alanlar arka planda okunur (hemen döner). */
+    private fun offerRegions() {
+        val watcher = regionWatcher ?: return
+        watcher.offer(regionFrame, settings.watchedAreas())
+    }
+
+    /**
+     * Ek alanın okuyucusu: kesit ML Kit'in ayrı istemcisiyle okunur (ek alan iş parçacığında, bloklayarak). Satırlar ve
+     * sözcükleri kesite oranla (0–1) döner; simge ve renk tanıma bunları kullanır.
+     */
+    private fun recognizeRegion(image: PixelImage): List<OcrLine> {
+        if (image.width < 16 || image.height < 16) return emptyList()
+        val engine = regionRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { regionRecognizer = it }
+        val bitmap = Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
+        try {
+            val result = Tasks.await(engine.process(InputImage.fromBitmap(bitmap, 0)), 5, TimeUnit.SECONDS)
+            val w = image.width.toDouble()
+            val h = image.height.toDouble()
+            fun box(rect: android.graphics.Rect) = TextBox(rect.left / w, rect.top / h, rect.right / w, rect.bottom / h)
+            return result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+                if (line.text.isBlank()) return@mapNotNull null
+                val words = line.elements.mapNotNull { element -> element.boundingBox?.let { OcrWord(element.text, box(it)) } }
+                OcrLine(line.text.trim(), line.boundingBox?.let { box(it) }, words)
+            }.sortedBy { it.box?.top ?: 0.0 }
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     // --- Arayüz için yardımcılar ---
