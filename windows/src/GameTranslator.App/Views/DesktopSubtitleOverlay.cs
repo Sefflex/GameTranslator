@@ -540,10 +540,12 @@ public sealed class DesktopSubtitleOverlay : Window
         _subtitleText.LineHeight = double.NaN;
 
         var baseSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * _bar.TextSize / 100.0;
-        var low = Math.Max(14, baseSize * 0.55);
+        // Boylar tam sayıdır: ondalıklı sınırlarda aşağı yuvarlanan orta nokta hep aynı kalıyor, arama hiç bitmiyordu
+        // (1.8.41'de bilgisayardaki altyazı penceresi donup belleği dolduruyordu).
+        var low = (int)Math.Max(14, Math.Round(baseSize * 0.55));
         // Tek satırlık altyazıda en büyük boy satırın boyudur; birden çok satırsa ayardaki boyun biraz üstü.
-        var high = areaHeight < baseSize * 2.2 ? areaHeight * 0.82 : baseSize * 1.15;
-        high = Math.Max(low, Math.Min(baseSize * 1.6, high));
+        var high = (int)Math.Round(areaHeight < baseSize * 2.2 ? areaHeight * 0.82 : baseSize * 1.15);
+        high = Math.Max(low, Math.Min((int)Math.Round(baseSize * 1.6), high));
         bool Fits(double size)
         {
             _subtitleText.FontSize = size;
@@ -553,14 +555,15 @@ public sealed class DesktopSubtitleOverlay : Window
             _container.Measure(new Size(areaWidth, double.PositiveInfinity));
             return _container.DesiredSize.Height <= areaHeight + 1;
         }
-        double best = low;
+        int best = low;
         if (Fits(high)) best = high;
         else if (Fits(low))
         {
-            double a = low, b = high;
+            int a = low, b = high;
+            // a sığar, b sığmaz; her turda aralık daralır (en çok ~6 tur).
             while (b - a > 1)
             {
-                var mid = Math.Floor((a + b) / 2);
+                var mid = a + (b - a) / 2;
                 if (Fits(mid)) a = mid; else b = mid;
             }
             best = a;
