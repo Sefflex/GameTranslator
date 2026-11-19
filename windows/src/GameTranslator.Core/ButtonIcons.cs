@@ -102,19 +102,8 @@ public static class ButtonIcons
                 blob.MinX <= 0 || blob.MinY <= 0 || blob.MaxX >= gray.Width - 1 || blob.MaxY >= gray.Height - 1) return null;
         }
         // Renkli (ör. sarı) daire: düğme değil, haritadaki görev işareti.
-        if (blob.Saturation > 0.28)
-        {
-            Trace?.Invoke($"renk tonu {blob.Hue:0}");
-            // PlayStation'ın yüz tuşları renklidir: △ yeşil, ○ kırmızı, ✕ mavi, □ pembe. Sarı/turuncu daire düğme değil,
-            // haritadaki görev işaretidir (Nino'da her renkli simge işaret sayılıyordu; GoW'daki yeşil △ "◆" oluyordu).
-            if (aspect is > 0.7 and < 1.4 && FaceButtonByHue(blob.Hue) is { } face) return face;
-            if (readText?.Invoke(Padded(crop)) is { } letter && letter.Trim() is { Length: 1 } one && one[0] is >= 'A' and <= 'Z')
-                return ((char)(0x24B6 + one[0] - 'A')).ToString();
-            return "◆";
-        }
-        if (aspect < 0.62) return null;
-        if (gray.Dpad(blob) is { } pad) return pad;
-        // Yazı simgenin kendisinden okunur (sıkı kesit; koyu yazı beyaz kutuda olabilir, ters renkle de denenir).
+        // Önce simgenin yerindeki sözcüğe bakılır: renkli yazılmış ad (GTA 6'da pembe "Donnie") renk denetiminde pembe □
+        // sanılıyordu.
         // Yazılı simge (L2, R1, sol çubuk "L"): önce satırın siyah-beyaz okumasında, simgenin yerine düşen sözcüğe bakılır.
         if (aspect >= 0.62 && readLine is not null)
         {
@@ -131,6 +120,19 @@ public static class ButtonIcons
             // (GoW'daki beyaz "L3" dairesi "□" sanılıyordu).
             if (word?.Contains('@') == true && blob.Saturation <= 0.28) return null;
         }
+        if (blob.Saturation > 0.28)
+        {
+            Trace?.Invoke($"renk tonu {blob.Hue:0}");
+            // PlayStation'ın yüz tuşları renklidir: △ yeşil, ○ kırmızı, ✕ mavi, □ pembe. Sarı/turuncu daire düğme değil,
+            // haritadaki görev işaretidir (Nino'da her renkli simge işaret sayılıyordu; GoW'daki yeşil △ "◆" oluyordu).
+            if (aspect is > 0.7 and < 1.4 && FaceButtonByHue(blob.Hue) is { } face) return face;
+            if (readText?.Invoke(Padded(crop)) is { } letter && letter.Trim() is { Length: 1 } one && one[0] is >= 'A' and <= 'Z')
+                return ((char)(0x24B6 + one[0] - 'A')).ToString();
+            return "◆";
+        }
+        if (aspect < 0.62) return null;
+        if (gray.Dpad(blob) is { } pad) return pad;
+        // Yazı simgenin kendisinden okunur (sıkı kesit; koyu yazı beyaz kutuda olabilir, ters renkle de denenir).
         if (readText is not null)
         {
             var scale = (double)crop.Height / gray.Height;

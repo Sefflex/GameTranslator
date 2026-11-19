@@ -79,6 +79,15 @@ public class IconWordsTests
     }
 
     [Fact]
+    public void JunkAtTheEndOfASentenceIsNotAButton()
+    {
+        var words = Words(("Follow", 0.40, 0.43), ("•", 0.46, 0.47));
+        Assert.Equal("Follow", IconWords.WithIcons("Follow •", words, Width, Height, _ => "□"));
+        var press = Words(("Press", 0.40, 0.43), ("•", 0.46, 0.47));
+        Assert.Equal("Press □", IconWords.WithIcons("Press •", press, Width, Height, _ => "□"));
+    }
+
+    [Fact]
     public void LowercaseLetterInsideAnUppercaseBarIsChecked()
     {
         var words = Words(("OFFER", 0.40, 0.43), ("RIDE", 0.432, 0.45), ("e", 0.452, 0.455), ("LUCIA", 0.457, 0.48));

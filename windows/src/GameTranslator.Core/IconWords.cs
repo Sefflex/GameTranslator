@@ -100,7 +100,8 @@ public static partial class IconWords
         static bool Glyph(string? token) => token is not null && ButtonPrompts.IsIcon(token) && token.Trim('(', ')', '[', ']') is not ("O" or "X");
         return previous is null || Verbs.Contains(before) || before is "or" or "and" or "+" or "/" || Glyph(previous) ||
                // "or / and" sonrası tek başına yetmez: "your stash ◆ or by depositing" harita işaretidir.
-               after is "to" or "+" or "/" or "" || Glyph(next);
+               // Sıradan cümlenin sonu tek başına yetmez ("Follow ◆": renkli adın bozuk okuması); tuş çubuğunu "shouting" kapsar.
+               after is "to" or "+" or "/" || Glyph(next);
     }
 
     /// <summary>
