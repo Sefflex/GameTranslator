@@ -518,12 +518,23 @@ public sealed class DesktopSubtitleOverlay : Window
     /// <summary>
     /// Örtme yerleşimi (tv/webos/app.js fitToSource ile aynı kural): bar oyunun altyazısının kutusuna (biraz payla, en az
     /// ekranın %16'sı genişlikte) konur, yazı oraya sığan en büyük boyda yazılır (oyunun altyazısından büyük değil); en
-    /// küçük boyda da taşarsa bar dikeyde büyür. Zemin opaktır, İngilizce alttan görünmez.
+    /// küçük boyda da taşarsa bar dikeyde büyür. Bar ayarları burada da geçerlidir (1.8.41'den beri yok sayılıyordu;
+    /// barsız, yalnız yazı kullananlar şikâyet etti): zeminin rengi ve opaklığı, elle verilen genişlik, yükseklik
+    /// (üst-alt boşluk) ve yazı boyutu.
     /// </summary>
     private void FitToSource(Rect work, GameTranslator.Core.TextBox source, SubtitleStyle style)
     {
         const double padX = 0.008, padY = 0.006, minWidth = 0.16;
         double left = Math.Max(0, source.Left - padX), right = Math.Min(1, source.Right + padX);
+        if (_bar.WidthPercent > 0)
+        {
+            // Genişlik elle verildiyse bar o genişlikte, oyunun altyazısının ortasında.
+            var center = (source.Left + source.Right) / 2;
+            var half = Math.Min(1, _bar.WidthPercent / 100.0) / 2;
+            left = Math.Max(0, center - half);
+            right = Math.Min(1, center + half);
+            if (right - left < half * 2) { if (left <= 0) right = Math.Min(1, half * 2); else left = Math.Max(0, 1 - half * 2); }
+        }
         double top = Math.Max(0, source.Top - padY), bottom = Math.Min(1, source.Bottom + padY);
         if (right - left < minWidth)
         {
@@ -535,17 +546,26 @@ public sealed class DesktopSubtitleOverlay : Window
         _container.Width = areaWidth;
         _container.MinWidth = 0;
         _container.MinHeight = areaHeight;
-        _container.Padding = new Thickness(6, 1, 6, 1);
-        _container.Background = new SolidColorBrush(Color.FromRgb(10, 10, 12));
+        // Bar yüksekliği: varsayılan boşlukta (12) bar oyunun satırı kadardır; artırılırsa üstte ve altta pay kalır.
+        var extra = Math.Max(0, _bar.Padding - 12);
+        _container.Padding = new Thickness(6 + extra / 2.0, 1 + extra, 6 + extra / 2.0, 1 + extra);
+        var (red, green, blue) = _bar.BarRgb;
+        _container.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(_bar.Opacity * 255 / 100.0), red, green, blue));
         _subtitleText.LineHeight = double.NaN;
+        areaHeight += extra * 2;
+        _container.MinHeight = areaHeight;
 
-        var baseSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * _bar.TextSize / 100.0;
+        var scale = _bar.TextSize / 100.0;
+        var baseSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * scale;
         // Boylar tam sayıdır: ondalıklı sınırlarda aşağı yuvarlanan orta nokta hep aynı kalıyor, arama hiç bitmiyordu
         // (1.8.41'de bilgisayardaki altyazı penceresi donup belleği dolduruyordu).
         var low = (int)Math.Max(14, Math.Round(baseSize * 0.55));
         // Tek satırlık altyazıda en büyük boy satırın boyudur; birden çok satırsa ayardaki boyun biraz üstü.
-        var high = (int)Math.Round(areaHeight < baseSize * 2.2 ? areaHeight * 0.82 : baseSize * 1.15);
+        // Yazı boyutu ayarı tek satırda da geçerli: %100'ün üstü yazıyı oyunun satırından büyütür (bar da büyür).
+        var lineHeight = areaHeight - extra * 2;
+        var high = (int)Math.Round(lineHeight < baseSize * 2.2 ? lineHeight * 0.82 * scale : baseSize * 1.15);
         high = Math.Max(low, Math.Min((int)Math.Round(baseSize * 1.6), high));
+        var fitHeight = areaHeight + Math.Max(0, (scale - 1) * lineHeight);
         bool Fits(double size)
         {
             _subtitleText.FontSize = size;
@@ -553,7 +573,7 @@ public sealed class DesktopSubtitleOverlay : Window
             _subtitleText.InvalidateMeasure();
             _container.InvalidateMeasure();
             _container.Measure(new Size(areaWidth, double.PositiveInfinity));
-            return _container.DesiredSize.Height <= areaHeight + 1;
+            return _container.DesiredSize.Height <= fitHeight + 1;
         }
         int best = low;
         if (Fits(high)) best = high;
@@ -574,7 +594,7 @@ public sealed class DesktopSubtitleOverlay : Window
         Height = height;
         Left = work.Left + left * work.Width;
         // Bar büyüdüyse oyunun altyazısının ortasından yukarı ve aşağı eşit büyür.
-        Top = Math.Clamp(work.Top + top * work.Height - (height - areaHeight) / 2, work.Top, Math.Max(work.Top, work.Bottom - height));
+        Top = Math.Clamp(work.Top + top * work.Height - (height - lineHeight) / 2, work.Top, Math.Max(work.Top, work.Bottom - height));
     }
 
     private string _lastText = "";
