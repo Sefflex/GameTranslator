@@ -72,6 +72,12 @@ public sealed record UserSettings
     public SubtitleStyle? ObsStyle { get; init; }
     /// <summary>Bilgisayar ekranında gösterilen altyazının arkasındaki barın görünümü (TV'ye gitmez).</summary>
     public PcBarSettings PcBar { get; init; } = new();
+
+    /// <summary>
+    /// Bilgisayar ekranında ek alan kutularının elle taşındığı yer: alan kimliği ("area1") → oyundaki yazının üstünden
+    /// kayma, ekrana oranla. Boşsa kutular İngilizce yazının üstünü örter (varsayılan); "Eski yerine al" bunu siler.
+    /// </summary>
+    public IReadOnlyDictionary<string, PcOffset>? PcRegionOffsets { get; init; }
     public string SourceLanguage { get; init; } = "en";
     /// <summary>Çeviri dili (<see cref="Languages.Targets"/>). Yeni kurulumda sistem diline göre seçilir; eski ayar dosyası Türkçe kalır.</summary>
     public string TargetLanguage { get; init; } = "tr";
@@ -184,6 +190,9 @@ public sealed record UserSettings
             .Select(slot => ExtraRegion(slot) is { } region ? new WatchedArea("area" + slot, "Alan " + slot, region) : null)
             .OfType<WatchedArea>()];
 }
+
+/// <summary>Bilgisayar ekranında bir kutunun kendi yerinden kayması, ekrana oranla (sağa ve aşağı artı).</summary>
+public sealed record PcOffset(double X, double Y);
 
 /// <summary>
 /// Bilgisayarda (şeffaf katman ve oyun penceresi) altyazının arkasındaki bar. Yerleşim ne olursa olsun buradaki

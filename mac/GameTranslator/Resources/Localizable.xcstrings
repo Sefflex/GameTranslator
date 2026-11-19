@@ -657,6 +657,54 @@
         }
       }
     },
+    "Move the boxes on the PC screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the boxes on the PC screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kutuları PC ekranında taşı"
+          }
+        }
+      }
+    },
+    "Back over the English text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back over the English text"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İngilizcenin üstüne geri al"
+          }
+        }
+      }
+    },
+    "Drag a box on the screen to where you want it; double-click a box or press Done to save.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag a box on the screen to where you want it; double-click a box or press Done to save."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekrandaki kutuyu istediğin yere sürükle; kaydetmek için kutuya çift tıkla ya da Bitti'ye bas."
+          }
+        }
+      }
+    },
     "Find the subtitles automatically": {
       "localizations": {
         "en": {

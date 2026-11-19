@@ -48,6 +48,7 @@ public partial class ShellWindow : Window
         controller.RegionShown += regionHandler;
         controller.RegionsCleared += DesktopRegionOverlay.Clear;
         DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
+        DesktopRegionOverlay.Offsets = controller.Settings.PcRegionOffsets ?? new Dictionary<string, Shell.PcOffset>();
         DesktopSubtitleOverlay.Initialize();
         Closed += (_, _) =>
         {

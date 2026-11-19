@@ -1104,6 +1104,31 @@ public partial class MainView : UserControl
         UpdateRegionLook(style => style with { RegionTextColor = color });
     }
 
+    /// <summary>Ek alan kutularını bilgisayar ekranında taşıma; ikinci basış (Bitti) kaydeder.</summary>
+    private void OnRegionMove(object sender, RoutedEventArgs e)
+    {
+        if (DesktopRegionOverlay.IsMoving)
+        {
+            DesktopRegionOverlay.EndMove();
+            return;
+        }
+        DesktopRegionOverlay.Offsets = controller.Settings.PcRegionOffsets ?? new Dictionary<string, PcOffset>();
+        DesktopRegionOverlay.BeginMove(controller.Settings.WatchedAreas(), controller.Settings.Style, moved =>
+        {
+            controller.Settings = controller.Settings with { PcRegionOffsets = moved.Count == 0 ? null : new Dictionary<string, PcOffset>(moved) };
+            RegionMoveButton.Content = Localizer.Current["Move the boxes on the PC screen"];
+            RegionMoveHint.Visibility = Visibility.Collapsed;
+        });
+        RegionMoveButton.Content = Localizer.Current["Done"];
+        RegionMoveHint.Visibility = Visibility.Visible;
+    }
+
+    private void OnRegionReset(object sender, RoutedEventArgs e)
+    {
+        DesktopRegionOverlay.ResetPositions();
+        controller.Settings = controller.Settings with { PcRegionOffsets = null };
+    }
+
     private void OnExtraAreaToggle(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox { Tag: ExtraAreaPreset preset } box) return;
