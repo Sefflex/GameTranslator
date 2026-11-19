@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show
+        CupertinoSlidingSegmentedControl,
         CupertinoActionSheet,
         CupertinoActionSheetAction,
         CupertinoAlertDialog,
@@ -47,11 +48,11 @@ class _BackgroundPainter extends CustomPainter {
   bool shouldRepaint(_BackgroundPainter old) => false;
 }
 
-/// Cam yüzey: yarı saydam, sol üstten ışık alan dolgu ve ince parlak kenar.
-/// [tint] camı renklendirir (seçili ya da etkin öğeler). [blur] yalnızca altında görüntü ya da kayan içerik olan
-/// yüzeylerde açılır: arkasını gerçekten bulandırır ama pahalıdır.
+/// Kart yüzeyi: bilgisayardaki "Glass" kartı gibi düz koyu gri, kenarsız (ad eski cam görünümünden kaldı).
+/// [tint] yüzeyi düz, hafif bir renkle boyar (ör. görüntünün üstündeki yarı saydam siyah kutu). [blur] yalnızca altında
+/// görüntü ya da kayan içerik olan yüzeylerde açılır: arkasını gerçekten bulandırır ama pahalıdır.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 26, this.padding, this.tint, this.blur = false, this.clip = false});
+  const Glass({super.key, required this.child, this.radius = Tokens.radiusCard, this.padding, this.tint, this.blur = false, this.clip = false});
 
   final Widget child;
   final double radius;
@@ -69,14 +70,7 @@ class Glass extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        gradient: color == null
-            ? Tokens.glassFill
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [color.withValues(alpha: 0.40), color.withValues(alpha: 0.18)],
-              ),
-        border: Border.all(color: color == null ? Tokens.border : color.withValues(alpha: 0.55), width: 0.8),
+        color: color == null ? Tokens.surface : color.withValues(alpha: 0.32),
       ),
       child: clip ? ClipRRect(borderRadius: BorderRadius.circular(radius - 1), child: child) : child,
     );
@@ -233,12 +227,8 @@ class GlassTabBar extends StatelessWidget {
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x40FFFFFF), Color(0x1FFFFFFF)],
-            ),
-            border: Border.all(color: const Color(0x40FFFFFF), width: 0.8),
+            color: Tokens.surface.withValues(alpha: 0.92),
+            border: Border.all(color: Tokens.border, width: 0.8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -252,20 +242,20 @@ class GlassTabBar extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     width: 96,
                     decoration: BoxDecoration(
-                      color: i == index ? const Color(0x38FFFFFF) : Colors.transparent,
+                      color: i == index ? Tokens.surfaceHigh : Colors.transparent,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(i == index ? items[i].$2 : items[i].$1, size: 24, color: i == index ? Tokens.accent : Tokens.textPrimary),
+                        Icon(i == index ? items[i].$2 : items[i].$1, size: 24, color: i == index ? Tokens.accentText : Tokens.textSecondary),
                         const SizedBox(height: 3),
                         Text(
                           items[i].$3,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: i == index ? Tokens.accent : Tokens.textPrimary,
+                            color: i == index ? Tokens.accentText : Tokens.textSecondary,
                           ),
                         ),
                       ],
@@ -282,16 +272,22 @@ class GlassTabBar extends StatelessWidget {
 
 // ---------------------------------------------------------------------------------------------- gruplu listeler
 
-/// Grup başlığı: iOS ayarlarındaki küçük, gri bölüm adı.
+/// Grup başlığı: bilgisayardaki bölüm adı (SectionText) gibi küçük, yarı kalın, gri. Sağda isteğe bağlı bir düğme.
 class GroupHeader extends StatelessWidget {
-  const GroupHeader(this.text, {super.key});
+  const GroupHeader(this.text, {super.key, this.trailing});
 
   final String text;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 22, 18, 8),
-        child: Text(text, style: Txt.footnote.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w500)),
+        padding: EdgeInsets.fromLTRB(16, 24, trailing == null ? 16 : 4, 8),
+        child: Row(
+          children: [
+            Expanded(child: Text(text, style: Txt.section)),
+            ?trailing,
+          ],
+        ),
       );
 }
 
@@ -303,7 +299,7 @@ class GroupFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Text(text, style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
       );
 }
@@ -334,7 +330,7 @@ class Group extends StatelessWidget {
   }
 }
 
-/// Renkli, yuvarlak köşeli kare içinde beyaz ikon: iOS ayarlarındaki satır ikonları.
+/// Satır ikonu: ikincil yüzeyde (bilgisayardaki "cardStrong") yuvarlak köşeli kare içinde, satırın rengiyle ikon.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, this.color, {super.key, this.size = 30});
 
@@ -347,8 +343,8 @@ class IconTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.24)),
-      child: Icon(icon, size: size * 0.6, color: Colors.white),
+      decoration: BoxDecoration(color: Tokens.surfaceHigh, borderRadius: BorderRadius.circular(size * 0.27)),
+      child: Icon(icon, size: size * 0.56, color: color),
     );
   }
 }
@@ -479,8 +475,6 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Glass(
-      radius: 18,
-      tint: color,
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: compact ? 10 : 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,7 +507,7 @@ class Notice extends StatelessWidget {
   }
 }
 
-/// Küçük, yuvarlak köşeli durum etiketi.
+/// Küçük durum etiketi: bilgisayardaki StatusPill gibi ikincil yüzeyde renkli nokta (ya da ikon) ve açık renk yazı.
 class Pill extends StatelessWidget {
   const Pill({super.key, required this.text, this.color = Tokens.textSecondary, this.icon});
 
@@ -525,14 +519,88 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: Tokens.surfaceHigh, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 5)],
-          Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          if (icon != null)
+            Icon(icon, size: 13, color: color)
+          else
+            Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(color: Tokens.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w500)),
         ],
       ),
+    );
+  }
+}
+
+/// Küçük hap düğme: bilgisayardaki PillButton (ikincil yüzey, küçük yazı). [onTap] null ise soluk ve basılamaz.
+class PillButton extends StatelessWidget {
+  const PillButton({super.key, required this.label, required this.onTap, this.color = Tokens.textPrimary});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  /// Yazının rengi (ör. silme için kırmızı).
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onTap == null ? 0.4 : 1,
+      child: Material(
+        color: Tokens.surfaceHigh,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Center(widthFactor: 1, child: Text(label, style: TextStyle(color: color, fontSize: 13.5, fontWeight: FontWeight.w600))),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bilgisayardaki parçalı seçici (SegmentGroup): gömük zeminde, seçili parça ikincil yüzeyde ve kalın.
+class Segmented<T extends Object> extends StatelessWidget {
+  const Segmented({super.key, required this.value, required this.items, required this.onChanged});
+
+  final T? value;
+  final Map<T, String> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoSlidingSegmentedControl<T>(
+      groupValue: items.containsKey(value) ? value : null,
+      backgroundColor: Tokens.inset,
+      thumbColor: Tokens.segmentThumb,
+      children: {
+        for (final entry in items.entries)
+          entry.key: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text(
+              entry.value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Txt.subhead.copyWith(
+                fontFamily: 'Inter',
+                color: entry.key == value ? Tokens.textPrimary : Tokens.textSecondary,
+                fontWeight: entry.key == value ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+      },
+      onValueChanged: (next) {
+        if (next != null) onChanged(next);
+      },
     );
   }
 }

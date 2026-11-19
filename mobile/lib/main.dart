@@ -73,8 +73,12 @@ class Tokens {
   static const teal = Color(0xFF40C8E0);
   static const gray = Color(0xFF8E8E93);
 
-  /// Kartların dolgusu: bilgisayardaki gibi düz koyu gri (geçiş yok).
-  static const glassFill = LinearGradient(colors: [Color(0xFF1C1C1E), Color(0xFF1C1C1E)]);
+  /// Parçalı seçicide seçili parçanın zemini (gömük zeminin üstünde ikincil yüzeyden biraz açık; okunur kalsın).
+  static const segmentThumb = Color(0xFF3A3A3C);
+
+  /// Köşe yuvarlaklıkları: kartlar ve denetimler (bilgisayardaki radius.card / radius.control, telefon ölçüsüne göre).
+  static const double radiusCard = 16;
+  static const double radiusControl = 12;
 }
 
 /// iOS yazı ölçeği (Dynamic Type "Large"). Yazı tipi Inter'dir: SF Pro'ya en yakın açık lisanslı yazı tipi.
@@ -89,6 +93,9 @@ class Txt {
   static const subhead = TextStyle(fontSize: 15, fontWeight: FontWeight.w400, letterSpacing: -0.2, height: 1.35);
   static const footnote = TextStyle(fontSize: 13, fontWeight: FontWeight.w400, letterSpacing: -0.05, height: 1.38);
   static const caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.35);
+
+  /// Bölüm başlığı: bilgisayardaki SectionText (12, yarı kalın, gri; metinler tabloda zaten büyük harf).
+  static const section = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.3, height: 1.3, color: Tokens.textSecondary);
 }
 
 class GameTranslatorApp extends StatelessWidget {

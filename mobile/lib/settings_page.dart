@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
 import 'guide_page.dart';
+import 'history_page.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
 import 'l10n.dart';
@@ -397,18 +398,10 @@ class _SettingsTabState extends State<SettingsTab> {
                 const Divider(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                  child: CupertinoSlidingSegmentedControl<String>(
-                    groupValue: edge,
-                    backgroundColor: Tokens.inset,
-                    thumbColor: const Color(0xFF636366),
-                    children: {
-                      for (final side in edges)
-                        side: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Text(t('settings.edge.$side'), style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
-                        ),
-                    },
-                    onValueChanged: (value) => setState(() => edge = value ?? edge),
+                  child: Segmented<String>(
+                    value: edge,
+                    items: {for (final side in edges) side: t('settings.edge.$side')},
+                    onChanged: (value) => setState(() => edge = value),
                   ),
                 ),
                 Padding(
@@ -443,7 +436,7 @@ class _SettingsTabState extends State<SettingsTab> {
           children: [
             _ControlRow(
               title: t('settings.look.size'),
-              child: _Segmented(
+              child: Segmented<String>(
                 value: '${style['fontSize']}',
                 items: {'36': t('settings.look.size.s'), '46': t('settings.look.size.m'), '58': t('settings.look.size.l'), '72': t('settings.look.size.xl')},
                 onChanged: (value) => setStyle('fontSize', int.parse(value)),
@@ -467,6 +460,29 @@ class _SettingsTabState extends State<SettingsTab> {
               chevron: true,
               onTap: pickPlacement,
             ),
+            // Bilgisayardaki "Ekran konumu (alttan yükseklik)": %2–30. TV yalnız sabit yerleşimde kullanır.
+            if (place == 'fixed')
+              _SliderRow(
+                key: const ValueKey('look-bottom'),
+                title: t('settings.look.bottom'),
+                value: (style['bottomPercent'] as num? ?? 7).toDouble().clamp(2, 30).toDouble(),
+                min: 2,
+                max: 30,
+                divisions: 28,
+                onChanged: (value) => setStyle('bottomPercent', value.round()),
+              ),
+            // Hızlı konuşmada önceki satır yenisinin üstünde soluk kalır; örtme yerleşiminde TV'ye kapalı gider.
+            if (place != 'cover')
+              Cell(
+                key: const ValueKey('look-stack'),
+                title: t('settings.look.stack'),
+                subtitle: t('settings.look.stack.sub'),
+                trailing: CupertinoSwitch(
+                  value: style['stackPrevious'] as bool? ?? true,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => setStyle('stackPrevious', value),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Column(
@@ -571,7 +587,7 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
             _ControlRow(
               title: t('settings.extra.color'),
-              child: _Segmented(
+              child: Segmented<String>(
                 value: style['regionColor'] as String? ?? '',
                 items: {'': t('settings.extra.color.same'), 'white': t('settings.look.color.white'), 'yellow': t('settings.look.color.yellow')},
                 onChanged: (value) => setStyle('regionColor', value),
@@ -580,6 +596,23 @@ class _SettingsTabState extends State<SettingsTab> {
           ],
         ),
         GroupFooter(t('settings.extra.footer')),
+
+        // ---------------------------------------------------------------- Altyazı geçmişi
+        GroupHeader(t('settings.history.header')),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              key: const ValueKey('settings-history'),
+              icon: CupertinoIcons.clock_fill,
+              iconColor: Tokens.accentText,
+              title: t('history.title'),
+              subtitle: t('settings.history.sub'),
+              chevron: true,
+              onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const HistoryPage())),
+            ),
+          ],
+        ),
 
         // ---------------------------------------------------------------- TV uygulaması
         GroupHeader(t('settings.tv.header')),
@@ -765,7 +798,7 @@ class _ControlRow extends StatelessWidget {
 
 /// Başlığı ve yüzde değeri üstte, sürgüsü altında olan satır.
 class _SliderRow extends StatelessWidget {
-  const _SliderRow({required this.title, required this.value, required this.min, required this.max, required this.divisions, required this.onChanged});
+  const _SliderRow({super.key, required this.title, required this.value, required this.min, required this.max, required this.divisions, required this.onChanged});
 
   final String title;
   final double value;
@@ -790,34 +823,6 @@ class _SliderRow extends StatelessWidget {
           CupertinoSlider(value: value, min: min, max: max, divisions: divisions, activeColor: Tokens.accent, onChanged: onChanged),
         ],
       ),
-    );
-  }
-}
-
-/// iOS'un kayan parçalı seçicisi.
-class _Segmented extends StatelessWidget {
-  const _Segmented({required this.value, required this.items, required this.onChanged});
-
-  final String value;
-  final Map<String, String> items;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoSlidingSegmentedControl<String>(
-      groupValue: items.containsKey(value) ? value : null,
-      backgroundColor: Tokens.inset,
-      thumbColor: const Color(0xFF636366),
-      children: {
-        for (final entry in items.entries)
-          entry.key: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            child: Text(entry.value, style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
-          ),
-      },
-      onValueChanged: (next) {
-        if (next != null) onChanged(next);
-      },
     );
   }
 }

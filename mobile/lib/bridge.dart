@@ -301,6 +301,42 @@ class DisplaySearch {
   final bool wifi;
 }
 
+/// Altyazı geçmişindeki bir satır (Android tarafındaki core/SubtitleHistory.kt; Windows'taki geçmişle aynı kurallar).
+class HistoryEntry {
+  const HistoryEntry({required this.source, required this.translation, required this.date, this.fromPack = false});
+
+  final String source;
+  final String translation;
+
+  /// Satırın çevrildiği an (yerel saat).
+  final DateTime date;
+
+  /// Satır oyun paketinden mi geldi (insan çevirisi), yoksa çeviri motorundan mı.
+  final bool fromPack;
+
+  factory HistoryEntry.fromMap(Map<Object?, Object?> map) => HistoryEntry(
+        source: map['source'] as String? ?? '',
+        translation: map['translation'] as String? ?? '',
+        date: DateTime.fromMillisecondsSinceEpoch((map['date'] as num?)?.toInt() ?? 0),
+        fromPack: map['fromPack'] as bool? ?? false,
+      );
+
+  /// Saat: bugünse "HH:mm:ss", değilse "gg.AA HH:mm" (Windows'taki gibi).
+  String timeLabel([DateTime? now]) {
+    final today = now ?? DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final clock = '${two(date.hour)}:${two(date.minute)}';
+    final sameDay = date.year == today.year && date.month == today.month && date.day == today.day;
+    return sameDay ? '$clock:${two(date.second)}' : '${two(date.day)}.${two(date.month)} $clock';
+  }
+
+  /// Kopyalamak için düz metin: saat, çeviri ve altında kaynak satır (Windows'taki SubtitleHistory.PlainText).
+  static String plainText(Iterable<HistoryEntry> entries) => entries.map((entry) {
+        final source = entry.source.replaceAll('\n', ' ');
+        return '[${entry.timeLabel()}] ${entry.translation}\n$source';
+      }).join('\n\n');
+}
+
 /// Android tarafındaki "gt/bridge", "gt/events" ve "gt/subtitles" kanalları.
 class Bridge {
   static const _channel = MethodChannel('gt/bridge');
@@ -459,6 +495,14 @@ class Bridge {
   static Future<void> stop() => _channel.invokeMethod('stop');
   static Future<void> testSubtitle() => _channel.invokeMethod('testSubtitle');
   static Future<Uint8List?> snapshot({int width = 960}) => _channel.invokeMethod<Uint8List>('snapshot', width);
+
+  /// Altyazı geçmişi, en yenisi başta.
+  static Future<List<HistoryEntry>> history() async => (await _channel.invokeMethod<List<Object?>>('getHistory') ?? [])
+      .map((item) => HistoryEntry.fromMap(item as Map<Object?, Object?>))
+      .toList();
+
+  /// Geçmişi siler (telefondaki dosya da boşalır).
+  static Future<void> clearHistory() => _channel.invokeMethod('clearHistory');
 
   static Future<List<String>> logs() async =>
       (await _channel.invokeMethod<List<Object?>>('logs') ?? []).cast<String>();

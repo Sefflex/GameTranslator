@@ -184,6 +184,15 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "logs" -> result.success(Engine.logLines())
+            // --- Altyazı geçmişi (Windows'taki "Altyazı geçmişi" sekmesi) ---
+            "getHistory" -> background.execute {
+                val entries = runCatching { Engine.historyEntries(this) }.getOrElse { emptyList() }
+                runOnUiThread { result.success(entries) }
+            }
+            "clearHistory" -> background.execute {
+                runCatching { Engine.clearHistory(this) }
+                runOnUiThread { result.success(null) }
+            }
             // --- İkinci ekran: "Bu telefonda göster" ve "Bilgisayarın altyazısını göster" ---
             "keepScreenOn" -> {
                 if (call.arguments as? Boolean == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

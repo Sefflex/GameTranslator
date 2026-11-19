@@ -39,6 +39,7 @@ import com.gametranslator.gametranslator_mobile.core.RunningGame
 import com.gametranslator.gametranslator_mobile.core.ScreenLine
 import com.gametranslator.gametranslator_mobile.core.ShortPhrases
 import com.gametranslator.gametranslator_mobile.core.SubtitleFinder
+import com.gametranslator.gametranslator_mobile.core.SubtitleHistory
 import com.gametranslator.gametranslator_mobile.core.SubtitlePipeline
 import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
@@ -217,6 +218,51 @@ object Engine : Native.SessionListener {
         "runningGame" to runningGame,
         "nativeAvailable" to Native.available,
     )
+
+    // --- Altyazı geçmişi (Windows: AppController.AddToHistory) ---
+
+    /** Çevrilen satırların geçmişi; oturumlar arasında uygulamanın dosyalarında (history.json) kalır. İlk istekte okunur. */
+    @Volatile private var history: SubtitleHistory? = null
+    private var historyFile: File? = null
+    /** Geçmiş dosyaya sırayla yazılır; yazmalar üst üste binmez, çeviriyi bekletmez. */
+    private val historySaving = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-history").apply { isDaemon = true } }
+    /** Son paket eşleşmesinin kaynak satırı: hemen ardından gelen çifti "paketten" diye işaretlemek için. */
+    @Volatile private var lastPackSource: String? = null
+
+    @Synchronized
+    private fun historyOf(context: Context): SubtitleHistory = history ?: run {
+        val file = File(context.applicationContext.filesDir, "history.json")
+        historyFile = file
+        SubtitleHistory.load(file).also { history = it }
+    }
+
+    /** Geçmiş, en yenisi başta (arayüz için düz eşlemeler). */
+    fun historyEntries(context: Context): List<Map<String, Any?>> = historyOf(context).entries().map { entry ->
+        mapOf("source" to entry.source, "translation" to entry.translation, "date" to entry.date, "fromPack" to entry.fromPack)
+    }
+
+    /** Geçmişi siler (dosyadaki de boşalır). */
+    fun clearHistory(context: Context) {
+        historyOf(context).clear()
+        saveHistory()
+    }
+
+    private fun addToHistory(source: String, translation: String, fromPack: Boolean) {
+        val app = appContext ?: return
+        if (historyOf(app).add(source, translation, fromPack)) saveHistory()
+    }
+
+    private fun saveHistory() {
+        val current = history ?: return
+        val file = historyFile ?: return
+        historySaving.execute {
+            try {
+                current.save(file)
+            } catch (error: Exception) {
+                log(1, "geçmiş kaydedilemedi: ${error.javaClass.simpleName}")
+            }
+        }
+    }
 
     fun logLines(): List<String> = synchronized(logs) { logs.toList() }
 
@@ -460,6 +506,8 @@ object Engine : Native.SessionListener {
             lastSource = source
             lastTranslation = translation
             translatedCount++
+            // Yalnız altyazı satırları geçmişe girer; ek alanların çevirileri girmez (bilgisayarda da öyle).
+            addToHistory(source, translation, fromPack = lastPackSource == source)
             log(2, "çeviri: \"${source.replace('\n', ' ')}\" → \"$translation\"")
             notifyChanged()
         }
@@ -497,6 +545,7 @@ object Engine : Native.SessionListener {
             }
             built.onPackHit = { source, match ->
                 packHits++
+                lastPackSource = source
                 packGame = library.scopeTitle ?: match.packId ?: ""
                 log(2, "paket (${match.packId}): \"${source.replace('\n', ' ')}\"")
             }

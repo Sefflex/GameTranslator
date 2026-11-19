@@ -299,8 +299,8 @@ class _Need extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: Tokens.glassFill,
-        borderRadius: BorderRadius.circular(16),
+        color: Tokens.surface,
+        borderRadius: BorderRadius.circular(Tokens.radiusCard),
         border: Border.all(color: Tokens.border),
       ),
       child: Row(

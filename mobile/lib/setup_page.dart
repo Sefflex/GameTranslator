@@ -489,8 +489,8 @@ class _StepCard extends StatelessWidget {
       opacity: waiting ? 0.5 : 1,
       child: Container(
         decoration: BoxDecoration(
-          gradient: Tokens.glassFill,
-          borderRadius: BorderRadius.circular(24),
+          color: Tokens.surface,
+          borderRadius: BorderRadius.circular(Tokens.radiusCard),
           border: Border.all(color: active ? Tokens.accentText.withValues(alpha: 0.8) : Tokens.border, width: active ? 1.4 : 1),
         ),
         padding: const EdgeInsets.all(18),

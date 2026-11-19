@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
 import 'guide_page.dart';
+import 'history_page.dart';
 import 'l10n.dart';
 import 'language_section.dart';
 import 'main.dart';
@@ -183,6 +184,31 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     ];
   }
 
+  /// Oynanan oyun: PS5'in bildirdiği oyun, yoksa satırlarını gösteren paketin oyunu; bilinmiyorsa "Otomatik"
+  /// (bilgisayardaki "Oyun: Otomatik").
+  String get gameValue {
+    if (state.runningGame.isNotEmpty) return state.runningGame;
+    if ((settings?.packsApply ?? false) && state.packGame.isNotEmpty) return state.packGame;
+    return t('home.status.auto');
+  }
+
+  /// Okunan yer: otomatik ya da elle seçilen bölge (bilgisayardaki "Okunan yer").
+  String get areaValue => (settings?.autoRegion ?? true) ? t('home.status.auto') : t('home.status.area.manual');
+
+  /// TV'deki görünüm özeti: yazı boyu ve rengi.
+  String get lookValue {
+    final style = settings?.style;
+    if (style == null) return '';
+    final size = switch ((style['fontSize'] as num?)?.toInt()) { 36 => 's', 58 => 'l', 72 => 'xl', _ => 'm' };
+    final color = style['textColor'] as String? ?? 'white';
+    final colorKey = const {'white', 'yellow', 'cyan', 'green', 'orange'}.contains(color) ? color : 'white';
+    final sizeName = t('settings.look.size.$size');
+    final colorName = t('settings.look.color.$colorKey');
+    return '$sizeName · $colorName';
+  }
+
+  Future<void> openHistory() => Navigator.of(context).push(appleRoute<void>((_) => const HistoryPage()));
+
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -265,6 +291,47 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         ],
         const SizedBox(height: 26),
         FlowRow(nodes: nodes),
+        // Bilgisayarın ana ekranındaki gibi: oynanan oyun, okunan yer ve TV'deki görünüm; altyazı geçmişi.
+        const SizedBox(height: 12),
+        Group(
+          inset: 60,
+          children: [
+            Cell(
+              key: const ValueKey('home-game'),
+              icon: CupertinoIcons.gamecontroller,
+              iconColor: Tokens.accentText,
+              title: t('home.status.game'),
+              value: gameValue,
+            ),
+            Cell(
+              key: const ValueKey('home-area'),
+              icon: CupertinoIcons.crop,
+              iconColor: Tokens.accentText,
+              title: t('home.status.area'),
+              value: areaValue,
+              subtitle: (settings?.extraLiveCount ?? 0) > 0 ? tn('home.status.extra', settings!.extraLiveCount) : null,
+              chevron: true,
+              onTap: () => selectTab(2),
+            ),
+            Cell(
+              key: const ValueKey('home-look'),
+              icon: CupertinoIcons.textformat,
+              iconColor: Tokens.accentText,
+              title: t('home.status.look'),
+              value: lookValue,
+              chevron: true,
+              onTap: () => selectTab(2),
+            ),
+            Cell(
+              key: const ValueKey('home-history'),
+              icon: CupertinoIcons.clock,
+              iconColor: Tokens.accentText,
+              title: t('history.title'),
+              chevron: true,
+              onTap: openHistory,
+            ),
+          ],
+        ),
         // TV'sine uygulama kurulamayanlar için: çeviri telefonun kendi ekranında, TV bağlanmadan da çalışır.
         const SizedBox(height: 12),
         Group(
@@ -347,7 +414,6 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             inset: 60,
             children: [
               Cell(icon: CupertinoIcons.captions_bubble_fill, iconColor: Tokens.indigo, title: t('home.send_test'), onTap: sendTest),
-              Cell(icon: CupertinoIcons.crop, iconColor: Tokens.teal, title: t('home.set_region'), chevron: true, onTap: () => selectTab(2)),
             ],
           ),
         ] else ...[
@@ -375,7 +441,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   }
 }
 
-/// Ortadaki büyük başlat/durdur düğmesi: cam bir halkanın içinde, sol üstten ışık alan küre.
+/// Ortadaki büyük başlat/durdur düğmesi: koyu bir halkanın içinde düz daire (kapalıyken bilgisayardaki ana düğme gibi
+/// mavi, açıkken koyu ve durum renginde kenarlı).
 class _PowerButton extends StatelessWidget {
   const _PowerButton({required this.phase, required this.active, required this.color, required this.pulse, required this.onTap});
 
@@ -400,7 +467,7 @@ class _PowerButton extends StatelessWidget {
       child: AnimatedBuilder(
         animation: pulse,
         builder: (context, child) {
-          // Kapalıyken ve çeviri açıkken ışık yavaşça nefes alır; bağlanırken sabit kalır.
+          // Kapalıyken ve çeviri açıkken hafif bir ışık yavaşça nefes alır; bağlanırken sabit kalır.
           final glow = busy ? 0.3 : Curves.easeInOut.transform(pulse.value);
           return Container(
             width: outer,
@@ -408,9 +475,8 @@ class _PowerButton extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: Tokens.glassFill,
-              border: Border.all(color: Tokens.border, width: 0.8),
-              boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.20 + 0.16 * glow), blurRadius: 40 + 24 * glow, spreadRadius: 2 + 4 * glow)],
+              color: Tokens.surface,
+              boxShadow: [BoxShadow(color: tone.withValues(alpha: 0.10 + 0.10 * glow), blurRadius: 32 + 16 * glow, spreadRadius: 1 + 2 * glow)],
             ),
             child: child,
           );
@@ -428,18 +494,7 @@ class _PowerButton extends StatelessWidget {
                 height: inner,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: idle
-                      ? const RadialGradient(
-                          center: Alignment(-0.45, -0.55),
-                          radius: 1.15,
-                          colors: [Color(0xFF7CC0FF), Color(0xFF0A84FF), Color(0xFF0060DF)],
-                          stops: [0, 0.48, 1],
-                        )
-                      : RadialGradient(
-                          center: const Alignment(-0.45, -0.55),
-                          radius: 1.15,
-                          colors: [const Color(0x59FFFFFF), tone.withValues(alpha: streaming ? 0.30 : 0.12)],
-                        ),
+                  color: idle ? Tokens.accent : Tokens.surfaceHigh,
                   border: idle ? null : Border.all(color: tone.withValues(alpha: busy ? 0.3 : 0.9), width: 2),
                 ),
                 child: InkWell(
@@ -570,11 +625,11 @@ class _LiveCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Tokens.inset, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(color: Tokens.inset, borderRadius: BorderRadius.circular(Tokens.radiusControl)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t('home.read'), style: Txt.caption.copyWith(color: Tokens.textSecondary, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                        Text(t('home.read'), style: Txt.section.copyWith(fontSize: 11.5)),
                         const SizedBox(height: 3),
                         Text(
                           state.lastRead.isEmpty ? t('home.read.empty') : state.lastRead.replaceAll('\n', ' '),
