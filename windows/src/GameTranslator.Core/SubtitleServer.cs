@@ -27,6 +27,9 @@ public enum SubtitlePlacement
 /// <param name="FontSize">36 (küçük), 46 (orta), 58 (büyük), 72 (çok büyük)</param>
 /// <param name="BottomPercent">Sabit yerleşimde altyazının ekranın altından uzaklığı, yüzde.</param>
 /// <param name="Background">Yazının arkasındaki siyah zeminin koyuluğu, yüzde (0: zemin yok).</param>
+/// <param name="RegionBackground">Ek alan kutusunun zemininin koyuluğu, yüzde (100: İngilizce hiç görünmez).</param>
+/// <param name="RegionTextScale">Ek alan yazısının boyu, kutuya göre seçilen boyun yüzdesi (70–150).</param>
+/// <param name="RegionTextColor">Ek alan yazısının rengi; null: altyazının rengi.</param>
 /// <param name="StackPrevious">
 /// Hızlı konuşmada önceki satır(lar) yeni satırın üstünde kısa süre soluk kalsın mı; kapalıysa yeni satır eskisinin
 /// yerine geçer. TV uygulaması 0.9.16 ve sonrası tanır.
@@ -41,7 +44,10 @@ public sealed record SubtitleStyle(
     TvDisplayMode DisplayMode = TvDisplayMode.InApp,
     bool StackPrevious = true,
     bool SpeakerColor = false,
-    string Font = "");
+    string Font = "",
+    int RegionBackground = 100,
+    int RegionTextScale = 100,
+    SubtitleTextColor? RegionTextColor = null);
 
 /// <summary>Bilgisayarda kurulu bir font dosyası (TV, OBS ve ikinci ekran onu sunucudan indirir).</summary>
 public sealed record FontFile(byte[] Data, string Type);
@@ -768,6 +774,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             ["color"] = style.TextColor.Hex(),
             ["stackPrevious"] = style.StackPrevious && style.Placement != SubtitlePlacement.Cover,
             ["textColor"] = style.TextColor.ToString().ToLowerInvariant(),
+            // Sürekli okunan ek alanların görünümü (TV 1.0.12, OBS, bilgisayar): zemin koyuluğu, yazı boyu, yazı rengi.
+            ["regionBackground"] = Math.Clamp(style.RegionBackground, 0, 100),
+            ["regionScale"] = Math.Clamp(style.RegionTextScale, 70, 150),
+            ["regionColor"] = style.RegionTextColor?.Hex() ?? "",
         };
 
     private static string Frame(string name, SortedDictionary<string, object> json) =>

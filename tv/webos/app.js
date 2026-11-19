@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '1.0.11';
+  var APP_VERSION = '1.0.12';
   var t = window.t;
   var config = window.GAMETRANSLATOR_CONFIG || window.GAMETRANSLATOR_CONFIG || {};
   var platform = window.GAMETRANSLATOR_PLATFORM || window.GAMETRANSLATOR_PLATFORM;
@@ -416,6 +416,8 @@
   // bir ton açık gridir. Boş "text" o alanın kutusunu, "region-clear" hepsini kaldırır. Ana altyazıya dokunulmaz.
 
   var regionBoxes = {};
+  // Ek alan görünümü (bilgisayardaki Okuma Alanı ayarları): zemin koyuluğu (0–100), yazı boyu (%), yazı rengi ("" altyazınınki).
+  var regionBackground = 100, regionScale = 100, regionColor = '';
   var REGION_PAD = 0.004;
   var REGION_MIN_FONT = 14;
   var REGION_MAX_FONT = 56;
@@ -438,7 +440,10 @@
     // Altyazının görünüşü: yazı tipi, renk, kalınlık (Ayarlar'daki Altyazı Görünümü).
     var subtitle = $('subtitle-text');
     el.style.fontFamily = subtitle.style.fontFamily || '';
-    el.style.color = subtitle.style.color || '#fff';
+    el.style.color = regionColor || subtitle.style.color || '#fff';
+    el.style.background = 'rgba(28, 28, 32, ' + (regionBackground / 100).toFixed(2) + ')';
+    // Saydam zeminde yazı oyunun üstünde de okunsun diye gölge güçlenir.
+    el.style.textShadow = regionBackground < 70 ? '0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.9)' : '';
     el.style.fontWeight = subtitle.style.fontWeight || '600';
     setColoredText(el, data.text);
     el.dir = isRtl(data.text) ? 'rtl' : 'ltr';
@@ -450,7 +455,7 @@
     var boxWidth = (Math.min(1, box.right + REGION_PAD) - left) * width;
     var boxHeight = (Math.min(1, box.bottom + REGION_PAD) - top) * height;
     var line = typeof data.line === 'number' && data.line > 0 ? data.line * height : boxHeight;
-    var size = Math.max(REGION_MIN_FONT, Math.min(REGION_MAX_FONT, Math.round(line * 0.95)));
+    var size = Math.max(REGION_MIN_FONT, Math.min(REGION_MAX_FONT * 1.5, Math.round(line * 0.95 * regionScale / 100)));
     el.style.top = (top * 100) + '%';
     el.style.minHeight = Math.round(boxHeight) + 'px';
     // Oyundaki yazı tek satırsa çeviri de tek satır kalır (görev yazısı, tuş çubuğu): alt satıra geçmez; kutu en çok
@@ -661,6 +666,9 @@
   }
 
   function applyStyle(style) {
+    if (typeof style.regionBackground === 'number') regionBackground = Math.max(0, Math.min(100, style.regionBackground));
+    if (typeof style.regionScale === 'number') regionScale = Math.max(70, Math.min(150, style.regionScale));
+    if (typeof style.regionColor === 'string') regionColor = /^#[0-9A-Fa-f]{6}$/.test(style.regionColor) ? style.regionColor : '';
     if (style.fontSize) {
       baseFontSize = style.fontSize;
       $('subtitle-text').style.fontSize = style.fontSize + 'px';

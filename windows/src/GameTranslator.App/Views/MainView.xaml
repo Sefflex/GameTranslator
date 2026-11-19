@@ -282,10 +282,38 @@
                                         <TextBlock Text="{t:T 'EXPERIMENTAL'}" FontSize="10.5" FontWeight="Bold" Foreground="Black" />
                                         </Border>
                                     </StackPanel>
-                                    <TextBlock Text="{t:T 'Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.'}"
+                                    <TextBlock Text="{t:T 'Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.12. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.'}"
                                                Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8" />
                                     <!-- Hazır alanların ve hazır olmayan (elle seçilmiş) açık alanların kutuları kodda kurulur -->
                                     <WrapPanel x:Name="ExtraAreaList" />
+                                    <!-- Ek alanların görünümü: TV, OBS ve bilgisayar ekranında aynı -->
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="{t:T 'Box background'}" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" FontSize="12.5" />
+                                        <Slider x:Name="RegionBackgroundSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Margin="12,0" IsMoveToPointEnabled="True" ValueChanged="OnRegionLook" />
+                                        <TextBlock x:Name="RegionBackgroundLabel" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource accentTextBrush}" />
+                                        <TextBlock Grid.Row="2" Text="{t:T 'Text size'}" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" FontSize="12.5" />
+                                        <Slider x:Name="RegionScaleSlider" Grid.Row="2" Grid.Column="1" Minimum="70" Maximum="150" SmallChange="5" LargeChange="10" Margin="12,0" IsMoveToPointEnabled="True" ValueChanged="OnRegionLook" />
+                                        <TextBlock x:Name="RegionScaleLabel" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource accentTextBrush}" />
+                                        <TextBlock Grid.Row="4" Text="{t:T 'Text color'}" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" FontSize="12.5" />
+                                        <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="12,0,0,0">
+                                            <RadioButton x:Name="RegionColorSame" Content="{t:T 'Like the subtitles'}" GroupName="regionColor" Tag="" Checked="OnRegionColor" Margin="0,0,14,0" Foreground="{DynamicResource textPrimaryBrush}" />
+                                            <RadioButton x:Name="RegionColorWhite" Content="{t:T 'White'}" GroupName="regionColor" Tag="White" Checked="OnRegionColor" Margin="0,0,14,0" Foreground="{DynamicResource textPrimaryBrush}" />
+                                            <RadioButton x:Name="RegionColorYellow" Content="{t:T 'Yellow'}" GroupName="regionColor" Tag="Yellow" Checked="OnRegionColor" Foreground="{DynamicResource textPrimaryBrush}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="RegionBackgroundHint" Text="{t:T 'With a see-through background the English text may show through.'}" Style="{StaticResource HintText}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed" />
                                     <TextBlock x:Name="ExtraAreaFull" Text="{t:T 'Up to 3 areas can be read at once. Turn one off first.'}" Style="{StaticResource HintText}"
                                                FontSize="12" Foreground="{DynamicResource warningBrush}" Visibility="Collapsed" Margin="0,4,0,0" />
                                     <!-- Bir ek alanın boyutu ayarlanırken: mavi kutu ve kaydırıcılar o alanı değiştirir -->

@@ -1060,7 +1060,48 @@ public partial class MainView : UserControl
             ExtraAreaList.Children.Add(customRow);
         }
         ExtraAreaFull.Visibility = Visibility.Collapsed;
+        ShowRegionLook();
         UpdateExtraBoxes();
+    }
+
+    /// <summary>Ek alan görünümü kontrollerini ayara göre doldurur.</summary>
+    private void ShowRegionLook()
+    {
+        var style = controller.Settings.Style;
+        var was = loading;
+        loading = true;
+        RegionBackgroundSlider.Value = Math.Clamp(style.RegionBackground, 0, 100);
+        RegionScaleSlider.Value = Math.Clamp(style.RegionTextScale, 70, 150);
+        (style.RegionTextColor switch { SubtitleTextColor.White => RegionColorWhite, SubtitleTextColor.Yellow => RegionColorYellow, _ => RegionColorSame }).IsChecked = true;
+        loading = was;
+        RegionBackgroundLabel.Text = $"%{Math.Round(RegionBackgroundSlider.Value)}";
+        RegionScaleLabel.Text = $"%{Math.Round(RegionScaleSlider.Value)}";
+        RegionBackgroundHint.Visibility = RegionBackgroundSlider.Value < 90 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Ek alan görünümü TV'nin ve OBS'in altyazı ayarına birlikte yazılır (bilgisayar penceresi TV'ninkini kullanır).</summary>
+    private void UpdateRegionLook(Func<SubtitleStyle, SubtitleStyle> change)
+    {
+        var s = controller.Settings;
+        controller.Settings = s with { Style = change(s.Style), ObsStyle = s.ObsStyle is { } obs ? change(obs) : null };
+    }
+
+    private void OnRegionLook(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (RegionBackgroundLabel == null || RegionScaleLabel == null || RegionBackgroundHint == null) return;
+        RegionBackgroundLabel.Text = $"%{Math.Round(RegionBackgroundSlider.Value)}";
+        RegionScaleLabel.Text = $"%{Math.Round(RegionScaleSlider.Value)}";
+        RegionBackgroundHint.Visibility = RegionBackgroundSlider.Value < 90 ? Visibility.Visible : Visibility.Collapsed;
+        if (loading) return;
+        int background = (int)Math.Round(RegionBackgroundSlider.Value), scale = (int)Math.Round(RegionScaleSlider.Value);
+        UpdateRegionLook(style => style with { RegionBackground = background, RegionTextScale = scale });
+    }
+
+    private void OnRegionColor(object sender, RoutedEventArgs e)
+    {
+        if (loading || sender is not RadioButton { Tag: string tag }) return;
+        SubtitleTextColor? color = Enum.TryParse<SubtitleTextColor>(tag, out var parsed) ? parsed : null;
+        UpdateRegionLook(style => style with { RegionTextColor = color });
     }
 
     private void OnExtraAreaToggle(object sender, RoutedEventArgs e)

@@ -593,18 +593,66 @@
         }
       }
     },
-    "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.": {
+    "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.12. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected."
+            "value": "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.12. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En çok 3 alan seç. Çevirisi TV'de ve OBS'de İngilizce yazının üstünde küçük bir kutuda, kumanda tuşları simgeleriyle görünür. TV uygulaması 1.0.11 gerekir. Bu özellik yeni: bir sorun görürsen alanları kapat. Altyazı çevirisi bundan etkilenmez."
+            "value": "En çok 3 alan seç. Çevirisi TV'de ve OBS'de İngilizce yazının üstünde küçük bir kutuda, kumanda tuşları simgeleriyle görünür. TV uygulaması 1.0.12 gerekir. Bu özellik yeni: bir sorun görürsen alanları kapat. Altyazı çevirisi bundan etkilenmez."
+          }
+        }
+      }
+    },
+    "Box background": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Box background"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kutu zemini"
+          }
+        }
+      }
+    },
+    "Like the subtitles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Like the subtitles"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altyazıyla aynı"
+          }
+        }
+      }
+    },
+    "With a see-through background the English text may show through.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With a see-through background the English text may show through."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zemin saydamken İngilizce yazı arkadan görünebilir."
           }
         }
       }

@@ -101,8 +101,7 @@ public sealed class DesktopRegionOverlay : Window
         {
             border = new Border
             {
-                // İngilizce yazı seçilmesin diye örtücü; TV ve OBS'deki ek alan kutusuyla aynı renk.
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 32)),
+                // İngilizce yazı seçilmesin diye örtücü; TV ve OBS'deki ek alan kutusuyla aynı renk (koyuluk ayardan).
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(8, 2, 8, 2),
                 Child = new TextBlock { LineHeight = double.NaN },
@@ -111,7 +110,12 @@ public sealed class DesktopRegionOverlay : Window
             _canvas.Children.Add(border);
         }
         var block = (TextBlock)border.Child;
-        block.Foreground = new SolidColorBrush(style?.TextColor == SubtitleTextColor.Yellow ? Color.FromRgb(0xFF, 0xE6, 0x00) : Colors.White);
+        // Ek alan görünümü (Okuma Alanı ayarları): zemin koyuluğu, yazı rengi, yazı boyu.
+        var alpha = (byte)Math.Round(Math.Clamp(style?.RegionBackground ?? 100, 0, 100) * 255 / 100.0);
+        border.Background = new SolidColorBrush(Color.FromArgb(alpha, 28, 28, 32));
+        var colorHex = (style?.RegionTextColor ?? style?.TextColor ?? SubtitleTextColor.White).Hex();
+        block.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colorHex));
+        block.Effect = alpha < 180 ? new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, ShadowDepth = 0, BlurRadius = 6, Opacity = 1 } : null;
         block.FontWeight = style?.Bold == true ? FontWeights.Bold : FontWeights.SemiBold;
         if (style is not null && Services.InstalledFonts.Family(style.Font) is { } family) block.FontFamily = family;
         else block.ClearValue(TextBlock.FontFamilyProperty);
@@ -126,7 +130,7 @@ public sealed class DesktopRegionOverlay : Window
         block.TextAlignment = centered ? TextAlignment.Center : TextAlignment.Left;
         // Oyundaki yazı tek satırsa çeviri de tek satır kalır: kutu en çok %35 genişler, yetmezse yazı küçülür.
         var single = !text.Contains('\n') && (box.Bottom - box.Top) * work.Height < line * 1.6;
-        var size = Math.Clamp(line * 0.95, MinFont, MaxFont);
+        var size = Math.Clamp(line * 0.95 * Math.Clamp(style?.RegionTextScale ?? 100, 70, 150) / 100.0, MinFont, MaxFont * 1.5);
         double width, x;
         if (single)
         {
