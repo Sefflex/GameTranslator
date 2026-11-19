@@ -57,6 +57,16 @@ public sealed class RegionWatcher
     /// Okuma, gösterilen yazının eksik hâli mi ("ADD MARKER □ SET DESTINATIONLO" ← "ADD MARKER □ SET DESTINATION ✕ EXIT ○"):
     /// sözcüklerinin hepsi (biri harf hatalı olabilir) gösterilende sırasıyla geçiyor.
     /// </summary>
+    internal static bool LosesWords(string reading, string shown)
+    {
+        static string[] Words(string key) => [.. key.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token => token.Any(char.IsLetterOrDigit))];
+        var have = Words(reading);
+        var lost = Words(shown).Count(word => !have.Any(w => w == word || TextMatch.IsSimilar(w, word, 0.75)));
+        // Aynı yazı olmalı: okumanın sözcükleri gösterilende geçiyor, ama gösterilenin bir sözcüğü kayıp.
+        var shownWords = Words(shown);
+        return lost > 0 && have.Length > 0 && have.All(word => shownWords.Any(w => w == word || TextMatch.IsSimilar(w, word, 0.75)));
+    }
+
     internal static bool IsPartOf(string reading, string shown)
     {
         var part = reading.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -317,7 +327,9 @@ public sealed class RegionWatcher
         // Ekrandakiyle neredeyse aynı okuma (harita arkada oynarken tuş çubuğu "SET DESTINATION ✕ EXIT ○" / "SET
         // DESTINATIPN EXIT ○" diye okunup kutu sürekli değişiyordu): daha çok tuş simgesi bulmadıysa ekrandaki kalır.
         if (candidate.Key.Length > 0 && state.Shown.Length > 0 && state.Shown != candidate.Key &&
-            Icons(candidate.Paragraphs) <= state.ShownIcons && (TextMatch.IsSimilar(state.Shown, candidate.Key, 0.85) || IsPartOf(candidate.Key, state.Shown)))
+            ((Icons(candidate.Paragraphs) <= state.ShownIcons && (TextMatch.IsSimilar(state.Shown, candidate.Key, 0.85) || IsPartOf(candidate.Key, state.Shown))) ||
+             // Simgesi fazla ama ekrandakinin bir sözcüğünü simgeyle değiştirmiş ("Find □" ← "Find Donnie"): bozuk okumadır.
+             (Icons(candidate.Paragraphs) > state.ShownIcons && LosesWords(candidate.Key, state.Shown))))
             return;
         // Altyazı bu sırada gösterilmiş olabilir: alana taşan altyazı ucu gönderilmeden önce bir kez daha denetlenir.
         if (candidate.Key.Length > 0 && SkipLine is { } skipNow && candidate.Paragraphs.All(skipNow))

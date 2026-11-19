@@ -79,6 +79,15 @@ public class IconWordsTests
     }
 
     [Fact]
+    public void RightEdgeIconIsOnlyLookedForAfterAVerbOrInAButtonBar()
+    {
+        var line = new TextBox(0.45, Top, 0.50, Bottom);
+        Assert.Equal("Find", IconWords.WithEdgeIcons("Find", line, Width, Height, box => box.Left >= line.Right ? "□" : null));
+        Assert.Equal("SELECT ✕", IconWords.WithEdgeIcons("SELECT", line, Width, Height, box => box.Left >= line.Right ? "✕" : null));
+        Assert.Equal("Press ✕", IconWords.WithEdgeIcons("Press", line, Width, Height, box => box.Left >= line.Right ? "✕" : null));
+    }
+
+    [Fact]
     public void JunkAtTheEndOfASentenceIsNotAButton()
     {
         var words = Words(("Follow", 0.40, 0.43), ("•", 0.46, 0.47));

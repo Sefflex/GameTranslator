@@ -118,7 +118,12 @@ public static partial class IconWords
         if (tokens.Length > 0 && !ButtonPrompts.IsIcon(tokens[0]) && line.Left - span > 0 &&
             classifyStrict(new TextBox(line.Left - span, line.Top, line.Left - span * 0.1, line.Bottom)) is { } before)
             result = before + " " + result;
+        // Sağ kenarda tuş yalnız büyük harfli tuş çubuğunda ("SELECT ✕") ya da fiilden sonra ("Press ✕") aranır: sıradan
+        // cümlenin ardındaki renkli ad (GTA 6: "Find" + pembe "Donnie", ad okunmamış) pembe □ sanılıyordu.
+        var letters = string.Concat(tokens.Where(token => token.Length > 1));
+        var bar = letters.Any(char.IsLetter) && letters == letters.ToUpperInvariant();
         if (tokens.Length > 0 && !ButtonPrompts.IsIcon(tokens[^1]) && line.Right + span < 1 &&
+            (bar || Verbs.Contains(tokens[^1].Trim('.', ',', ':'))) &&
             classifyStrict(new TextBox(line.Right + span * 0.1, line.Top, line.Right + span, line.Bottom)) is { } after)
             result = result + " " + after;
         return result == text ? text : NormalizedIcons(result);

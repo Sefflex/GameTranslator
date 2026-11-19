@@ -375,6 +375,13 @@ public class RegionWatcherTests
     }
 
     [Fact]
+    public void ReadingThatSwapsAWordForAnIconLosesWords()
+    {
+        Assert.True(RegionWatcher.LosesWords("find □", "find donnie"));
+        Assert.False(RegionWatcher.LosesWords("add marker □ set destination ✕ exit ○", "add marker □ set destination exit ○"));
+    }
+
+    [Fact]
     public void ShorterReadingOfTheShownTextIsRecognized()
     {
         Assert.True(RegionWatcher.IsPartOf("add marker □ set destinationlo", "add marker □ set destinatioy ✕ exit ○"));
