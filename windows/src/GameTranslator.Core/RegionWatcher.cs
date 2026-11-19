@@ -384,7 +384,8 @@ public sealed class RegionWatcher
             return;
         }
         if (Volatile.Read(ref session) != started || state.Shown != candidate.Key) return;
-        var text = candidate.Paragraphs.Select((source, i) => result[i]?.Trim() is { Length: > 0 } translated ? translated : source).ToList();
+        // Motorun düşürdüğü tuş simgeleri yerine konur ("SHOW TEXT △" ⇒ "Metni göster" ⇒ "Metni göster △").
+        var text = candidate.Paragraphs.Select((source, i) => result[i]?.Trim() is { Length: > 0 } translated ? UiPrompts.KeepIcons(source, translated) : source).ToList();
         // Çevirisi aslıyla aynı (ad, sayı, zaten hedef dilde): kutu gösterilmez.
         var same = candidate.Paragraphs.Select((source, i) => TextMatch.IsSimilar(TextMatch.Normalize(source), TextMatch.Normalize(text[i]), 0.90))
             .All(similar => similar);
@@ -401,7 +402,7 @@ public sealed class RegionWatcher
         if (candidate.Colored.Count > 0) text = await WithColorsAsync(candidate, text).ConfigureAwait(false);
         var origin = fromPack == candidate.Paragraphs.Count ? "paket" : fromPack > 0 ? "paket+motor" : "motor";
         Log?.Invoke($"ek alan {area.Name}: {SubtitleLog.Excerpt(string.Join(' ', candidate.Paragraphs))} → {origin} ⇒ " +
-                    SubtitleLog.Excerpt(ColoredWords.Plain(string.Join(" / ", text))));
+                    SubtitleLog.Excerpt(ColoredWords.Plain(string.Join(" / ", text))) + Place(candidate.Box));
         server.SendRegion(area.Id, string.Join('\n', text), candidate.Box, candidate.LineHeight);
         Remember(candidate.Key, string.Join('\n', text));
         state.Remembered = candidate.Key;
@@ -483,6 +484,11 @@ public sealed class RegionWatcher
         }
         return (result, fromPack);
     }
+
+    /// <summary>Kutunun karedeki yeri (günlük için; TV'de ve OBS'te yanlış yere düşen kutuyu bulmak).</summary>
+    private static string Place(TextBox? box) => box is { } b
+        ? FormattableString.Invariant($" [x %{b.Left * 100:0}–{b.Right * 100:0}, y %{b.Top * 100:0}–{b.Bottom * 100:0}]")
+        : "";
 
     private void Remember(string key, string text)
     {

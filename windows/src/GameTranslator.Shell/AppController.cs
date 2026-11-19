@@ -1408,8 +1408,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                  TextMatch.Normalize(last.Source).Contains(part, StringComparison.Ordinal));
         }
         // Görev yazısı gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
+        // Tuş çubuğundaki komutlar ("OPEN ✕", "PUT DOWN ○") sözlükten, simgeleriyle; motora gitmez.
         regionWatcher.PackLookup = TurkishExtras
-            ? text => CommunityPatchManager.Shared.GameKnown ? CommunityPatchManager.Shared.Match(text) : null
+            ? text => UiPrompts.Translate(text) is { } command ? new PackMatch(command, [])
+                : CommunityPatchManager.Shared.GameKnown ? CommunityPatchManager.Shared.Match(text) : null
             : null;
     }
 
