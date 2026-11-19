@@ -381,46 +381,61 @@ class _SettingsTabState extends State<SettingsTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (preview != null) RegionPreview(image: preview!, settings: s) else _RegionPlaceholder(settings: s),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                child: CupertinoSlidingSegmentedControl<String>(
-                  groupValue: edge,
-                  backgroundColor: Tokens.inset,
-                  thumbColor: const Color(0xFF636366),
-                  children: {
-                    for (final side in edges)
-                      side: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Text(t('settings.edge.$side'), style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
-                      ),
-                  },
-                  onValueChanged: (value) => setState(() => edge = value ?? edge),
+              // Otomatik: altyazının yeri oyunun görüntüsünden bulunur; elle seçim yalnız kapalıyken.
+              Cell(
+                icon: CupertinoIcons.viewfinder,
+                iconColor: Tokens.accent,
+                title: t('settings.region.auto'),
+                subtitle: t('settings.region.auto.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.autoRegion,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['autoRegion'] = value),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 16, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: CupertinoSlider(
-                        value: s.regionValue(edge).clamp(0.0, 1.0),
-                        activeColor: Tokens.accent,
-                        onChanged: (value) => setRegion(edge, (value * 100).round() / 100),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 46,
-                      child: Text(t('settings.percent', [(s.regionValue(edge) * 100).round()]), textAlign: TextAlign.end, style: Txt.body.copyWith(color: Tokens.textSecondary)),
-                    ),
-                  ],
+              if (!s.autoRegion) ...[
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                  child: CupertinoSlidingSegmentedControl<String>(
+                    groupValue: edge,
+                    backgroundColor: Tokens.inset,
+                    thumbColor: const Color(0xFF636366),
+                    children: {
+                      for (final side in edges)
+                        side: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(t('settings.edge.$side'), style: Txt.subhead.copyWith(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w500)),
+                        ),
+                    },
+                    onValueChanged: (value) => setState(() => edge = value ?? edge),
+                  ),
                 ),
-              ),
-              const Divider(),
-              Cell(title: t('settings.region.reset'), titleColor: Tokens.accent, onTap: () => change((s) => s.json['region'] = Map<String, dynamic>.from(defaultRegion))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 16, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CupertinoSlider(
+                          value: s.regionValue(edge).clamp(0.0, 1.0),
+                          activeColor: Tokens.accent,
+                          onChanged: (value) => setRegion(edge, (value * 100).round() / 100),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 46,
+                        child: Text(t('settings.percent', [(s.regionValue(edge) * 100).round()]), textAlign: TextAlign.end, style: Txt.body.copyWith(color: Tokens.textSecondary)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                Cell(title: t('settings.region.reset'), titleColor: Tokens.accent, onTap: () => change((s) => s.json['region'] = Map<String, dynamic>.from(defaultRegion))),
+              ],
             ],
           ),
         ),
-        GroupFooter(t('settings.region.footer')),
+        GroupFooter(s.autoRegion ? t('settings.region.auto.footer') : t('settings.region.footer')),
 
         // ---------------------------------------------------------------- TV'de görünüm
         GroupHeader(t('settings.look.header')),
@@ -720,19 +735,20 @@ class _RegionPlaceholder extends StatelessWidget {
               top: 18,
               child: Text(t('settings.region.placeholder'), textAlign: TextAlign.center, style: Txt.footnote.copyWith(color: Tokens.textSecondary)),
             ),
-            Positioned(
-              left: settings.regionValue('left') * constraints.maxWidth,
-              top: settings.regionValue('top') * constraints.maxHeight,
-              width: (settings.regionValue('right') - settings.regionValue('left')) * constraints.maxWidth,
-              height: (settings.regionValue('bottom') - settings.regionValue('top')) * constraints.maxHeight,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: Tokens.accent, width: 1.5),
-                  borderRadius: BorderRadius.circular(6),
-                  color: Tokens.accent.withValues(alpha: 0.12),
+            if (!settings.autoRegion)
+              Positioned(
+                left: settings.regionValue('left') * constraints.maxWidth,
+                top: settings.regionValue('top') * constraints.maxHeight,
+                width: (settings.regionValue('right') - settings.regionValue('left')) * constraints.maxWidth,
+                height: (settings.regionValue('bottom') - settings.regionValue('top')) * constraints.maxHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Tokens.accent, width: 1.5),
+                    borderRadius: BorderRadius.circular(6),
+                    color: Tokens.accent.withValues(alpha: 0.12),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

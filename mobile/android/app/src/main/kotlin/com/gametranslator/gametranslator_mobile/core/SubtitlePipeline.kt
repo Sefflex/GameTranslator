@@ -26,11 +26,18 @@ class SubtitlePipeline(
     private val sink: SubtitleSink,
     private val translateExecutor: Executor,
     private val stabilizer: SubtitleStabilizer = SubtitleStabilizer(),
+    /**
+     * İki satırlık altyazı çevirmene tek satır olarak gider. false ise satırlar olduğu gibi gider (çevirmen zinciri
+     * konuşmacıları ve sarılmış satırları kendisi ayırır: [ContinuationTranslator]).
+     */
+    private val joinLines: Boolean = true,
 ) {
     companion object {
         /** Satır ekranda durdukça çeviri de durur; kalkınca TV'den silinir. */
         const val ON_SCREEN_MS = 15000
         private const val CACHE_SIZE = 300
+        /** Bir satırın en çok bu kadar okuması birleştirilir ([ReadingConsensus]). */
+        private const val MAX_READINGS = 8
 
         /** Çevirisi geldiğinde ekrandan kalkmış satırın TV'de kalacağı süre. */
         fun readingTime(text: String): Int = min(8000, max(2000, 1200 + 60 * text.length))
@@ -64,19 +71,56 @@ class SubtitlePipeline(
     @Volatile var packHits = 0
         private set
 
+    /**
+     * Parça gerçek bir İngilizce sözcük mü (sözcük listesi; yüklenene kadar null). Varsa karışan harfler onarılır
+     * ([OcrConfusions]) ve satırın kararsız okumaları sözcük sözcük birleştirilir ([ReadingConsensus]).
+     */
+    @Volatile var wordCheck: ((String) -> Boolean)? = null
+    /** Oyun dili İngilizce: Türkçe harfli bozuk okumalar da İngilizceye onarılır. */
+    @Volatile var englishSource = false
+    /** Altyazı bölgesine düşen, yinelenen arayüz yazıları ([RepeatedText]); null ise süzülmez. */
+    @Volatile var repeats: RepeatedText? = null
+    /** Arayüz yazısı yinelendiği için artık çevrilmeyecek satır (günlük için). */
+    var onRepeatBlocked: ((String) -> Unit)? = null
+
+    /** Onarılmış satırlar: okuma çoğu karede aynı geldiği için aynı satır yeniden onarılmaz. Okuma iş parçacığında. */
+    private val repaired = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 128
+    }
+    /** Kararlayıcı satırı beklerken gelen okumalar (kilit altında). */
+    private val readings = mutableListOf<String>()
+
+    /** Okunan bir satırın temizlenmiş hâli: gürültü, karışan harfler, konuşmacı adındaki bozukluklar. */
+    private fun tidy(line: String): String {
+        val clean = OcrNoise.clean(line)
+        if (clean.isEmpty()) return clean
+        val check = wordCheck
+        val fixed = if (check == null) clean
+        else repaired[clean] ?: OcrConfusions.repair(clean, check, englishSource).also { repaired[clean] = it }
+        // Art arda iki addan öndeki ("HSS: GAETANO: …") sahneden okunan çöptür; büyük harfli addaki küçük harfler düzelir.
+        return SpeakerNames.fixLabelCaps(SpeakerNames.withoutLeadingJunkLabel(fixed))
+    }
+
     /** Bir karenin okuması: [lines] yukarıdan aşağı satırlar, [box] yazının ekrandaki yeri. */
     fun onRead(lines: List<String>, box: TextBox?) {
-        val text = lines.map { OcrNoise.clean(it) }.filter { it.isNotEmpty() }.joinToString("\n")
+        val tidied = lines.map { tidy(it) }.filter { it.isNotEmpty() }
+        val text = (repeats?.without(tidied) ?: tidied).joinToString("\n")
         onReadText?.invoke(text)
         synchronized(lock) {
             val action = stabilizer.feed(text)
             when (action.kind) {
-                StabilizerKind.NONE -> {}
+                // Son okumalar (en çok [MAX_READINGS], en eskisi düşer); satır kararlı olunca birleştirilir.
+                StabilizerKind.NONE -> if (text.trim().length >= 3 && text !in readings) {
+                    readings.add(text)
+                    if (readings.size > MAX_READINGS) readings.removeAt(0)
+                }
                 StabilizerKind.CLEAR -> {
+                    readings.clear()
                     onScreen = -1
                     sink.clear()
                 }
                 StabilizerKind.RESTORE -> {
+                    readings.clear()
                     val source = action.text ?: return
                     val number = ++latest
                     onScreen = number
@@ -84,7 +128,7 @@ class SubtitlePipeline(
                         ?: request(number, source, box)
                 }
                 StabilizerKind.TRANSLATE -> {
-                    val source = action.text ?: return
+                    val source = settle(action.text ?: return)
                     val number = ++latest
                     onScreen = number
                     val cached = cache[key(source)]
@@ -92,6 +136,19 @@ class SubtitlePipeline(
                 }
             }
         }
+    }
+
+    /**
+     * Çevrilecek satır: kararlı olana kadar gelen okumaları sözcük sözcük birleştirilir ([ReadingConsensus]; yalnız aynı
+     * satırın okumaları, satır ve sözcük sayısı aynı olanlar). Kilit altında çağrılır.
+     */
+    private fun settle(source: String): String {
+        val check = wordCheck
+        val normal = TextMatch.normalize(source)
+        val related = readings.filter { TextMatch.isSimilar(TextMatch.normalize(it), normal, 0.7) }
+        readings.clear()
+        if (check == null || related.isEmpty()) return source
+        return ReadingConsensus.merge(source, listOf(source) + related, check)
     }
 
     private fun request(number: Int, source: String, box: TextBox?) {
@@ -104,7 +161,7 @@ class SubtitlePipeline(
             if (packed == null) try { onUnpacked?.invoke(source.replace('\n', ' ')) } catch (_: Exception) {}
             // İki satırlık altyazı tek cümledir; çevirmene tek satır olarak gider.
             val translated = packed?.text?.trim() ?: try {
-                translator.translate(source.replace('\n', ' '))?.trim()
+                translator.translate(if (joinLines) source.replace('\n', ' ') else source)?.trim()
             } catch (error: Exception) {
                 null
             }
@@ -137,6 +194,8 @@ class SubtitlePipeline(
     private fun show(source: String, translated: String, box: TextBox?, duration: Int, replaces: Boolean) {
         lastShownSource = source
         sink.show(translated, duration, box, replaces)
+        // Kısa sürede aynen yinelenen ve cümle gibi bitmeyen satır arayüz yazısıdır; bir süre okunmaz.
+        repeats?.note(source)?.let { blocked -> onRepeatBlocked?.invoke(blocked) }
         onPair?.invoke(source, translated)
     }
 
@@ -147,6 +206,7 @@ class SubtitlePipeline(
             latest++
             onScreen = -1
             lastShownSource = null
+            readings.clear()
             if (stabilizer.reset().kind == StabilizerKind.CLEAR) sink.clear()
         }
     }

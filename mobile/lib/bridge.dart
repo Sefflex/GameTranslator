@@ -22,6 +22,7 @@ class EngineState {
     this.translated = 0,
     this.packHits = 0,
     this.packGame = '',
+    this.runningGame = '',
     this.nativeAvailable = true,
   });
 
@@ -46,6 +47,9 @@ class EngineState {
   /// Oyun paketinden gösterilen satır sayısı ve paketin (oynanan oyunun) adı.
   final int packHits;
   final String packGame;
+
+  /// PS5'in bildirdiği, o an çalışan oyunun adı (bilinmiyorsa ya da Xbox'ta boş).
+  final String runningGame;
   final bool nativeAvailable;
 
   factory EngineState.fromMap(Map<Object?, Object?> map) => EngineState(
@@ -65,6 +69,7 @@ class EngineState {
         translated: (map['translated'] as num?)?.toInt() ?? 0,
         packHits: (map['packHits'] as num?)?.toInt() ?? 0,
         packGame: map['packGame'] as String? ?? '',
+        runningGame: map['runningGame'] as String? ?? '',
         nativeAvailable: map['nativeAvailable'] as bool? ?? true,
       );
 }
@@ -172,6 +177,9 @@ class AppSettings {
   bool get autoWake => json['autoWake'] as bool? ?? true;
   String get glossary => json['glossary'] as String? ?? '';
   bool get packsEnabled => json['packsEnabled'] as bool? ?? true;
+
+  /// Altyazının yeri kendiliğinden bulunur; elle seçilen bölge yalnız kapalıyken kullanılır.
+  bool get autoRegion => json['autoRegion'] as bool? ?? true;
 
   /// Arayüz dili: 'auto' (telefonun dili) ya da bir tablo kodu.
   String get uiLanguage => json['uiLanguage'] as String? ?? 'auto';

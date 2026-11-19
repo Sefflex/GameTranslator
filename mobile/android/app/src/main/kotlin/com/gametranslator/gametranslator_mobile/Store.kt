@@ -43,6 +43,11 @@ data class Settings(
     val uiLanguage: String = UiText.AUTO,
     /** Ortak havuz: pakette olmayan İngilizce satırlar yeni paketler için gönderilir (varsayılan açık). */
     val sharePool: Boolean = true,
+    /**
+     * Altyazının yeri kendiliğinden bulunur ([com.gametranslator.gametranslator_mobile.core.SubtitleFinder]);
+     * [region] yalnız kapalıyken kullanılır. Yeni kurulumda açık; ayarları kayıtlı eski kurulumda elle seçilen bölge kalır.
+     */
+    val autoRegion: Boolean = true,
 ) {
     /** Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük. */
     fun parsedGlossary(): Glossary {
@@ -66,6 +71,7 @@ data class Settings(
         .put("packsEnabled", packsEnabled)
         .put("uiLanguage", uiLanguage)
         .put("sharePool", sharePool)
+        .put("autoRegion", autoRegion)
         .put("style", JSONObject()
             .put("fontSize", style.fontSize).put("bottomPercent", style.bottomPercent).put("placement", style.placement)
             .put("background", style.background).put("bold", style.bold).put("textColor", style.textColor)
@@ -102,6 +108,8 @@ data class Settings(
                 packsEnabled = json.optBoolean("packsEnabled", true),
                 uiLanguage = json.optString("uiLanguage", UiText.AUTO),
                 sharePool = json.optBoolean("sharePool", true),
+                // Kayıtlı ayarlarda alan yoksa kullanıcı bölgeyi elle seçmişti: bölgesi değişmesin.
+                autoRegion = json.optBoolean("autoRegion", false),
                 style = SubtitleStyle(
                     fontSize = s?.optInt("fontSize", d.fontSize) ?: d.fontSize,
                     bottomPercent = s?.optInt("bottomPercent", d.bottomPercent) ?: d.bottomPercent,

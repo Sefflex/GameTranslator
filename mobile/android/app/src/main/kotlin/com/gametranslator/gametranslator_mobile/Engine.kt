@@ -7,21 +7,33 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.gametranslator.gametranslator_mobile.core.ContinuationTranslator
+import com.gametranslator.gametranslator_mobile.core.EnglishWords
+import com.gametranslator.gametranslator_mobile.core.FreeTranslator
 import com.gametranslator.gametranslator_mobile.core.GamePackLibrary
 import com.gametranslator.gametranslator_mobile.core.LinePool
 import com.gametranslator.gametranslator_mobile.core.Glossary
 import com.gametranslator.gametranslator_mobile.core.GlossaryTranslator
 import com.gametranslator.gametranslator_mobile.core.HttpPackServer
 import com.gametranslator.gametranslator_mobile.core.Languages
+import com.gametranslator.gametranslator_mobile.core.Misspelling
+import com.gametranslator.gametranslator_mobile.core.OcrNoise
+import com.gametranslator.gametranslator_mobile.core.PackGate
 import com.gametranslator.gametranslator_mobile.core.PackStore
 import com.gametranslator.gametranslator_mobile.core.PackTranslation
 import com.gametranslator.gametranslator_mobile.core.PrefixTranslator
+import com.gametranslator.gametranslator_mobile.core.Ps5Status
 import com.gametranslator.gametranslator_mobile.core.ReadScheduler
+import com.gametranslator.gametranslator_mobile.core.RepeatedText
+import com.gametranslator.gametranslator_mobile.core.RunningGame
 import com.gametranslator.gametranslator_mobile.core.ScreenLine
+import com.gametranslator.gametranslator_mobile.core.ShortPhrases
+import com.gametranslator.gametranslator_mobile.core.SubtitleFinder
 import com.gametranslator.gametranslator_mobile.core.SubtitlePipeline
 import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
 import com.gametranslator.gametranslator_mobile.core.TextBox
+import com.gametranslator.gametranslator_mobile.core.TextLine
 import com.gametranslator.gametranslator_mobile.core.TextTranslator
 import com.gametranslator.gametranslator_mobile.core.UiText
 import com.gametranslator.gametranslator_mobile.xbox.XboxError
@@ -72,6 +84,8 @@ object Engine : Native.SessionListener {
     /** Paketten gösterilen satır sayısı ve son satırın geldiği paketin (oynanan oyunun) adı. */
     @Volatile var packHits = 0; private set
     @Volatile var packGame = ""; private set
+    /** PS5'in bildirdiği, o an çalışan oyunun adı (keşif sorusu; Xbox'ta ve bilinmiyorsa boş). */
+    @Volatile var runningGame = ""; private set
 
     val server = SubtitleServer()
 
@@ -189,6 +203,7 @@ object Engine : Native.SessionListener {
         "translated" to translatedCount,
         "packHits" to packHits,
         "packGame" to packGame,
+        "runningGame" to runningGame,
         "nativeAvailable" to Native.available,
     )
 
@@ -296,6 +311,8 @@ object Engine : Native.SessionListener {
             translatedCount = 0
             packHits = 0
             packGame = ""
+            runningGame = ""
+            ps5Game = null
             setPhase("starting")
             refreshPacks(app)
             // TV uygulaması kurulamayan cihazlar için: tarayıcıda http://telefon:8787/obs
@@ -309,6 +326,8 @@ object Engine : Native.SessionListener {
             log(2, "altyazı sunucusu: ${localAddress() ?: "?"}:$port")
             server.sendStyle(settings.style)
             buildPipeline()
+            // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın.
+            if (s.consoleKind == Store.KIND_XBOX) pool?.setGame(null, null) else watchRunningGame()
             connect()
         }
     }
@@ -324,6 +343,9 @@ object Engine : Native.SessionListener {
             retry = null
             poolFlush?.cancel(false)
             poolFlush = null
+            gameWatch?.cancel(false)
+            gameWatch = null
+            runningGame = ""
             pool?.let { pending -> pooling.execute { pending.flush() } }
             closeSession()
             pipeline?.reset()
@@ -351,7 +373,7 @@ object Engine : Native.SessionListener {
             if (now.engine != before.engine || now.deepLKey != before.deepLKey || now.sourceLanguage != before.sourceLanguage
                 || now.targetLanguage != before.targetLanguage || now.glossary != before.glossary
                 || now.packsEnabled != before.packsEnabled) buildPipeline()
-            if (now.region != before.region) {
+            if (now.region != before.region || now.autoRegion != before.autoRegion) {
                 scheduler.reset()
                 pipeline?.reset()
             }
@@ -378,17 +400,39 @@ object Engine : Native.SessionListener {
             "mlkit" -> null
             else -> GoogleGtxTranslator(s.sourceLanguage, s.targetLanguage)
         }
-        val engine = if (online == null) local else FallbackTranslator(online, local)
-        // Sözlüğün ek kuralları Türkçeye göredir; bilgisayarda da yalnız İngilizce→Türkçe için çalışır.
-        val glossary = if (s.sourceLanguage == "en" && s.targetLanguage == "tr") s.parsedGlossary() else Glossary.EMPTY
+        // Türkçeye özgü parçalar (paketler, sözlük, kısa ünlemler, cihaz üstü çevirinin Türkçe düzeltmeleri) yalnız
+        // İngilizce→Türkçede çalışır; bilgisayarda da öyle (TurkishExtras).
+        val turkishExtras = PackTranslation.applies(s.sourceLanguage, s.targetLanguage)
+        val glossary = if (turkishExtras) s.parsedGlossary() else Glossary.EMPTY
         if (!glossary.isEmpty) log(2, "terim sözlüğü: ${glossary.count} terim")
-        val withGlossary: TextTranslator = if (glossary.isEmpty) engine else GlossaryTranslator(glossary, engine)
-        // Baştaki konuşmacı işareti ("- ", ">>") motorlara gönderilmez; hangi motor çevirirse çevirsin korunur.
-        val translator: TextTranslator = PrefixTranslator(withGlossary)
+        // Cihaz üstü çeviri bilgisayardaki cihaz üstü çevirmenle aynı metin hattından geçer (FreeTranslation: oyun deyimleri,
+        // sözlük, Türkçe düzeltmeler); çevrimiçi motorlarda sözlük her zamanki gibi motoru sarar.
+        val offline: TextTranslator = if (turkishExtras) FreeTranslator(local, glossary) else local
+        val onlineWithGlossary = online?.let { if (glossary.isEmpty) it else GlossaryTranslator(glossary, it) }
+        val engine = if (onlineWithGlossary == null) offline else FallbackTranslator(onlineWithGlossary, offline)
+        // Baştaki konuşmacı işareti ("- ", ">>") motorlara gönderilmez; hangi motor çevirirse çevirsin korunur. Ekranda
+        // sarılmış satırlar motora tek satır olarak gider.
+        val prefixed = PrefixTranslator(engine)
+        val joined = TextTranslator { text -> prefixed.translate(text.replace('\n', ' ')) }
+        // Art arda altyazılara bölünen cümle bütün olarak çevrilir, konuşmacı adı çevrilmez (hangi motor seçilirse seçilsin).
+        // Kısa ünlemler ("Well?", "Hurry!") İngilizceden Türkçeye hazır karşılıkla çevrilir.
+        val misspelling = Misspelling { word -> englishWords?.isWord(word) ?: true }
+        val translator: TextTranslator = ContinuationTranslator(joined,
+            looksMisread = if (s.sourceLanguage == "en") { text -> englishWords != null && misspelling.looksMisread(text) } else null,
+            phrasebook = if (turkishExtras) ShortPhrases::translate else null)
         val built = SubtitlePipeline(translator, object : SubtitleSink {
             override fun show(text: String, durationMs: Int, box: TextBox?, replaces: Boolean) = showSubtitle(text, durationMs, box, replaces)
             override fun clear() = clearSubtitle()
-        }, translating)
+        }, translating, joinLines = false)
+        // Okuma onarımı ve okumaların birleştirilmesi İngilizce sözcük listesiyle (ilk kullanımda arka planda açılır).
+        if (s.sourceLanguage == "en") {
+            built.englishSource = true
+            englishWords?.let { words -> built.wordCheck = words::isWord } ?: loadEnglishWords()
+        }
+        // Altyazı bölgesine düşen arayüz yazısı (envanter çubuğu, savaş günlüğü) kısa sürede aynen yinelenir ve cümle gibi
+        // bitmez; üç kez çevrildikten sonra bir süre okunmaz.
+        built.repeats = RepeatedText()
+        built.onRepeatBlocked = { line -> log(2, "arayüz yazısı: \"$line\" yineleniyor, artık çevrilmeyecek") }
         built.onPair = { source, translation ->
             lastSource = source
             lastTranslation = translation
@@ -407,12 +451,20 @@ object Engine : Native.SessionListener {
                 try {
                     val infos = library.infos
                     log(2, "oyun paketleri: ${infos.size} paket, ${infos.sumOf { it.entries }} satır (${SystemClock.elapsedRealtime() - started} ms)")
+                    // PS5 oyunu paketler açılmadan bildirdiyse paketi şimdi seçilir.
+                    applyDetectedGame(library)
                 } catch (error: Throwable) {
                     // Bellek yetmezse paketsiz sürer; çeviri motoru çalışmaya devam eder.
                     log(0, "oyun paketleri açılamadı: ${error.javaClass.simpleName}")
                 }
             }
-            built.packLookup = { text -> PackTranslation.match(library, text) }
+            // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu). PS5
+            // oyunu bildirdiyse ve paketi varsa paket ilk satırdan kullanılır (yalnız o oyunun paketi aranır).
+            val gate = PackGate()
+            built.packLookup = { text ->
+                val match = PackTranslation.match(library, text)
+                if (library.gameKnown) match else gate.filter(text, match)
+            }
             built.onPackHit = { source, match ->
                 packHits++
                 packGame = library.scopeTitle ?: match.packId ?: ""
@@ -424,6 +476,7 @@ object Engine : Native.SessionListener {
             val shared = pool ?: LinePool(java.io.File(app.filesDir, "pool.json"), "GameTranslator ${appVersion(app)}", enabled = s.sharePool)
                 .also { pool = it }
             shared.setEnabled(s.sharePool)
+            if (store?.consoleKind != Store.KIND_XBOX) ps5Game?.let { game -> shared.setGame(game.titleId, game.name) }
             built.onUnpacked = { line -> shared.offer(line) }
             if (poolFlush == null) poolFlush = pooling.scheduleWithFixedDelay({ runCatching { shared.flush() } },
                 LinePool.FLUSH_INTERVAL_MS, LinePool.FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
@@ -432,6 +485,78 @@ object Engine : Native.SessionListener {
         scheduler.reset()
         if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         pipeline = built
+    }
+
+    // --- İngilizce sözcük listesi ---
+
+    /** Okuma onarımı ve okumaların birleştirilmesi için sözcük listesi; ilk İngilizce oturumda açılır, bellekte kalır. */
+    @Volatile private var englishWords: EnglishWords? = null
+    private val wordsLoading = AtomicBoolean(false)
+
+    /** Listeyi arka planda açar (~0,3 sn) ve hazır olunca o anki hatta bağlar. */
+    private fun loadEnglishWords() {
+        val app = appContext ?: return
+        if (!wordsLoading.compareAndSet(false, true)) return
+        Thread({
+            try {
+                val started = SystemClock.elapsedRealtime()
+                val words = runCatching { app.assets.open("english-words.txt.gz") }.getOrElse { app.assets.open("english-words.txt") }
+                    .use { EnglishWords.load(it) }
+                englishWords = words
+                log(2, "İngilizce sözcük listesi: ${words.size} sözcük (${SystemClock.elapsedRealtime() - started} ms)")
+                pipeline?.let { current -> if (settings.sourceLanguage == "en") current.wordCheck = words::isWord }
+            } catch (error: Throwable) {
+                // Liste yoksa okuma onarılmadan sürer.
+                log(1, "İngilizce sözcük listesi açılamadı: ${error.javaClass.simpleName}")
+                wordsLoading.set(false)
+            }
+        }, "gt-words").apply { isDaemon = true }.start()
+    }
+
+    // --- PS5'te çalışan oyun ---
+
+    /** PS5'e çalışan oyunu sorma aralığı (soru PS5'i uyandırmaz). */
+    private const val RUNNING_GAME_EVERY_S = 45L
+    private val gameWatcher = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-game").apply { isDaemon = true } }
+    private var gameWatch: ScheduledFuture<*>? = null
+    /** PS5'in son bildirdiği oyun (bilinmiyorsa null). */
+    @Volatile private var ps5Game: RunningGame? = null
+
+    /**
+     * Çeviri açıkken PS5'e hangi oyunun çalıştığı sorulur (UDP 9302, Windows'taki WatchRunningGameAsync gibi): havuz
+     * satırları oyunun kimliği ve adıyla gider, paketi varsa o paket ilk satırdan (ve yalnız o) kullanılır.
+     */
+    private fun watchRunningGame() {
+        gameWatch?.cancel(false)
+        gameWatch = gameWatcher.scheduleWithFixedDelay({
+            try {
+                checkRunningGame()
+            } catch (error: Throwable) {
+                // Ağ hatası çeviriyi etkilemez.
+            }
+        }, 0, RUNNING_GAME_EVERY_S, TimeUnit.SECONDS)
+    }
+
+    private fun checkRunningGame() {
+        val s = store ?: return
+        if (!running || s.consoleKind == Store.KIND_XBOX) return
+        val host = s.console?.host ?: return
+        val info = Ps5Status.query(host, 2000) ?: return
+        val game = info.game
+        if (game == ps5Game) return
+        ps5Game = game
+        runningGame = game?.name ?: ""
+        pool?.setGame(game?.titleId, game?.name)
+        val library = synchronized(packLock) { packs }
+        if (library != null) applyDetectedGame(library)
+        log(2, if (game != null) "PS5'te çalışan oyun: ${game.name ?: "?"} (${game.titleId})" +
+            (library?.detected?.let { ", paket: $it" } ?: ", paketi yok") else "PS5'te oyun çalışmıyor")
+        notifyChanged()
+    }
+
+    /** PS5'in bildirdiği oyunun paketi (varsa) seçilir; paketler kapalıysa ya da oyun yoksa seçim kalkar. */
+    private fun applyDetectedGame(library: GamePackLibrary) {
+        library.detected = if (settings.packsEnabled) library.findByGameName(ps5Game?.name) else null
     }
 
     private fun appVersion(app: Context): String =
@@ -722,7 +847,11 @@ object Engine : Native.SessionListener {
     private fun readFrame() {
         val current = pipeline
         val engine = recognizer
-        val region = settings.region
+        val auto = settings.autoRegion
+        if (auto) findSubtitles()
+        // Otomatikte okunan alan öğrenilen şerittir (henüz öğrenilmediyse ekranın alt yarısına yakın geniş alan).
+        val region = if (auto) autoRegion ?: AUTO_START else settings.region
+        if (regionMoved.getAndSet(false)) scheduler.reset()
         var crop: Bitmap? = null
         var cropX = 0
         var cropY = 0
@@ -753,7 +882,12 @@ object Engine : Native.SessionListener {
         engine.process(InputImage.fromBitmap(image, 0)).addOnCompleteListener(reader) { task ->
             try {
                 if (task.isSuccessful) {
-                    val (lines, box) = rows(task.result, cropX, cropY, fullWidth, fullHeight)
+                    var found = rows(task.result, cropX, cropY, fullWidth, fullHeight)
+                    // Otomatik algılamada alan sert bir kırpma değildir: şeritteki satırlar ve onlara bitişik satırlar
+                    // altyazıdır; şerit henüz öğrenilmediyse ortadan belirgin biçimde uzak satırlar atılır.
+                    if (auto) found = autoBand?.let { band -> SubtitleFinder.grow(found, band) } ?: SubtitleFinder.withoutOffCenterLines(found)
+                    val lines = found.map { it.text }
+                    val box = union(found)
                     lastLines = lines
                     lastBox = box
                     current.onRead(lines, box)
@@ -778,14 +912,17 @@ object Engine : Native.SessionListener {
         }
     }
 
-    /** Tanınan satırları yukarıdan aşağı sıralar, aynı hizadakileri birleştirir; yazının tüm ekrandaki yerini verir. */
-    internal fun rows(result: Text, cropX: Int, cropY: Int, fullWidth: Int, fullHeight: Int): Pair<List<String>, TextBox?> {
+    /**
+     * Tanınan satırları yukarıdan aşağı sıralar, aynı hizadakileri birleştirir; her satırın tüm ekrandaki yeri (0–1)
+     * de verilir (otomatik algılama satırları yerlerine göre süzer).
+     */
+    internal fun rows(result: Text, cropX: Int, cropY: Int, fullWidth: Int, fullHeight: Int): List<TextLine> {
         data class Piece(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int)
         val pieces = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
             val b = line.boundingBox ?: return@mapNotNull null
             if (line.text.isBlank()) null else Piece(line.text.trim(), b.left, b.top, b.right, b.bottom)
         }.sortedBy { it.top }
-        if (pieces.isEmpty()) return Pair(emptyList(), null)
+        if (pieces.isEmpty()) return emptyList()
 
         val grouped = mutableListOf<MutableList<Piece>>()
         for (piece in pieces) {
@@ -796,18 +933,99 @@ object Engine : Native.SessionListener {
                 max(reference.bottom - reference.top, piece.bottom - piece.top) / 2) row.add(piece)
             else grouped.add(mutableListOf(piece))
         }
-        val lines = grouped.map { row -> row.sortedBy { it.left }.joinToString(" ") { it.text } }
-        var left = Int.MAX_VALUE
-        var top = Int.MAX_VALUE
-        var right = 0
-        var bottom = 0
-        for (p in pieces) {
-            left = min(left, p.left); top = min(top, p.top); right = max(right, p.right); bottom = max(bottom, p.bottom)
+        return grouped.map { row ->
+            val sorted = row.sortedBy { it.left }
+            TextLine(sorted.joinToString(" ") { it.text }, TextBox(
+                (cropX + row.minOf { it.left }).toDouble() / fullWidth, (cropY + row.minOf { it.top }).toDouble() / fullHeight,
+                (cropX + row.maxOf { it.right }).toDouble() / fullWidth, (cropY + row.maxOf { it.bottom }).toDouble() / fullHeight))
         }
-        val box = TextBox(
-            (cropX + left).toDouble() / fullWidth, (cropY + top).toDouble() / fullHeight,
-            (cropX + right).toDouble() / fullWidth, (cropY + bottom).toDouble() / fullHeight)
-        return Pair(lines, box)
+    }
+
+    /** Satırların hepsini içine alan kutu (yazının ekrandaki yeri); satır yoksa null. */
+    private fun union(lines: List<TextLine>): TextBox? {
+        val boxes = lines.mapNotNull { it.box }
+        if (boxes.isEmpty()) return null
+        return TextBox(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
+    }
+
+    // --- Otomatik altyazı algılama (SubtitleFinder) ---
+    // Karenin tamamı ayrı bir yazı tanıma istemcisiyle aralıklı okunur (şerit öğrenilene kadar saniyede bir, sonra iki
+    // saniyede bir; Windows'taki TryFindSubtitles ile aynı). Öğrenilen şerit, ayarlarda "otomatik" açıkken okunan alan
+    // olur; hızlı okuma yalnız o şeritte yapılır. Yalnız otomatik açıkken çalışır.
+
+    private const val FIND_EVERY_MS = 2000L
+    private const val LEARN_EVERY_MS = 1000L
+    /** Tam kare okuması bu genişlikten büyükse küçültülür (720p'de altyazı harfleri ML Kit için yeterince büyük kalır). */
+    private const val FIND_MAX_WIDTH = 1280
+    /** Şerit öğrenilene kadar okunan alan: ekranın alt yarısına yakın, kenarlar hariç. */
+    private val AUTO_START = Region(top = 0.55, bottom = 0.98, left = 0.08, right = 0.92)
+    /** Okunan alan şeridin bu kadar üstünden ve altından başlar: uzayan altyazının satırları kesilmesin. */
+    private const val BAND_MARGIN_TOP = 0.08
+    private const val BAND_MARGIN_BOTTOM = 0.10
+
+    private val finder = SubtitleFinder()
+    private val findThread = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-finder").apply { isDaemon = true } }
+    private var findRecognizer: TextRecognizer? = null
+    private val finding = AtomicBoolean(false)
+    @Volatile private var lastFind = 0L
+    private var findBand: Pair<Double, Double>? = null
+    /** Öğrenilen şerit ve ondan çıkan okuma alanı; henüz öğrenilmediyse null. */
+    @Volatile private var autoBand: Pair<Double, Double>? = null
+    @Volatile private var autoRegion: Region? = null
+    /** Okuma alanı değişti: okuma iş parçacığı bir sonraki karede yeniden kullanmayı sıfırlar. */
+    private val regionMoved = AtomicBoolean(false)
+
+    /** Okuma iş parçacığından çağrılır; vakti geldiyse karenin tamamını arka planda okur. */
+    private fun findSubtitles() {
+        val now = SystemClock.elapsedRealtime()
+        val every = if (autoRegion == null) LEARN_EVERY_MS else FIND_EVERY_MS
+        if (now - lastFind < every || !finding.compareAndSet(false, true)) return
+        lastFind = now
+        val copy = synchronized(frameLock) {
+            val source = frame ?: return@synchronized null
+            if (source.width > FIND_MAX_WIDTH) Bitmap.createScaledBitmap(source, FIND_MAX_WIDTH, source.height * FIND_MAX_WIDTH / source.width, true)
+            else source.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        if (copy == null) {
+            finding.set(false)
+            return
+        }
+        // Altyazının okuyucusu bekletilmesin: tam kare ayrı bir istemciyle okunur.
+        val engine = findRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { findRecognizer = it }
+        try {
+            engine.process(InputImage.fromBitmap(copy, 0)).addOnCompleteListener(findThread) { task ->
+                try {
+                    if (task.isSuccessful) learnBand(task.result, copy.width, copy.height, now)
+                } catch (error: Throwable) {
+                    // Deneme okuması başarısız olursa yalnız o tarama atlanır.
+                } finally {
+                    copy.recycle()
+                    finding.set(false)
+                }
+            }
+        } catch (error: Throwable) {
+            copy.recycle()
+            finding.set(false)
+        }
+    }
+
+    /** Tam karenin okumasını sınıflar; şerit belirgin biçimde değiştiyse okunan alanı günceller. */
+    private fun learnBand(result: Text, width: Int, height: Int, now: Long) {
+        val lines = rows(result, 0, 0, width, height).mapNotNull { line ->
+            OcrNoise.clean(line.text).takeIf { it.isNotEmpty() }?.let { line.copy(text = it) }
+        }
+        finder.classify(lines, now)
+        val band = finder.band ?: return
+        // Şerit her yeni altyazıyla azıcık oynar; okunan alan yalnız belirgin değişince güncellenir (alan değişince okuma
+        // baştan kararlı hale gelmek zorunda kalır).
+        val old = findBand
+        if (old != null && abs(old.first - band.first) <= 0.035 && abs(old.second - band.second) <= 0.035) return
+        findBand = band
+        autoBand = band
+        autoRegion = Region(top = max(0.0, band.first - BAND_MARGIN_TOP), bottom = min(0.99, band.second + BAND_MARGIN_BOTTOM),
+            left = AUTO_START.left, right = AUTO_START.right)
+        regionMoved.set(true)
+        log(2, "otomatik: altyazı şeridi %${(band.first * 100).toInt()}–%${(band.second * 100).toInt()} (okunan alan güncellendi)")
     }
 
     // --- Arayüz için yardımcılar ---

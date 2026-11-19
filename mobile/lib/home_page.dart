@@ -614,7 +614,8 @@ class RegionPreview extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Image.memory(image, fit: BoxFit.fill, gaplessPlayback: true),
-            if (s != null)
+            // Otomatik algılamada okunan alan uygulamanındır; elle seçilen çerçeve gösterilmez.
+            if (s != null && !s.autoRegion)
               Positioned(
                 left: s.regionValue('left') * constraints.maxWidth,
                 top: s.regionValue('top') * constraints.maxHeight,

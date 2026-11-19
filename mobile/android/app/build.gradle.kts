@@ -14,6 +14,10 @@ val secondScreenPage: File = rootProject.file("../../windows/src/GameTranslator.
 val secondScreenAssets: File = layout.buildDirectory.dir("generated/gt-screen").get().asFile
 // Altyazı fontu (Quicksand Bold, SIL OFL): bilgisayardakiyle aynı dosya; TV style olayındaki fontUrl'den indirir.
 val subtitleFont: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/fonts/Quicksand-Bold.ttf")
+// İngilizce sözcük listesi (okuma onarımı ve okumaların birleştirilmesi için): bilgisayar uygulamasındaki dosyanın kendisi;
+// derlemede kopyalanır (copyEnglishWords).
+val englishWords: File = rootProject.file("../../windows/src/GameTranslator.App/Assets/english-words.txt.gz")
+val englishWordsAssets: File = layout.buildDirectory.dir("generated/gt-words").get().asFile
 
 android {
     namespace = "com.gametranslator.gametranslator_mobile"
@@ -27,6 +31,8 @@ android {
     sourceSets["main"].assets.srcDir(gamePackAssets)
     // İkinci ekran sayfası da bilgisayardakiyle aynı dosyadır; iki kopya ayrışmasın diye depoda bir kez durur.
     sourceSets["main"].assets.srcDir(secondScreenAssets)
+    // İngilizce sözcük listesi de bilgisayardakiyle aynı dosyadır (copyEnglishWords).
+    sourceSets["main"].assets.srcDir(englishWordsAssets)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -132,9 +138,18 @@ val copySecondScreen by tasks.registering(Copy::class) {
 }
 tasks.named("preBuild") { dependsOn(copySecondScreen) }
 
+// Okuma onarımının sözcük listesi (assets/english-words.txt.gz; AGP açıp koyabilir, EnglishWords ikisini de okur).
+val copyEnglishWords by tasks.registering(Copy::class) {
+    from(englishWords)
+    into(englishWordsAssets)
+    doFirst { check(englishWords.isFile) { "İngilizce sözcük listesi bulunamadı: $englishWords" } }
+}
+tasks.named("preBuild") { dependsOn(copyEnglishWords) }
+
 // Testler gömülü paketleri depodaki yerinden okur.
 tasks.withType<Test>().configureEach {
     systemProperty("gametranslator.packs", gamePacks.absolutePath)
     systemProperty("gametranslator.secondScreen", secondScreenPage.absolutePath)
+    systemProperty("gametranslator.englishWords", englishWords.absolutePath)
     maxHeapSize = "2g"
 }
