@@ -447,6 +447,7 @@ public sealed class DesktopSubtitleOverlay : Window
         ApplyBar();
         // Arapça, Farsça, İbranice sağdan sola okunur: noktalama ve satır kırma o yöne göre dizilir (ortalama aynı kalır)
         _subtitleText.FlowDirection = Languages.IsRtlText(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _lastText = text;
         Services.SpeakerText.Show(_subtitleText, text, style, _speakers);
 
         UpdatePosition(style, box);
@@ -514,11 +515,81 @@ public sealed class DesktopSubtitleOverlay : Window
         Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// Örtme yerleşimi (tv/webos/app.js fitToSource ile aynı kural): bar oyunun altyazısının kutusuna (biraz payla, en az
+    /// ekranın %16'sı genişlikte) konur, yazı oraya sığan en büyük boyda yazılır (oyunun altyazısından büyük değil); en
+    /// küçük boyda da taşarsa bar dikeyde büyür. Zemin opaktır, İngilizce alttan görünmez.
+    /// </summary>
+    private void FitToSource(Rect work, GameTranslator.Core.TextBox source, SubtitleStyle style)
+    {
+        const double padX = 0.008, padY = 0.006, minWidth = 0.16;
+        double left = Math.Max(0, source.Left - padX), right = Math.Min(1, source.Right + padX);
+        double top = Math.Max(0, source.Top - padY), bottom = Math.Min(1, source.Bottom + padY);
+        if (right - left < minWidth)
+        {
+            var center = (left + right) / 2;
+            left = Math.Max(0, center - minWidth / 2);
+            right = Math.Min(1, center + minWidth / 2);
+        }
+        double areaWidth = (right - left) * work.Width, areaHeight = (bottom - top) * work.Height;
+        _container.Width = areaWidth;
+        _container.MinWidth = 0;
+        _container.MinHeight = areaHeight;
+        _container.Padding = new Thickness(6, 1, 6, 1);
+        _container.Background = new SolidColorBrush(Color.FromRgb(10, 10, 12));
+        _subtitleText.LineHeight = double.NaN;
+
+        var baseSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * _bar.TextSize / 100.0;
+        var low = Math.Max(14, baseSize * 0.55);
+        // Tek satırlık altyazıda en büyük boy satırın boyudur; birden çok satırsa ayardaki boyun biraz üstü.
+        var high = areaHeight < baseSize * 2.2 ? areaHeight * 0.82 : baseSize * 1.15;
+        high = Math.Max(low, Math.Min(baseSize * 1.6, high));
+        bool Fits(double size)
+        {
+            _subtitleText.FontSize = size;
+            Services.SpeakerText.Show(_subtitleText, _lastText, style, _speakers);
+            _subtitleText.InvalidateMeasure();
+            _container.InvalidateMeasure();
+            _container.Measure(new Size(areaWidth, double.PositiveInfinity));
+            return _container.DesiredSize.Height <= areaHeight + 1;
+        }
+        double best = low;
+        if (Fits(high)) best = high;
+        else if (Fits(low))
+        {
+            double a = low, b = high;
+            while (b - a > 1)
+            {
+                var mid = Math.Floor((a + b) / 2);
+                if (Fits(mid)) a = mid; else b = mid;
+            }
+            best = a;
+        }
+        Fits(best);
+        var height = Math.Max(areaHeight, Math.Ceiling(_container.DesiredSize.Height));
+        Width = areaWidth;
+        Height = height;
+        Left = work.Left + left * work.Width;
+        // Bar büyüdüyse oyunun altyazısının ortasından yukarı ve aşağı eşit büyür.
+        Top = Math.Clamp(work.Top + top * work.Height - (height - areaHeight) / 2, work.Top, Math.Max(work.Top, work.Bottom - height));
+    }
+
+    private string _lastText = "";
+
     private void UpdatePosition(SubtitleStyle? style = null, GameTranslator.Core.TextBox? box = null)
     {
         // Konumlandırma kutusu açıkken boyut ve yer fareyle verilir
         if (_isPositioningMode) return;
         Rect work = WorkArea();
+
+        // "Üstünü örtsün": bar TV'deki gibi her satırda oyunun altyazısının yerine ve boyutuna oturur (elle çizilen kutu
+        // bu yerleşimde kullanılmaz; bar sabit kalıyor, oyunun kısa altyazısının çevresinde boşluk bırakıyordu).
+        if (style?.Placement == SubtitlePlacement.Cover && box is { } source)
+        {
+            FitToSource(work, source, style);
+            return;
+        }
+        _container.Padding = new Thickness(24, _bar.Padding, 24, _bar.Padding + 2);
 
         // Kullanıcı kutuyu fareyle çizdiyse bar her satırda tam orada ve o boyutta çıkar
         if (_bar.Box is { } manual)
