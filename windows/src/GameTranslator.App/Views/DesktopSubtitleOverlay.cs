@@ -605,9 +605,10 @@ public sealed class DesktopSubtitleOverlay : Window
         if (_isPositioningMode) return;
         Rect work = WorkArea();
 
-        // "Üstünü örtsün": bar TV'deki gibi her satırda oyunun altyazısının yerine ve boyutuna oturur (elle çizilen kutu
-        // bu yerleşimde kullanılmaz; bar sabit kalıyor, oyunun kısa altyazısının çevresinde boşluk bırakıyordu).
-        if (style?.Placement == SubtitlePlacement.Cover && box is { } source)
+        // "Üstünü örtsün": bar TV'deki gibi her satırda oyunun altyazısının yerine ve boyutuna oturur. Kullanıcı barı
+        // "Altyazıyı Konumlandır" ile elle çizdiyse o kutu geçerlidir (1.8.41–1.8.44 yok sayıyordu, kullanıcılar
+        // kendi yerini ve boyutunu kaybetti); kendiliğinden yerleşime "Sıfırla" ile dönülür.
+        if (style?.Placement == SubtitlePlacement.Cover && box is { } source && _bar.Box is null)
         {
             FitToSource(work, source, style);
             return;
