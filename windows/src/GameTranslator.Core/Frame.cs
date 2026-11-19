@@ -151,6 +151,18 @@ public static class RegionCropper
     }
 }
 
+/// <summary>
+/// Kumanda simgelerini görüntüden tanıyabilen okuyucu (<see cref="ButtonIcons"/>): açıkken yazı tanımanın atladığı ya da
+/// yanlış okuduğu düğme simgesi satıra eklenir ("Hold ✕ to climb"). Her okumaya biraz süre ekler; ana altyazıda kapalıdır.
+/// </summary>
+public interface IIconReader
+{
+    bool ReadsIcons { get; set; }
+
+    /// <summary>Son okumada renkli yazılmış sözcük öbekleri (simge tanıma açıkken; <see cref="ColoredWords"/>).</summary>
+    IReadOnlyList<ColoredPhrase> LastColored => [];
+}
+
 /// <summary>Bir görüntüdeki yazıyı okur (Windows'ta Windows.Media.Ocr).</summary>
 public interface ITextReader
 {

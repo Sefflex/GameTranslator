@@ -19,6 +19,72 @@ public class ExtraRegionTests
         return (AppControllerTests.Make(services, store), services);
     }
 
+    /// <summary>Ek alanın içine düşen satır altyazı sayılmaz (GTA 6: görev yazısı altyazı şeridinin altında).</summary>
+    [Fact]
+    public void SubtitleReadingSkipsLinesInsideExtraAreas()
+    {
+        var watched = new UserSettings().WithGta6Reading().WatchedAreas();
+        // Okunan alan altyazı şeridi %76–100; satırlar bu alana göre (0–1) verilir.
+        var area = new TextBox(0.1, 0.76, 0.9, 1.0);
+        var subtitle = new TextLine("Lucia: Get in, we're late.", new TextBox(0.2, 0.30, 0.8, 0.40));   // ekranda ~%84
+        var objective = new TextLine("Follow Brian", new TextBox(0.45, 0.80, 0.55, 0.88));           // ekranda ~%96, ortada
+        var kept = AppController.WithoutWatchedAreas(new Reading([subtitle, objective]), area, watched);
+        Assert.Equal(["Lucia: Get in, we're late."], kept.Lines.Select(line => line.Text));
+        Assert.Same(kept, AppController.WithoutWatchedAreas(kept, area, []));
+    }
+
+    /// <summary>GTA 6 için tek tık: altyazı otomatik, üç ek alan (görev, ipucu kutusu, telefon mesajı) sürekli okunur.</summary>
+    [Fact]
+    public void Gta6ReadingTurnsOnItsThreeAreas()
+    {
+        var settings = new UserSettings { AutoRegion = false }.WithGta6Reading();
+        Assert.True(settings.AutoRegion);
+        Assert.Equal(3, settings.WatchedAreas().Count);
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.BottomObjective));
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.HelpBox));
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.PhoneMessage));
+    }
+
+    /// <summary>Hazır alan boş ilk yuvaya girer; üç yuva doluysa ayar değişmez; kapatınca yuva boşalır.</summary>
+    [Fact]
+    public void PresetAreasFillFreeSlotsUpToThree()
+    {
+        var settings = new UserSettings()
+            .WithExtraPreset(ExtraAreaPreset.HelpBox, true)
+            .WithExtraPreset(ExtraAreaPreset.PhoneMessage, true)
+            .WithExtraPreset(ExtraAreaPreset.Quest, true);
+        Assert.Equal(3, settings.WatchedAreas().Count);
+        var full = settings.WithExtraPreset(ExtraAreaPreset.Notification, true);
+        Assert.False(full.HasExtraPreset(ExtraAreaPreset.Notification));
+        Assert.Equal(settings, full);
+        var freed = settings.WithExtraPreset(ExtraAreaPreset.PhoneMessage, false).WithExtraPreset(ExtraAreaPreset.Notification, true);
+        Assert.True(freed.HasExtraPreset(ExtraAreaPreset.Notification));
+        Assert.False(freed.HasExtraPreset(ExtraAreaPreset.PhoneMessage));
+        Assert.Equal(3, freed.WatchedAreas().Count);
+    }
+
+    [Fact]
+    public void LiveRegionsAreOffByDefault()
+    {
+        var settings = new UserSettings();
+        Assert.Empty(settings.WatchedAreas());
+        for (var slot = 1; slot <= UserSettings.ExtraRegionCount; slot++) Assert.False(settings.ExtraLive(slot));
+    }
+
+    /// <summary>Yalnız açık ve "sürekli oku" seçili bölgeler okunur (CouchSubs / Nino ile aynı).</summary>
+    [Fact]
+    public void OnlyConfiguredLiveRegionsAreWatched()
+    {
+        var quest = ExtraAreaPreset.Quest.Region();
+        var settings = new UserSettings()
+            .WithExtraRegion(1, quest).WithExtraLive(1, true)
+            .WithExtraRegion(2, new CropRegion())
+            .WithExtraLive(3, true);
+        var watched = Assert.Single(settings.WatchedAreas());
+        Assert.Equal("area1", watched.Id);
+        Assert.Equal(quest, watched.Region);
+    }
+
     [Fact]
     public void ExtraRegionsAreOffByDefault()
     {

@@ -359,6 +359,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             {
                 RestartStream();
             }
+            UpdateRegionWatcher();
         }
     }
 
@@ -836,6 +837,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.Clear();
             post(() => SubtitlesCleared?.Invoke());
         }
+        // Duraklatınca ek bölgeler de okunmaz, kutuları kalkar.
+        UpdateRegionWatcher();
         server.SendStyle(settings.Style, settings.ObsStyle);
         server.SendSubtitle(text[pause ? "Subtitle translation paused" : "Subtitle translation resumed"], 1800);
     }
@@ -1140,6 +1143,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         keeper = null;
         pipeline?.Reset();
         pipeline = null;
+        regionWatcher?.Reset();
+        regionWatcher = null;
         // Yeni "Başlat" eski oturumdan kalan (belki takılmış) okumayı beklemeden temiz başlar.
         frameGate.Reset();
         activeReader = null;
@@ -1238,6 +1243,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         pipeline?.Reset();
         pipeline = null;
+        // Ek bölge okuyucusu da yeni dil ve motorla yeniden kurulur.
+        regionWatcher?.Reset();
+        regionWatcher = null;
         // Eski hatta süren okuma beklenmez; yeni hat ilk karesini hemen alır.
         frameGate.Reset();
         ActiveSourceLanguage = settings.SourceLanguage;
@@ -1296,9 +1304,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Şeride düşen arayüz yazısı (envanter çubuğu, savaş günlüğü) kısa sürede aynen yinelenir ve cümle gibi
         // bitmez; üç kez çevrildikten sonra bir süre okunmaz.
         var repeats = new RepeatedText();
-        built.LineFilter = (read, area) => WithoutGarbageLines(repeats.Without(settings.AutoRegion
+        built.LineFilter = (read, area) => WithoutGarbageLines(repeats.Without(WithoutWatchedAreas(settings.AutoRegion
             ? autoBand is { } band ? SubtitleFinder.Grow(read, area, (band.Item1, band.Item2)) : WithoutOffCenterLines(read, area)
-            : read));
+            : read, area, settings.WatchedAreas())));
         built.PairShown += (source, _) =>
         {
             if (repeats.Note(source) is { } blocked) SubtitleLog.Write($"arayüz yazısı: {SubtitleLog.Excerpt(blocked)} yineleniyor, artık çevrilmeyecek");
@@ -1344,6 +1352,44 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         built.TranslationResult += error => post(() => TranslatorStatus = error ?? TranslatorStatus.Ready);
         built.SpeechReady += lines => post(() => Speak(lines));
         pipeline = built;
+        UpdateRegionWatcher();
+    }
+
+    private RegionWatcher? regionWatcher;
+
+    /// <summary>
+    /// Sürekli okunan ek bölgelerin okuyucusu gerekiyorsa kurulur, gerekmiyorsa kaldırılır (kutuları TV'den kalkar).
+    /// Kendi yazı tanıma motoru vardır: aynı motor iki okumayı birden yapamaz, ek bölge okuması altyazıyı bekletmesin.
+    /// Paketler altyazıyla aynıdır; ek bölge satırları havuza gönderilmez (CouchSubs / Nino ile aynı).
+    /// </summary>
+    private void UpdateRegionWatcher()
+    {
+        if (pipeline is null || subtitlesPaused || settings.WatchedAreas().Count == 0)
+        {
+            regionWatcher?.Reset();
+            regionWatcher = null;
+            return;
+        }
+        if (regionWatcher is null)
+        {
+            if (services.MakeReader(settings.SourceLanguage) is not { } reader) return;
+            // Ek alanın kendi okuyucusu kumanda simgelerini görüntüden tanır; tuş ipuçları atılmaz, simgesiyle çevrilir
+            // ("Hold ✕ to climb" → "Tırmanmak için ✕ basılı tut"). Ana altyazının okuyucusu bundan etkilenmez.
+            var icons = reader is IIconReader iconReader;
+            if (icons) ((IIconReader)reader).ReadsIcons = true;
+            regionWatcher = new RegionWatcher(reader, MakeTranslator(), server) { Log = SubtitleLog.Write, KeepsPrompts = icons, PrefetchesTranslations = true };
+            // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez:
+            // altyazı alta kadar uzayınca son satırı görev alanında gri kutuda da gösteriliyordu.
+            regionWatcher.SkipLine = text => HasSpeakerLabel(text) ||
+                (pipeline?.LastPair is { } shown && TextMatch.IsSimilar(TextMatch.Normalize(shown.Source), TextMatch.Normalize(text), 0.8)) ||
+                // Uzun altyazı satırının alana taşan ucu ("ot it?", "nd..."): kısa da olsa altyazının içinde geçiyorsa atlanır.
+                (pipeline?.LastPair is { } last && TextMatch.Normalize(text) is { Length: >= 3 } part &&
+                 TextMatch.Normalize(last.Source).Contains(part, StringComparison.Ordinal));
+        }
+        // Görev yazısı gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
+        regionWatcher.PackLookup = TurkishExtras
+            ? text => CommunityPatchManager.Shared.GameKnown ? CommunityPatchManager.Shared.Match(text) : null
+            : null;
     }
 
     /// <summary>
@@ -1405,6 +1451,22 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         var colon = line.IndexOf(": ", StringComparison.Ordinal);
         return colon is >= 2 and <= 30 && char.IsUpper(line[0]) && line[..colon].Split(' ').Length <= 3 &&
                line[..colon].All(c => char.IsLetter(c) || c is ' ' or '-' or '.' or '\'' or '’');
+    }
+
+    /// <summary>
+    /// Sürekli okunan ek alanların içine düşen satırlar altyazı değildir (GTA 6'da altyazı şeridi %76–100, alttaki görev
+    /// yazısı %94–97: görev yazısı altyazı gibi de çevriliyordu). Satırın ortası bir ek alanın içindeyse atılır.
+    /// </summary>
+    public static Reading WithoutWatchedAreas(Reading reading, TextBox area, IReadOnlyList<WatchedArea> watched)
+    {
+        if (watched.Count == 0 || reading.Lines.Count == 0) return reading;
+        var kept = reading.Lines.Where(line => line.Box is not { } box || !watched.Any(w =>
+        {
+            var placed = box.PlacedIn(area);
+            double cx = (placed.Left + placed.Right) / 2, cy = (placed.Top + placed.Bottom) / 2;
+            return cx >= w.Region.Left && cx <= w.Region.Right && cy >= w.Region.Top && cy <= w.Region.Bottom;
+        })).ToList();
+        return kept.Count == reading.Lines.Count ? reading : new Reading(kept);
     }
 
     private ITextTranslator MakeTranslator()
@@ -1543,6 +1605,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (state.Phase == SessionPhase.Disconnected)
         {
             pipeline?.Reset();
+            regionWatcher?.Reset();
             server.Clear();
             dubber?.Stop();
         }
@@ -1560,6 +1623,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Önceki kare hâlâ işleniyorsa bu kare atlanır; okuma kareleri biriktirmez.
         var current = pipeline;
         if (current is null) return;
+        // Ek bölgeler ayrı ve seyrek okunur (saniyede bir, kendi okuyucusuyla); altyazı okumasını beklemez, onu bekletmez.
+        regionWatcher?.Offer(frame, settings.WatchedAreas());
         var entry = frameGate.TryEnter(Environment.TickCount64);
         if (entry.Kind == FrameGate.EntryKind.Stuck)
         {

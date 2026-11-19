@@ -235,7 +235,20 @@ public static class ButtonPrompts
     {
         "R1", "R2", "R3", "L1", "L2", "L3", "OPTIONS", "TOUCHPAD",
         "✕", "×", "⨯", "✖", "○", "◯", "●", "□", "▢", "◻", "■", "△", "▲", "⨂",
+        // Görüntüden tanınan simgeler (ButtonIcons): yön tuşu, dokunmatik yüzey, harita işareti.
+        "↑", "↓", "←", "→", "✜", "▦", "◆",
     };
+
+    /// <summary>
+    /// Sözcük bir düğme simgesi ya da adı mı ("✕", "R2", "Ⓑ"); harfe dönüşmüş "O" / "X" de sayılır. Kenardaki simge
+    /// aranırken satır zaten simgeyle başlıyorsa yeniden aranmasın diye kullanılır.
+    /// </summary>
+    public static bool IsIcon(string token)
+    {
+        var t = token.Trim(Brackets);
+        if (t.Length == 1 && t[0] is >= 'Ⓐ' and <= 'Ⓩ') return true;
+        return Buttons.Contains(t) || t is "O" or "X";
+    }
 
     /// <summary>Simge yazı tanımada harfe dönüşebilir; yalnız ipucu kalıbında düğme sayılır.</summary>
     private static readonly HashSet<string> Lookalikes = new(StringComparer.Ordinal) { "X", "O" };

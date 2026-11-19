@@ -190,6 +190,7 @@ public partial class SettingsWindow : Window
         {
             UseArea.Visibility = Visibility.Collapsed;
             ExtraTargetPanel.Visibility = Visibility.Collapsed;
+            ExtraLivePanel.Visibility = Visibility.Collapsed;
             AutoArea.Visibility = Visibility.Visible;
             AutoArea.IsChecked = settings.AutoRegion;
             // Otomatikken çerçeve uygulamanın bulduğu yeri gösterir ve elle değiştirilemez.
@@ -207,6 +208,8 @@ public partial class SettingsWindow : Window
             UseArea.Visibility = Visibility.Visible;
             UseArea.IsChecked = extra is not null;
             ExtraTargetPanel.Visibility = Visibility.Visible;
+            ExtraLivePanel.Visibility = Visibility.Visible;
+            ExtraLive.IsChecked = settings.ExtraLive(slot);
             (settings.ExtraTarget(slot) switch { ResultTarget.Pc => ExtraPc, ResultTarget.Both => ExtraBoth, _ => ExtraTv }).IsChecked = true;
             Region.IsEnabled = extra is not null;
             Region.DefaultRegion = ExtraDefaults[slot - 1];
@@ -222,6 +225,29 @@ public partial class SettingsWindow : Window
         var slot = area;
         var target = Enum.Parse<ResultTarget>(tag);
         Update(s => s.WithExtraTarget(slot, target));
+    }
+
+    /// <summary>Ek bölge tuşa basmadan da sürekli okunsun (görev, telefon mesajı, bildirim).</summary>
+    private void OnExtraLive(object sender, RoutedEventArgs e)
+    {
+        if (loading || area == 0) return;
+        var slot = area;
+        var live = ExtraLive.IsChecked == true;
+        Update(s => s.WithExtraLive(slot, live));
+    }
+
+    /// <summary>Hazır köşe seçimi: bölge açılır ve çerçeve o köşeye gelir.</summary>
+    private void OnExtraPreset(object sender, RoutedEventArgs e)
+    {
+        if (loading || area == 0 || sender is not Button { Tag: string tag }) return;
+        var slot = area;
+        var region = Enum.Parse<ExtraAreaPreset>(tag).Region();
+        loading = true;
+        UseArea.IsChecked = true;
+        loading = false;
+        Region.IsEnabled = true;
+        Region.ShowRegion(region);
+        Update(s => s.WithExtraRegion(slot, region));
     }
 
     private void OnAutoArea(object sender, RoutedEventArgs e)

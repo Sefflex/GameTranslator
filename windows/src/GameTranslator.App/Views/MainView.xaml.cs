@@ -291,6 +291,7 @@ public partial class MainView : UserControl
         CropBottomLabel.Text = $"%{Math.Round(s.Region.Bottom * 100)}";
         CropLeftLabel.Text = $"%{Math.Round(s.Region.Left * 100)}";
         CropRightLabel.Text = $"%{Math.Round(s.Region.Right * 100)}";
+        ShowExtraAreas();
 
         // Checkboxlar
         SharePoolCheck.IsChecked = s.SharePool;
@@ -810,6 +811,8 @@ public partial class MainView : UserControl
     private void OnPresetClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not string tag) return;
+        // Hazır altyazı yerleri altyazı alanı içindir: bir ek alan ayarlanıyorsa önce o bitirilir.
+        if (editSlot > 0) EndExtraEdit();
         selectedPreset = tag;
 
         loading = true;
@@ -866,6 +869,14 @@ public partial class MainView : UserControl
     private void OnCropSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (loading) return;
+        if (editSlot > 0)
+        {
+            // Ek alanın boyutu: yalnız o yuvanın bölgesi değişir, sürekli okunmaya devam eder.
+            controller.Settings = controller.Settings.WithExtraRegion(editSlot,
+                new CropRegion(CropTopSlider.Value, CropBottomSlider.Value, CropLeftSlider.Value, CropRightSlider.Value));
+            UpdateOcrBox();
+            return;
+        }
         selectedPreset = "Custom";
         ShortcutPresetText.Text = Localizer.Current["Custom Box"];
 
@@ -910,7 +921,211 @@ public partial class MainView : UserControl
         if (CropBottomLabel != null) CropBottomLabel.Text = $"%{Math.Round(bottom * 100)}";
         if (CropLeftLabel != null) CropLeftLabel.Text = $"%{Math.Round(left * 100)}";
         if (CropRightLabel != null) CropRightLabel.Text = $"%{Math.Round(right * 100)}";
+        UpdateExtraBoxes();
     }
+
+    // --- Sürekli okunan ek alanlar (en çok 3 yuva; Num 1–3 ile tek seferlik çeviri de aynı alanları kullanır) ---
+
+    /// <summary>Listede gösterilen hazır alanlar, sırasıyla.</summary>
+    private static readonly (ExtraAreaPreset Preset, string Label)[] ExtraAreaChoices =
+    [
+        (ExtraAreaPreset.BottomObjective, "Quest text at the bottom"),
+        (ExtraAreaPreset.HelpBox, "Hint box (top left)"),
+        (ExtraAreaPreset.PhoneMessage, "Phone messages (bottom right)"),
+        (ExtraAreaPreset.Quest, "Quest (top right)"),
+        (ExtraAreaPreset.Notification, "Notification (bottom left)"),
+    ];
+
+    private readonly List<Border> extraBoxes = [];
+
+    /// <summary>Tek tıkla oyuna göre en iyi okuma (şimdilik GTA 6).</summary>
+    /// <summary>Boyutu ayarlanan ek alan yuvası (1–3); 0 ise mavi kutu altyazı alanıdır.</summary>
+    private int editSlot;
+
+    /// <summary>Ek alanın boyutu ayarlanmaya başlar: mavi kutu ve kaydırıcılar o alanı gösterir ve değiştirir.</summary>
+    private void BeginExtraEdit(int slot)
+    {
+        if (controller.Settings.ExtraRegion(slot) is not { } region) return;
+        editSlot = slot;
+        var was = loading;
+        loading = true;
+        CropTopSlider.Value = region.Top;
+        CropBottomSlider.Value = region.Bottom;
+        CropLeftSlider.Value = region.Left;
+        CropRightSlider.Value = region.Right;
+        loading = was;
+        OcrBoxLabel.Text = Localizer.Current.Format("EXTRA AREA %@", slot.ToString());
+        ExtraEditText.Text = Localizer.Current["Drag the blue box on the picture or use the sliders to resize this area. Its translation on the TV covers the text inside it."];
+        ExtraEditBar.Visibility = Visibility.Visible;
+        UpdateOcrBox();
+    }
+
+    /// <summary>Ek alanın ayarı biter; mavi kutu yeniden altyazı alanını gösterir.</summary>
+    private void EndExtraEdit()
+    {
+        editSlot = 0;
+        var s = controller.Settings;
+        var was = loading;
+        loading = true;
+        CropTopSlider.Value = s.Region.Top;
+        CropBottomSlider.Value = s.Region.Bottom;
+        CropLeftSlider.Value = s.Region.Left;
+        CropRightSlider.Value = s.Region.Right;
+        loading = was;
+        OcrBoxLabel.Text = Localizer.Current["READING AREA"];
+        ExtraEditBar.Visibility = Visibility.Collapsed;
+        ShowExtraAreas();
+        UpdateOcrBox();
+    }
+
+    private void OnExtraEditDone(object sender, RoutedEventArgs e) => EndExtraEdit();
+
+    /// <summary>Ek alanın kutusunun yanındaki "Boyut" düğmesi.</summary>
+    private Button ResizeButton(int slot)
+    {
+        var button = new Button
+        {
+            Content = Localizer.Current["Resize"],
+            Tag = slot,
+            Margin = new Thickness(0, 0, 18, 6),
+            Padding = new Thickness(10, 2, 10, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)FindResource("PillButton"),
+        };
+        button.Click += (_, _) => BeginExtraEdit((int)button.Tag);
+        return button;
+    }
+
+    private void OnGamePresetClick(object sender, RoutedEventArgs e)
+    {
+        if (editSlot > 0) EndExtraEdit();
+        controller.Settings = controller.Settings.WithGta6Reading();
+        selectedPreset = "Auto";
+        ShortcutPresetText.Text = Localizer.Current["Automatic"];
+        ShowExtraAreas();
+        UpdateOcrBox();
+    }
+
+    /// <summary>Hazır alanların kutuları ve elle seçilmiş açık alanlar ("Area 2 (custom)") yeniden kurulur.</summary>
+    private void ShowExtraAreas()
+    {
+        if (ExtraAreaList == null) return;
+        var text = Localizer.Current;
+        var s = controller.Settings;
+        ExtraAreaList.Children.Clear();
+        foreach (var (preset, label) in ExtraAreaChoices)
+        {
+            var on = s.HasExtraPreset(preset);
+            var box = new CheckBox
+            {
+                Content = text[label],
+                IsChecked = on,
+                Tag = preset,
+                Margin = new Thickness(0, 0, on ? 6 : 18, 6),
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Brush)FindResource("textPrimaryBrush"),
+            };
+            box.Checked += OnExtraAreaToggle;
+            box.Unchecked += OnExtraAreaToggle;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(box);
+            var slot = Enumerable.Range(1, UserSettings.ExtraRegionCount).FirstOrDefault(n => s.ExtraLive(n) && s.ExtraRegion(n) == preset.Region());
+            if (on && slot > 0) row.Children.Add(ResizeButton(slot));
+            ExtraAreaList.Children.Add(row);
+        }
+        // Hazır olmayan bölgeyle açık yuva (eski sürümden ya da elle): kapatılabilsin diye ayrıca gösterilir.
+        var known = ExtraAreaChoices.Select(choice => choice.Preset.Region()).ToHashSet();
+        for (var slot = 1; slot <= UserSettings.ExtraRegionCount; slot++)
+        {
+            if (!s.ExtraLive(slot) || s.ExtraRegion(slot) is not { } region || known.Contains(region)) continue;
+            var box = new CheckBox
+            {
+                Content = text.Format("Area %@ (custom)", slot.ToString()),
+                IsChecked = true,
+                Tag = slot,
+                Margin = new Thickness(0, 0, 18, 6),
+                Foreground = (Brush)FindResource("textPrimaryBrush"),
+            };
+            box.Unchecked += (_, _) =>
+            {
+                if (editSlot == (int)box.Tag) EndExtraEdit();
+                controller.Settings = controller.Settings.WithExtraLive((int)box.Tag, false);
+                ShowExtraAreas();
+            };
+            box.Margin = new Thickness(0, 0, 6, 6);
+            box.VerticalAlignment = VerticalAlignment.Center;
+            var customRow = new StackPanel { Orientation = Orientation.Horizontal };
+            customRow.Children.Add(box);
+            customRow.Children.Add(ResizeButton(slot));
+            ExtraAreaList.Children.Add(customRow);
+        }
+        ExtraAreaFull.Visibility = Visibility.Collapsed;
+        UpdateExtraBoxes();
+    }
+
+    private void OnExtraAreaToggle(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: ExtraAreaPreset preset } box) return;
+        var on = box.IsChecked == true;
+        var updated = controller.Settings.WithExtraPreset(preset, on);
+        if (on && !updated.HasExtraPreset(preset))
+        {
+            // Üç yuva da dolu: kutu geri kapanır, kullanıcıya söylenir.
+            box.Unchecked -= OnExtraAreaToggle;
+            box.IsChecked = false;
+            box.Unchecked += OnExtraAreaToggle;
+            ExtraAreaFull.Visibility = Visibility.Visible;
+            return;
+        }
+        if (!on && editSlot > 0 && controller.Settings.ExtraRegion(editSlot) == preset.Region()) EndExtraEdit();
+        controller.Settings = updated;
+        ExtraAreaFull.Visibility = Visibility.Collapsed;
+        // "Boyut" düğmesi açılan alanın yanında görünsün diye liste yeniden kurulur (olay bittikten sonra).
+        Dispatcher.BeginInvoke(ShowExtraAreas);
+    }
+
+    /// <summary>Açık ek alanlar canlı görüntüde yeşil kutularla gösterilir.</summary>
+    private void UpdateExtraBoxes()
+    {
+        if (OcrCanvas == null) return;
+        foreach (var old in extraBoxes) OcrCanvas.Children.Remove(old);
+        extraBoxes.Clear();
+        var s = controller.Settings;
+        var area = OcrCanvas.ActualWidth <= 10 || OcrCanvas.ActualHeight <= 10 ? new Rect(0, 0, 520, 230) : PictureArea();
+        var green = (Brush)FindResource("successBrush");
+        foreach (var watched in s.WatchedAreas())
+        {
+            // Boyutu ayarlanan alan mavi kutuyla gösterilir.
+            if (editSlot > 0 && watched.Id == "area" + editSlot) continue;
+            var region = watched.Region;
+            var label = new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Background = new SolidColorBrush(Color.FromArgb(0xEE, 0, 0, 0)),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(4, 1.5, 4, 1.5),
+                Margin = new Thickness(2),
+                Child = new TextBlock { Text = Localizer.Current["EXTRA AREA"], FontSize = 11, FontWeight = FontWeights.Bold, Foreground = green },
+            };
+            var border = new Border
+            {
+                BorderBrush = green,
+                BorderThickness = new Thickness(2),
+                CornerRadius = new CornerRadius(4),
+                IsHitTestVisible = false,
+                Width = Math.Max(30, (region.Right - region.Left) * area.Width),
+                Height = Math.Max(14, (region.Bottom - region.Top) * area.Height),
+                Child = label,
+            };
+            Canvas.SetLeft(border, area.X + region.Left * area.Width);
+            Canvas.SetTop(border, area.Y + region.Top * area.Height);
+            OcrCanvas.Children.Add(border);
+            extraBoxes.Add(border);
+        }
+    }
+
+
 
     private void OnLaunchChiakiManual(object sender, RoutedEventArgs e)
     {

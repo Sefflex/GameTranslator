@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+﻿// SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Runtime.InteropServices.WindowsRuntime;
 using GameTranslator.Core;
@@ -12,8 +12,14 @@ namespace GameTranslator.App.Services;
 /// Windows'un cihaz üstü yazı tanıması. Oyun dilinin OCR paketi yoksa kullanıcının yüklü dillerinden
 /// biri kullanılır (Latin alfabeli diller İngilizce altyazıyı da okuyabilir). Satırlar yukarıdan aşağı sıralanır.
 /// </summary>
-public sealed class WindowsOcrReader : ITextReader
+public sealed class WindowsOcrReader : ITextReader, IIconReader
 {
+    /// <inheritdoc />
+    public bool ReadsIcons { get; set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ColoredPhrase> LastColored { get; private set; } = [];
+
     private readonly OcrEngine engine;
 
     private WindowsOcrReader(OcrEngine engine) => this.engine = engine;
@@ -42,27 +48,80 @@ public sealed class WindowsOcrReader : ITextReader
     private Reading Recognize(Frame image)
     {
         var raw = RecognizeOnce(image);
-        if (image.Width < 40 || image.Height < 40) return raw;
+        // Ek alanın okuyucusu (simge tanıma açık) yalnız olduğu gibi okur: beyaz yazı süzgeci oyunun renkli yazdığı sözcüğü
+        // ("Fly to a drop point" içinde pembe "drop point") siliyordu; oyunun kutuları koyu zeminli olduğu için gerekmiyor.
+        if (ReadsIcons || image.Width < 40 || image.Height < 40) return WithIcons(raw, image).Reading;
         var whiteText = RecognizeOnce(TextImage.WhiteTextOnly(image));
-        // Renkli konuşmacı adı beyaz okumada düşer; seçilen okuma adsızsa ad öteki okumadan alınır.
-        return OcrNoise.Score(whiteText.Text) > OcrNoise.Score(raw.Text)
-            ? SpeakerMerge.WithSpeakerFrom(whiteText, raw)
-            : SpeakerMerge.WithSpeakerFrom(raw, whiteText);
+        // Renkli konuşmacı adı beyaz okumada düşer; seçilen okuma adsızsa ad öteki okumadan alınır. Simgeler yalnız seçilen
+        // okumada ve her zaman özgün kareden aranır (beyaz yazı süzgeci renkli simgeyi siler).
+        return OcrNoise.Score(whiteText.Reading.Text) > OcrNoise.Score(raw.Reading.Text)
+            ? SpeakerMerge.WithSpeakerFrom(WithIcons(whiteText, image).Reading, raw.Reading)
+            : SpeakerMerge.WithSpeakerFrom(WithIcons(raw, image).Reading, whiteText.Reading);
     }
 
-    private Reading RecognizeOnce(Frame image)
+    /// <summary>Bir okuma ve her satırının sözcükleri (yerleriyle; simge tanıma için).</summary>
+    private sealed record Recognized(Reading Reading, IReadOnlyList<IReadOnlyList<GameTranslator.Core.OcrWord>> Words);
+
+    private Recognized RecognizeOnce(Frame image)
     {
         // OCR motoru çok küçük ya da çok büyük görüntüyü reddeder.
         if (image.Width < 40 || image.Height < 40 || image.Width > OcrEngine.MaxImageDimension || image.Height > OcrEngine.MaxImageDimension)
-            return Reading.Empty;
+            return new Recognized(Reading.Empty, []);
         using var bitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, image.Width, image.Height, BitmapAlphaMode.Premultiplied);
         bitmap.CopyFromBuffer(image.Pixels.AsBuffer());
         var result = engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult();
         double width = image.Width, height = image.Height;
-        var lines = result.Lines
+        var parts = result.Lines
             .SelectMany(line => Split(line, width, height))
-            .OrderBy(line => line.Box?.Top ?? 0);
-        return new Reading(lines);
+            .OrderBy(part => part.Line.Box?.Top ?? 0)
+            .ToList();
+        return new Recognized(new Reading(parts.Select(part => part.Line)), [.. parts.Select(part => part.Words)]);
+    }
+
+    /// <summary>
+    /// Simge tanıma açıksa sözcük arasındaki simge boşluğu ve simgenin yanlış okunmuş hali ("•", "@") görüntüden tanınır;
+    /// satırın kenarındaki simge de aranır ("□ Pick up").
+    /// </summary>
+    private Recognized WithIcons(Recognized recognized, Frame image)
+    {
+        if (!ReadsIcons) return recognized;
+        // Renkli yazılmış sözcükler (GTA 6: "Go to the plane" içinde pembe "plane"); çeviride aynı renkte gösterilir.
+        LastColored = [.. recognized.Words.SelectMany(words => ColoredWords.Phrases(words, image))];
+        if (recognized.Reading.Lines.Count == 0) return recognized;
+        double width = image.Width, height = image.Height;
+        var lines = recognized.Reading.Lines.Select((line, index) =>
+        {
+            if (line.Box is not { } lineBox) return line;
+            var text = IconWords.WithIcons(line.Text, recognized.Words[index], width, height,
+                place => ButtonIcons.Classify(image, place, ReadPlain, line: lineBox, readWords: ReadWords));
+            text = IconWords.WithEdgeIcons(text, lineBox, width, height, place => ButtonIcons.Classify(image, place, ReadPlain, strict: true));
+            return text == line.Text ? line : line with { Text = text.Trim() };
+        }).ToList();
+        return recognized with { Reading = new Reading(lines) };
+    }
+
+    /// <summary>Sözcükler ve görüntüdeki yerleri (0–1); simge tanıma satırın siyah-beyaz okumasında simgenin yerine düşen sözcüğü arar.</summary>
+    private IReadOnlyList<GameTranslator.Core.OcrWord> ReadWords(Frame image)
+    {
+        if (image.Width < 40 || image.Height < 40 || image.Width > OcrEngine.MaxImageDimension || image.Height > OcrEngine.MaxImageDimension)
+            return [];
+        using var bitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, image.Width, image.Height, BitmapAlphaMode.Premultiplied);
+        bitmap.CopyFromBuffer(image.Pixels.AsBuffer());
+        double width = image.Width, height = image.Height;
+        return [.. engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult().Lines.SelectMany(line => line.Words).Select(word =>
+            new GameTranslator.Core.OcrWord(word.Text, new TextBox(word.BoundingRect.X / width, word.BoundingRect.Y / height,
+                (word.BoundingRect.X + word.BoundingRect.Width) / width, (word.BoundingRect.Y + word.BoundingRect.Height) / height)))];
+    }
+
+    /// <summary>Simgenin içindeki kısa yazı ("L2"): kesit simge tanımadan geçmeden düz okunur.</summary>
+    private string? ReadPlain(Frame image)
+    {
+        if (image.Width < 40 || image.Height < 40 || image.Width > OcrEngine.MaxImageDimension || image.Height > OcrEngine.MaxImageDimension)
+            return null;
+        using var bitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, image.Width, image.Height, BitmapAlphaMode.Premultiplied);
+        bitmap.CopyFromBuffer(image.Pixels.AsBuffer());
+        var text = engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult().Text;
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     /// <summary>
@@ -70,7 +129,7 @@ public sealed class WindowsOcrReader : ITextReader
     /// uzak yazıları (soldaki menü, sağdaki gösterge) bazen tek satır sayar; aradaki boşluk bir sözcük boşluğu olamayacak
     /// kadar genişse satır orada ayrı satırlara bölünür (<see cref="Reading.IsSeparateText"/>).
     /// </summary>
-    private static IEnumerable<TextLine> Split(OcrLine line, double width, double height)
+    private static IEnumerable<(TextLine Line, IReadOnlyList<GameTranslator.Core.OcrWord> Words)> Split(OcrLine line, double width, double height)
     {
         var words = line.Words.ToList();
         if (words.Count == 0) yield break;
@@ -82,16 +141,13 @@ public sealed class WindowsOcrReader : ITextReader
             if (!end && !Reading.IsSeparateText(words[index].BoundingRect.X - (words[index - 1].BoundingRect.X + words[index - 1].BoundingRect.Width), lineHeight, width))
                 continue;
             var part = words.GetRange(start, index - start);
+            var located = part.Select(word => new GameTranslator.Core.OcrWord(word.Text, new TextBox(word.BoundingRect.X / width, word.BoundingRect.Y / height,
+                (word.BoundingRect.X + word.BoundingRect.Width) / width, (word.BoundingRect.Y + word.BoundingRect.Height) / height))).ToList();
             TextBox? box = null;
-            foreach (var word in part)
-            {
-                var r = word.BoundingRect;
-                var wordBox = new TextBox(r.X / width, r.Y / height, (r.X + r.Width) / width, (r.Y + r.Height) / height);
-                box = box?.Union(wordBox) ?? wordBox;
-            }
+            foreach (var word in located) box = box?.Union(word.Box) ?? word.Box;
             // Bölünmeyen satırın metni Windows'un verdiği gibi kalır (boşluksuz yazılan dillerde sözcükler birleşik).
             var text = start == 0 && end ? line.Text : string.Join(' ', part.Select(word => word.Text));
-            yield return new TextLine(text.Trim(), box);
+            yield return (new TextLine(text.Trim(), box), located);
             start = index;
         }
     }

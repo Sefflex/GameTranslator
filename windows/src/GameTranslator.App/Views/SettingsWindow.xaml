@@ -122,6 +122,18 @@
                                   Checked="OnAutoArea" Unchecked="OnAutoArea" />
                         <CheckBox x:Name="UseArea" Content="{t:T 'Use this area'}" Foreground="{DynamicResource textPrimaryBrush}" Margin="0,0,0,12"
                                   Visibility="Collapsed" Checked="OnUseArea" Unchecked="OnUseArea" />
+                        <!-- Ek bölge tuşa basmadan da sürekli okunur (görev, telefon, bildirim); hazır köşe seçimleri (CouchSubs / Nino) -->
+                        <StackPanel x:Name="ExtraLivePanel" Visibility="Collapsed" Margin="0,0,0,12">
+                            <CheckBox x:Name="ExtraLive" Content="{t:T 'Keep reading this area'}" Foreground="{DynamicResource textPrimaryBrush}"
+                                      Checked="OnExtraLive" Unchecked="OnExtraLive" />
+                            <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="{t:T 'While translating, this area is read about once a second. Its translation shows on the TV in a small box over the original text, until the text changes.'}" />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Content="{t:T 'Quest (top right)'}" Tag="Quest" Click="OnExtraPreset" Margin="0,0,8,8" />
+                                <Button Content="{t:T 'Notification (bottom left)'}" Tag="Notification" Click="OnExtraPreset" Margin="0,0,8,8" />
+                                <Button Content="{t:T 'Phone (bottom right)'}" Tag="Phone" Click="OnExtraPreset" Margin="0,0,0,8" />
+                            </WrapPanel>
+                        </StackPanel>
                         <StackPanel x:Name="ExtraTargetPanel" Visibility="Collapsed" Margin="0,0,0,12">
                             <TextBlock Text="{t:T 'Show the result'}" Margin="0,0,0,8" />
                             <Border Style="{StaticResource SegmentGroup}" HorizontalAlignment="Left">

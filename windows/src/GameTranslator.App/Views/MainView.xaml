@@ -117,6 +117,23 @@
                             </StackPanel>
 
                             <!-- Hazır Şablonlar (Presets) -->
+                            <!-- Tek tıkla oyuna göre en iyi okuma: altyazı otomatik + o oyunun ek alanları -->
+                            <Border Background="{DynamicResource accentSoftBrush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{t:T 'Use for GTA 6'}" Tag="Gta6" Click="OnGamePresetClick" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{t:T 'Best reading for GTA 6 in one click'}" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Border Background="{DynamicResource warningBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{t:T 'EXPERIMENTAL'}" FontSize="10.5" FontWeight="Bold" Foreground="Black" />
+                                        </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{t:T 'Subtitles are found automatically; the quest text at the bottom, the hint box at the top left and phone messages are also translated.'}"
+                                                   Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
                             <WrapPanel Margin="0,0,0,6">
                 <Button x:Name="PresetAuto" Content="{t:T 'Automatic (Recommended)'}" Tag="Auto" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" 
                                         ToolTip="{t:T 'The app finds where the subtitles are by itself and ignores menus, hints and on-screen indicators.'}" />
@@ -173,7 +190,7 @@
                                         <Border x:Name="OcrBoxBorder" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="2" Background="{DynamicResource accentSoftBrush}" CornerRadius="4">
                                             <Grid>
                                                 <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#EE000000" CornerRadius="3" Padding="4,1.5" Margin="2" IsHitTestVisible="False">
-                                                    <TextBlock Text="{t:T 'READING AREA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
+                                                    <TextBlock x:Name="OcrBoxLabel" Text="{t:T 'READING AREA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource accentTextBrush}" />
                                                 </Border>
                                                 <!-- Köşe tutamaçları: kutunun çekilerek boyutlandırılabildiği belli olsun -->
                                                 <Border Width="10" Height="10" CornerRadius="2" Background="White" BorderBrush="{DynamicResource accentTextBrush}" BorderThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6" IsHitTestVisible="False" />
@@ -255,6 +272,31 @@
                                     <Slider x:Name="CropRightSlider" Minimum="0.04" Maximum="1.0" Value="0.84" ValueChanged="OnCropSliderChanged" IsMoveToPointEnabled="True" />
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Sürekli okunan ek alanlar (en çok 3): görev yazısı, ipucu kutusu, telefon mesajı, bildirim (CouchSubs / Nino) -->
+                            <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,4,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{t:T 'Also translate other text on screen'}" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource warningBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{t:T 'EXPERIMENTAL'}" FontSize="10.5" FontWeight="Bold" Foreground="Black" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{t:T 'Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.'}"
+                                               Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                    <!-- Hazır alanların ve hazır olmayan (elle seçilmiş) açık alanların kutuları kodda kurulur -->
+                                    <WrapPanel x:Name="ExtraAreaList" />
+                                    <TextBlock x:Name="ExtraAreaFull" Text="{t:T 'Up to 3 areas can be read at once. Turn one off first.'}" Style="{StaticResource HintText}"
+                                               FontSize="12" Foreground="{DynamicResource warningBrush}" Visibility="Collapsed" Margin="0,4,0,0" />
+                                    <!-- Bir ek alanın boyutu ayarlanırken: mavi kutu ve kaydırıcılar o alanı değiştirir -->
+                                    <Border x:Name="ExtraEditBar" Background="{DynamicResource accentSoftBrush}" CornerRadius="6" Padding="10,6" Margin="0,8,0,0" Visibility="Collapsed">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="{t:T 'Done'}" Click="OnExtraEditDone" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="ExtraEditText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource textPrimaryBrush}" FontSize="12.5" Margin="0,0,10,0" />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
 
                         <!-- ========================================================= -->

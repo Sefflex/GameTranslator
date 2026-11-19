@@ -3,7 +3,8 @@
 <!-- GameTranslator OBS katmanı: OBS'de "Tarayıcı kaynağı" olarak eklenir, Türkçe altyazıyı şeffaf zemin üstünde gösterir.
      Görünüm TV uygulamasıyla (tv/webos) aynıdır: aynı ölçüler, aynı yerleşimler (sabit, örtme, üstünde, altında), örtmede
      çeviri oyunun altyazısının alanına sığdırılır, konuşmacı adı renklenir, "temizle" gelince yazı okunacak kadar kalır.
-     Ölçüler 1080p'ye göredir; kaynak 720p ise orantılı küçülür. Mac ve Windows uygulaması bu dosyayı /obs adresinden verir.
+     Sürekli okunan ek alanların (görev yazısı, ipucu kutusu, telefon mesajı) çevirisi de oyundaki yazının üstünü örter;
+     metindeki kumanda tuşları (✕ ○ △ □, R2) PlayStation simgesi olarak çizilir. Ölçüler 1080p'ye göredir; kaynak 720p ise orantılı küçülür. Mac ve Windows uygulaması bu dosyayı /obs adresinden verir.
      Adres parametreleri (ayarları ezer): ?size=48 (yazı boyu, 1080p'de piksel), ?bottom=8 (alttan uzaklık, %), ?bg=60 (zemin koyuluğu, 0-100). -->
 <html lang="tr">
 <head>
@@ -30,11 +31,88 @@
     text-shadow: 0 calc(2 * var(--u)) calc(4 * var(--u)) #000;
     overflow-wrap: anywhere;
   }
+  /* Sürekli okunan ek alanlar ve kumanda tuşları: TV uygulamasıyla (tv/webos/style.css) aynı. */
+#regions {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  pointer-events: none;
+}
+#regions.hidden { display: none; }
+#regions .region {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 2px 9px;
+  border-radius: 6px;
+  /* İngilizce yazı seçilmesin diye örtücü; oyunun kendi kutuları gibi koyu gri, altyazı zemininden bir ton açık. */
+  background: rgb(28, 28, 32);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  white-space: pre-line;
+  word-wrap: break-word;
+  overflow: hidden;
+}
+
+/* Kumanda tuşları: yüz tuşları kendi renginde dairede, omuz tuşları yuvarlak köşeli kutuda; yazı boyuna göre ölçeklenir. */
+.btn {
+  display: inline-block;
+  box-sizing: border-box;
+  vertical-align: -0.15em;
+  margin: 0 0.12em;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow: none;
+}
+.btn-face {
+  width: 1.15em;
+  height: 1.15em;
+  padding-top: 0.12em;
+  border: 0.08em solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 0.95em;
+}
+.btn-face { position: relative; }
+.btn-circle::after, .btn-square::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.5em;
+  height: 0.5em;
+  margin: -0.25em 0 0 -0.25em;
+  box-sizing: border-box;
+  border: 0.1em solid currentColor;
+}
+.btn-circle::after { border-radius: 50%; }
+.btn-square::after { border-radius: 0.06em; }
+.btn-cross { color: #7fb8f0; }
+.btn-circle { color: #ff6f78; }
+.btn-triangle { color: #3fdcb4; }
+.btn-square { color: #f08ce4; }
+.btn-plain { color: #fff; }
+.btn-shoulder, .btn-wide {
+  min-width: 1.6em;
+  padding: 0.12em 0.25em 0.1em;
+  border: 0.08em solid rgba(255, 255, 255, 0.9);
+  border-radius: 0.35em;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.72em;
+}
 </style>
 </head>
 <body>
 <div id="subtitle-cover" class="hidden"></div>
 <div id="subtitle" class="hidden"><span id="subtitle-text"></span></div>
+<div id="regions" class="hidden"></div>
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
@@ -94,22 +172,83 @@
     return speakerMap[key];
   }
 
+  // --- Kumanda tuşları ---
+  // Bilgisayar tuş simgesini görüntüden tanıyıp metne koyar ("Tırmanmak için ✕ basılı tut", "R2"); TV bunları
+  // PlayStation tuşu gibi çizer: yüz tuşları kendi renginde dairede, omuz tuşları yuvarlak köşeli kutuda.
+  var BUTTON = /(✕|×|✖|○|◯|△|□|✜|▦|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|OPTIONS|TOUCHPAD)\b)/g;
+  var FACE = { '✕': 'cross', '×': 'cross', '✖': 'cross', '○': 'circle', '◯': 'circle', '△': 'triangle', '□': 'square' };
+
+  function buttonIcon(token) {
+    var icon = document.createElement('span');
+    var face = FACE[token];
+    if (face) {
+      icon.className = 'btn btn-face btn-' + face;
+      // ○ ve □ yazı tipinde dairenin içinde çok küçük kalıyor: CSS ile çizilir (style.css .btn-circle::after).
+      icon.textContent = { cross: '✕', circle: '', triangle: '△', square: '' }[face];
+    } else if (/^[LR][123]$/.test(token)) {
+      icon.className = 'btn btn-shoulder';
+      icon.textContent = token;
+    } else if (token === 'OPTIONS' || token === 'TOUCHPAD') {
+      icon.className = 'btn btn-wide';
+      icon.textContent = token === 'OPTIONS' ? 'OPTIONS' : '▦';
+    } else {
+      // Yön tuşu, dokunmatik yüzey, harita işareti
+      icon.className = 'btn btn-face btn-plain';
+      icon.textContent = token;
+    }
+    return icon;
+  }
+
+  // Metni tuş simgeleriyle birlikte ekler (yalnız textContent ve öğe kullanılır; metin HTML olarak yorumlanmaz).
+  function appendWithButtons(el, text) {
+    var last = 0, match;
+    BUTTON.lastIndex = 0;
+    while ((match = BUTTON.exec(text)) !== null) {
+      if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
+      el.appendChild(buttonIcon(match[0]));
+      last = BUTTON.lastIndex;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function setTextWithButtons(el, text) {
+    el.textContent = '';
+    appendWithButtons(el, text);
+  }
+
+  // Ek alanda oyunun renkli yazdığı sözcük aynı renkte gösterilir: bilgisayar onu "⁅#rrggbb|metin⁆" diye işaretler.
+  var COLORED = /⁅(#[0-9a-fA-F]{6})\|([^⁆]*)⁆/g;
+  function setColoredText(el, text) {
+    el.textContent = '';
+    var last = 0, match;
+    COLORED.lastIndex = 0;
+    while ((match = COLORED.exec(text)) !== null) {
+      if (match.index > last) appendWithButtons(el, text.slice(last, match.index));
+      var part = document.createElement('span');
+      part.style.color = match[1];
+      appendWithButtons(part, match[2]);
+      el.appendChild(part);
+      last = COLORED.lastIndex;
+    }
+    if (last < text.length) appendWithButtons(el, text.slice(last));
+  }
+
   function setSubtitleText(el, text, paragraphs) {
     el.dir = isRtl(text) ? 'rtl' : 'ltr';
-    if (!speakerColor || paragraphs) { el.textContent = text; return; }
+    if (!speakerColor || paragraphs) { setTextWithButtons(el, text); return; }
     el.textContent = '';
     var last = 0, match;
     SPEAKER.lastIndex = 0;
     while ((match = SPEAKER.exec(text)) !== null) {
       var nameStart = match.index + match[1].length;
-      if (nameStart > last) el.appendChild(document.createTextNode(text.slice(last, nameStart)));
+      if (nameStart > last) appendWithButtons(el, text.slice(last, nameStart));
       var name = document.createElement('span');
       name.style.color = colorForSpeaker(match[2]);
       name.textContent = match[2] + ':';
       el.appendChild(name);
       last = SPEAKER.lastIndex;
     }
-    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+    if (last < text.length) appendWithButtons(el, text.slice(last));
   }
 
   function showSubtitle(text, duration, box, paragraphs, source, line) {
@@ -287,6 +426,96 @@
     text.style.fontFamily = name ? "'" + name + "', \"Segoe UI\", -apple-system, system-ui, Arial, sans-serif" : '';
   }
 
+  // --- Ek alanlar ---
+  // Bilgisayar altyazının yanında ekranın başka yazılarını da (görev yazısı, ipucu kutusu, telefon mesajı) sürekli okur ve
+  // her alanın çevirisini "region" olayıyla gönderir: {id, text, box, line}. Çeviri İngilizce yazının tam üstünü örter;
+  // altyazının yazı tipi, rengi ve kalınlığıyla yazılır, Türkçe uzun gelirse sığana kadar küçülür. Zemini altyazınınkinden
+  // bir ton açık gridir. Boş "text" o alanın kutusunu, "region-clear" hepsini kaldırır. Ana altyazıya dokunulmaz.
+
+  var regionBoxes = {};
+  var REGION_PAD = 0.004;
+  var REGION_MIN_FONT = 14;
+  var REGION_MAX_FONT = 56;
+
+  function showRegion(data) {
+    var id = data && typeof data.id === 'string' ? data.id : '';
+    if (!id) return;
+    var box = validBox(data.box);
+    if (!data.text || !box) return hideRegion(id);
+    var el = regionBoxes[id];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'region';
+      $('regions').appendChild(el);
+      regionBoxes[id] = el;
+    }
+    $('regions').className = '';
+    var width = window.innerWidth || 1920;
+    var height = window.innerHeight || 1080;
+    // Altyazının görünüşü: yazı tipi, renk, kalınlık (Ayarlar'daki Altyazı Görünümü).
+    var subtitle = $('subtitle-text');
+    el.style.fontFamily = subtitle.style.fontFamily || '';
+    el.style.color = subtitle.style.color || '#fff';
+    el.style.fontWeight = subtitle.style.fontWeight || '600';
+    setColoredText(el, data.text);
+    el.dir = isRtl(data.text) ? 'rtl' : 'ltr';
+    // Ortalı yazı (alttaki görev satırı) ortalı, köşedeki yazı sola yaslı kalır.
+    var center = (box.left + box.right) / 2;
+    el.style.textAlign = Math.abs(center - 0.5) < 0.12 ? 'center' : (el.dir === 'rtl' ? 'right' : 'left');
+    var left = Math.max(0, box.left - REGION_PAD);
+    var top = Math.max(0, box.top - REGION_PAD);
+    var boxWidth = (Math.min(1, box.right + REGION_PAD) - left) * width;
+    var boxHeight = (Math.min(1, box.bottom + REGION_PAD) - top) * height;
+    var line = typeof data.line === 'number' && data.line > 0 ? data.line * height : boxHeight;
+    var size = Math.max(REGION_MIN_FONT, Math.min(REGION_MAX_FONT, Math.round(line * 0.95)));
+    el.style.top = (top * 100) + '%';
+    el.style.minHeight = Math.round(boxHeight) + 'px';
+    // Oyundaki yazı tek satırsa çeviri de tek satır kalır (görev yazısı, tuş çubuğu): alt satıra geçmez; kutu en çok
+    // %35 genişler (ortalı yazı iki yana, sağdaki yazı sola doğru), o da yetmezse yazı küçülür.
+    var single = data.text.indexOf('\n') < 0 && (box.bottom - box.top) * height < line * 1.6;
+    var boxLeft = left * width;
+    if (single) {
+      var grown = Math.min(width - 4, boxWidth * 1.35);
+      var start = Math.abs(center - 0.5) < 0.12 ? boxLeft - (grown - boxWidth) / 2
+        : center > 0.5 ? boxLeft - (grown - boxWidth) : boxLeft;
+      start = Math.max(2, Math.min(width - grown - 2, start));
+      el.style.whiteSpace = 'nowrap';
+      el.style.left = (start / width * 100) + '%';
+      el.style.width = Math.round(grown) + 'px';
+      el.style.fontSize = size + 'px';
+      while (el.scrollWidth > el.clientWidth + 1 && size > REGION_MIN_FONT) {
+        size -= 1;
+        el.style.fontSize = size + 'px';
+      }
+      return;
+    }
+    el.style.whiteSpace = '';
+    el.style.left = (left * 100) + '%';
+    el.style.width = Math.max(60, Math.round(boxWidth)) + 'px';
+    el.style.fontSize = size + 'px';
+    // Çok satırlı yazı: Türkçe çoğu zaman İngilizceden uzundur; kutu biraz uzayabilir, daha fazlası için yazı küçülür.
+    var limit = Math.max(boxHeight * 1.35, line * 2.4);
+    while (el.scrollHeight > limit && size > REGION_MIN_FONT) {
+      size -= 2;
+      el.style.fontSize = size + 'px';
+    }
+  }
+
+  function hideRegion(id) {
+    var el = regionBoxes[id];
+    if (!el) return;
+    delete regionBoxes[id];
+    $('regions').removeChild(el);
+  }
+
+  function hideRegions() {
+    for (var id in regionBoxes) {
+      if (Object.prototype.hasOwnProperty.call(regionBoxes, id)) $('regions').removeChild(regionBoxes[id]);
+    }
+    regionBoxes = {};
+    $('regions').className = 'hidden';
+  }
+
   window.addEventListener('resize', layout);
   applyStyle({});
   // "obs" parametresi uygulamaya bunun TV olmadığını söyler; "TV bağlı" sayısına katılmaz.
@@ -296,6 +525,8 @@
     try { var d = JSON.parse(e.data); showSubtitle(d.text, d.duration, d.box, d.paragraphs, d.source, d.line); } catch (err) {}
   });
   events.addEventListener('clear', onClear);
+  events.addEventListener('region', function (e) { try { showRegion(JSON.parse(e.data)); } catch (err) {} });
+  events.addEventListener('region-clear', hideRegions);
 })();
 </script>
 </body>

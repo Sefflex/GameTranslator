@@ -244,7 +244,7 @@ public sealed record SubtitleEvent(SubtitleEventKind Kind, string Text = "", int
 /// TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu.
 /// <c>GET /events</c> akışında <c>subtitle</c>, <c>clear</c> ve <c>style</c> olaylarını yayınlar.
 /// </summary>
-public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = null) : ISubtitleSender, IDisposable
+public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = null) : ISubtitleSender, IRegionSender, IDisposable
 {
     private sealed class Client(TcpClient tcp, bool viewer = false)
     {
@@ -477,6 +477,22 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
 
     /// <summary>TV'deki "ekranı çevir" çevirilerini kaldırır (altyazıya dokunmaz).</summary>
     public void ClearScreen() => Broadcast(Frame("screen-clear", new SortedDictionary<string, object>()), subtitle: true);
+
+    /// <summary>
+    /// Sürekli okunan ek alanın çevirisi: <c>region</c> olayı alanın kimliğini (<c>id</c>), çeviriyi (<c>text</c>; boşsa
+    /// kutu kalkar), yazının karedeki yerini (<c>box</c>) ve satır yüksekliğini (<c>line</c>) taşır. TV çeviriyi o yerde
+    /// küçük bir kutuda gösterir; ana altyazıya dokunmaz. Olayı tanımayan eski TV uygulamaları yok sayar (CouchSubs ile aynı).
+    /// </summary>
+    public void SendRegion(string id, string text, TextBox? box, double? lineHeight = null)
+    {
+        var json = new SortedDictionary<string, object> { ["id"] = id, ["text"] = text };
+        if (box is { } b) json["box"] = BoxJson(b);
+        if (lineHeight is { } line) json["line"] = Round(line);
+        Broadcast(Frame("region", json), subtitle: true);
+    }
+
+    /// <summary>Bütün ek alan kutularını kaldırır.</summary>
+    public void ClearRegions() => Broadcast(Frame("region-clear", new SortedDictionary<string, object>()), subtitle: true);
 
     private static SortedDictionary<string, object> BoxJson(TextBox b) => new()
     {

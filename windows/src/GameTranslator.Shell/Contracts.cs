@@ -61,6 +61,10 @@ public sealed record UserSettings
     public ResultTarget ExtraTarget1 { get; init; } = ResultTarget.Tv;
     public ResultTarget ExtraTarget2 { get; init; } = ResultTarget.Tv;
     public ResultTarget ExtraTarget3 { get; init; } = ResultTarget.Tv;
+    /// <summary>Ek bölge tuşa basmadan da sürekli okunur mu (görev yazısı, telefon mesajı, bildirim).</summary>
+    public bool ExtraLive1 { get; init; }
+    public bool ExtraLive2 { get; init; }
+    public bool ExtraLive3 { get; init; }
     /// <summary>Serbest alan çevirisinin (Num 5) sonucu nerede gösterilir.</summary>
     public ResultTarget FreeAreaTarget { get; init; } = ResultTarget.Tv;
     public SubtitleStyle Style { get; init; } = new();
@@ -128,6 +132,57 @@ public sealed record UserSettings
         3 => this with { ExtraTarget3 = target },
         _ => this,
     };
+
+    /// <summary>Ek bölge sürekli okunuyor mu.</summary>
+    public bool ExtraLive(int slot) => slot switch { 1 => ExtraLive1, 2 => ExtraLive2, 3 => ExtraLive3, _ => false };
+
+    public UserSettings WithExtraLive(int slot, bool live) => slot switch
+    {
+        1 => this with { ExtraLive1 = live },
+        2 => this with { ExtraLive2 = live },
+        3 => this with { ExtraLive3 = live },
+        _ => this,
+    };
+
+    /// <summary>Hazır ek alan sürekli okunuyor mu (üç yuvadan birinde açık).</summary>
+    public bool HasExtraPreset(ExtraAreaPreset preset) =>
+        Enumerable.Range(1, ExtraRegionCount).Any(slot => ExtraLive(slot) && ExtraRegion(slot) == preset.Region());
+
+    /// <summary>
+    /// Hazır ek alanı açar ya da kapatır. Açarken boş (sürekli okunmayan) ilk yuva kullanılır; üç yuva da doluysa ayar
+    /// değişmez (<see cref="HasExtraPreset"/> false kalır). Kapatınca yuvanın bölgesi kalır (Num tuşu yine kullanabilir).
+    /// </summary>
+    public UserSettings WithExtraPreset(ExtraAreaPreset preset, bool on)
+    {
+        var region = preset.Region();
+        if (!on)
+        {
+            var result = this;
+            for (var slot = 1; slot <= ExtraRegionCount; slot++)
+                if (result.ExtraRegion(slot) == region) result = result.WithExtraLive(slot, false);
+            return result;
+        }
+        if (HasExtraPreset(preset)) return this;
+        var free = Enumerable.Range(1, ExtraRegionCount).Where(slot => !ExtraLive(slot))
+            .OrderBy(slot => ExtraRegion(slot) == region ? 0 : 1).FirstOrDefault();
+        return free == 0 ? this : WithExtraRegion(free, region).WithExtraLive(free, true);
+    }
+
+    /// <summary>
+    /// GTA 6 için tek tıkla en iyi okuma: altyazının yeri kendiliğinden bulunur, üç ek alan sürekli okunur (alttaki görev
+    /// yazısı, sol üstteki ipucu kutusu, sağ alttaki telefon mesajı).
+    /// </summary>
+    public UserSettings WithGta6Reading() => (this with { AutoRegion = true })
+        .WithExtraRegion(1, ExtraAreaPreset.BottomObjective.Region()).WithExtraLive(1, true)
+        .WithExtraRegion(2, ExtraAreaPreset.HelpBox.Region()).WithExtraLive(2, true)
+        .WithExtraRegion(3, ExtraAreaPreset.PhoneMessage.Region()).WithExtraLive(3, true);
+
+    /// <summary>Sürekli okunan ek bölgeler (açık ve "Sürekli oku" seçili olanlar).</summary>
+    public IReadOnlyList<WatchedArea> WatchedAreas() =>
+        [.. Enumerable.Range(1, ExtraRegionCount)
+            .Where(ExtraLive)
+            .Select(slot => ExtraRegion(slot) is { } region ? new WatchedArea("area" + slot, "Alan " + slot, region) : null)
+            .OfType<WatchedArea>()];
 }
 
 /// <summary>

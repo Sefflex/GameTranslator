@@ -225,6 +225,390 @@
         }
       }
     },
+    "Keep reading this area": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep reading this area"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bölgeyi sürekli oku"
+          }
+        }
+      }
+    },
+    "While translating, this area is read about once a second. Its translation shows on the TV in a small box over the original text, until the text changes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While translating, this area is read about once a second. Its translation shows on the TV in a small box over the original text, until the text changes."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviri sürerken bu bölge saniyede bir okunur. Çevirisi TV'de, İngilizce yazının üstünde küçük bir kutuda yazı değişene kadar durur."
+          }
+        }
+      }
+    },
+    "Quest (top right)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quest (top right)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görev (sağ üst)"
+          }
+        }
+      }
+    },
+    "Notification (bottom left)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification (bottom left)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim (sol alt)"
+          }
+        }
+      }
+    },
+    "Phone (bottom right)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone (bottom right)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefon (sağ alt)"
+          }
+        }
+      }
+    },
+    "EXTRA AREA": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EXTRA AREA"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EK ALAN"
+          }
+        }
+      }
+    },
+    "Also keep reading an extra area": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also keep reading an extra area"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ek bir alanı da sürekli oku"
+          }
+        }
+      }
+    },
+    "For quest text, phone messages and notifications. While translating, this area is read about once a second; its translation shows on the TV in a small box over the original text until the text changes. Needs TV app 1.0.10.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For quest text, phone messages and notifications. While translating, this area is read about once a second; its translation shows on the TV in a small box over the original text until the text changes. Needs TV app 1.0.10."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görev yazısı, telefon mesajı ve bildirimler için. Çeviri sürerken bu alan saniyede bir okunur; çevirisi TV'de İngilizce yazının üstünde küçük bir kutuda, yazı değişene kadar durur. TV uygulaması 1.0.10 gerekir."
+          }
+        }
+      }
+    },
+    "Quest at the bottom (GTA 6)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quest at the bottom (GTA 6)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alttaki görev yazısı (GTA 6)"
+          }
+        }
+      }
+    },
+    "Use for GTA 6": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use for GTA 6"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 için ayarla"
+          }
+        }
+      }
+    },
+    "Best reading for GTA 6 in one click": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best reading for GTA 6 in one click"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tek tıkla GTA 6 için en iyi okuma"
+          }
+        }
+      }
+    },
+    "Subtitles are found automatically; the quest text at the bottom, the hint box at the top left and phone messages are also translated.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles are found automatically; the quest text at the bottom, the hint box at the top left and phone messages are also translated."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altyazının yeri kendiliğinden bulunur; alttaki görev yazısı, sol üstteki ipucu kutusu ve telefon mesajları da çevrilir."
+          }
+        }
+      }
+    },
+    "Also translate other text on screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also translate other text on screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekrandaki başka yazıları da çevir"
+          }
+        }
+      }
+    },
+    "Pick up to 3 areas. While translating, each is read about once a second; its translation shows on the TV in a small box over the original text until the text changes. Needs TV app 1.0.10.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick up to 3 areas. While translating, each is read about once a second; its translation shows on the TV in a small box over the original text until the text changes. Needs TV app 1.0.10."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En çok 3 alan seç. Çeviri sürerken her biri saniyede bir okunur; çevirisi TV'de İngilizce yazının üstünde küçük bir kutuda, yazı değişene kadar durur. TV uygulaması 1.0.10 gerekir."
+          }
+        }
+      }
+    },
+    "Up to 3 areas can be read at once. Turn one off first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 3 areas can be read at once. Turn one off first."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aynı anda en çok 3 alan okunur. Önce birini kapat."
+          }
+        }
+      }
+    },
+    "Quest text at the bottom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quest text at the bottom"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alttaki görev yazısı"
+          }
+        }
+      }
+    },
+    "Hint box (top left)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hint box (top left)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İpucu kutusu (sol üst)"
+          }
+        }
+      }
+    },
+    "Phone messages (bottom right)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone messages (bottom right)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefon mesajları (sağ alt)"
+          }
+        }
+      }
+    },
+    "Area %@ (custom)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area %@ (custom)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alan %@ (özel)"
+          }
+        }
+      }
+    },
+    "EXTRA AREA %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EXTRA AREA %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EK ALAN %@"
+          }
+        }
+      }
+    },
+    "Resize": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resize"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boyut"
+          }
+        }
+      }
+    },
+    "Drag the blue box on the picture or use the sliders to resize this area. Its translation on the TV covers the text inside it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the blue box on the picture or use the sliders to resize this area. Its translation on the TV covers the text inside it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu alanın boyutunu değiştirmek için resimdeki mavi kutuyu sürükle ya da kaydırıcıları kullan. TV'deki çevirisi alanın içindeki yazıyı örter."
+          }
+        }
+      }
+    },
+    "EXPERIMENTAL": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EXPERIMENTAL"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DENEYSEL"
+          }
+        }
+      }
+    },
+    "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.11. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En çok 3 alan seç. Çevirisi TV'de ve OBS'de İngilizce yazının üstünde küçük bir kutuda, kumanda tuşları simgeleriyle görünür. TV uygulaması 1.0.11 gerekir. Bu özellik yeni: bir sorun görürsen alanları kapat. Altyazı çevirisi bundan etkilenmez."
+          }
+        }
+      }
+    },
     "Find the subtitles automatically": {
       "localizations": {
         "en": {
