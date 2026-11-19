@@ -1170,7 +1170,11 @@
   var savedBottom = load('bottom') || load('appBottom');
   if (savedBottom) setBottom(Number(savedBottom));
   showHdmi(hdmiPort);
-  if (!savedPort) autoSelectConsole();
+  // Konsol bulunamazsa panel açık kalır: kullanıcı 1–4 (ya da sol/sağ) ile girişi seçer, seçim kaydedilir.
+  if (!savedPort) autoSelectConsole(function () {
+    setStatus('st-hdmi', hdmiPort + ' (' + t('consoleNotFound') + ')', 'bad');
+    showPanel(true);
+  });
 
   $('app-version').textContent = APP_VERSION;
   renderDiag();

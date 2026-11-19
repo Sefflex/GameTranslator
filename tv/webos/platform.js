@@ -81,8 +81,14 @@
           var consoles = hdmi.filter(function (d) {
             return d.spdSourceDeviceInfo === 'GAME' || /playstation|ps5/i.test((d.label || '') + ' ' + (d.spdProductDescription || ''));
           });
+          // Konsol tanınmadıysa (PS5'te HDMI cihaz bağlantısı kapalıysa ad gelmez) etkin giriş yalnız tekse seçilir:
+          // Apple TV gibi başka bir cihaz da açıksa tahmin edilmez, kullanıcı 1–4 ile seçer.
+          var others = /apple|roku|fire|chromecast|shield|google|android|sound|bar|receiver|stb|cable|uydu/i;
+          var active = hdmi.filter(function (d) {
+            return d.activate && !others.test((d.label || '') + ' ' + (d.spdProductDescription || '') + ' ' + (d.spdVendorName || ''));
+          });
           var pick = consoles.filter(function (d) { return d.activate; })[0] || consoles[0] ||
-            hdmi.filter(function (d) { return d.activate; })[0];
+            (active.length === 1 ? active[0] : null);
           finish(pick ? pick.port : null, pick ? pick.label : null);
         };
         bridge.call('luna://com.webos.service.eim/getAllInputStatus', '{}');
