@@ -38,6 +38,9 @@ class SettingsTab extends StatefulWidget {
 
 class _SettingsTabState extends State<SettingsTab> {
   static const placements = ['cover', 'above', 'below', 'fixed'];
+  static const colors = ['white', 'yellow', 'cyan', 'green', 'orange'];
+  String colorName(String color) => colors.contains(color) ? t('settings.look.color.$color') : '';
+  Map<String, String> fontNames() => {'': t('settings.look.font.standard'), 'quicksand': t('settings.look.font.quicksand')};
   static const edges = ['top', 'bottom', 'left', 'right'];
   static const defaultRegion = {'top': 0.62, 'bottom': 0.97, 'left': 0.14, 'right': 0.86};
 
@@ -121,6 +124,26 @@ class _SettingsTabState extends State<SettingsTab> {
       selected: settings?.style['placement'] as String?,
     );
     if (picked != null) setStyle('placement', picked);
+  }
+
+  Future<void> pickColor() async {
+    final picked = await showApplePicker(
+      context,
+      title: t('settings.look.color'),
+      options: {for (final color in colors) color: t('settings.look.color.$color')},
+      selected: settings?.style['textColor'] as String?,
+    );
+    if (picked != null) setStyle('textColor', picked);
+  }
+
+  Future<void> pickFont() async {
+    final picked = await showApplePicker(
+      context,
+      title: t('settings.look.font'),
+      options: fontNames(),
+      selected: settings?.style['font'] as String? ?? '',
+    );
+    if (picked != null) setStyle('font', picked);
   }
 
   Future<void> editGlossary() async {
@@ -281,6 +304,26 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
           GroupFooter(t('settings.packs.footer')),
         ],
+        // ---------------------------------------------------------------- Ortak havuz (İngilizce oyunlar)
+        if (s.sourceLanguage == 'en') ...[
+          Group(
+            inset: 60,
+            children: [
+              Cell(
+                icon: CupertinoIcons.cloud_upload_fill,
+                iconColor: Tokens.accent,
+                title: t('settings.pool'),
+                subtitle: t('settings.pool.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.json['sharePool'] as bool? ?? true,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['sharePool'] = value),
+                ),
+              ),
+            ],
+          ),
+          GroupFooter(t('settings.pool.footer')),
+        ],
         GroupHeader(t('settings.engine.header')),
         Group(
           children: [
@@ -391,13 +434,17 @@ class _SettingsTabState extends State<SettingsTab> {
                 onChanged: (value) => setStyle('fontSize', int.parse(value)),
               ),
             ),
-            _ControlRow(
+            Cell(
               title: t('settings.look.color'),
-              child: _Segmented(
-                value: style['textColor'] as String,
-                items: {'white': t('settings.look.color.white'), 'yellow': t('settings.look.color.yellow')},
-                onChanged: (value) => setStyle('textColor', value),
-              ),
+              value: colorName(style['textColor'] as String? ?? 'white'),
+              chevron: true,
+              onTap: pickColor,
+            ),
+            Cell(
+              title: t('settings.look.font'),
+              value: fontNames()[style['font'] as String? ?? ''] ?? '',
+              chevron: true,
+              onTap: pickFont,
             ),
             Cell(
               title: t('settings.place.title'),
@@ -429,6 +476,15 @@ class _SettingsTabState extends State<SettingsTab> {
             Cell(
               title: t('settings.look.bold'),
               trailing: CupertinoSwitch(value: style['bold'] as bool, activeTrackColor: Tokens.success, onChanged: (value) => setStyle('bold', value)),
+            ),
+            Cell(
+              title: t('settings.look.speaker'),
+              subtitle: t('settings.look.speaker.sub'),
+              trailing: CupertinoSwitch(
+                value: style['speakerColor'] as bool? ?? false,
+                activeTrackColor: Tokens.success,
+                onChanged: (value) => setStyle('speakerColor', value),
+              ),
             ),
             Cell(title: t('settings.test.send'), titleColor: Tokens.accent, onTap: sendTest),
           ],

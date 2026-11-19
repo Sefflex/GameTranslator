@@ -215,3 +215,28 @@ String tvStageText(String stage) {
   if (stage.startsWith('uploading:')) return t('tv.stage.uploading', [stage.substring(10)]);
   return _stages.contains(stage) ? t('tv.stage.$stage') : t('tv.stage.preparing');
 }
+
+/// [a] sürümü [b]'den yeni mi ("1.0.12" > "1.0.9").
+bool isNewerVersion(String a, String b) {
+  List<int> parts(String v) => v.split(RegExp(r'[.-]')).map((p) => int.tryParse(p) ?? 0).toList();
+  final x = parts(a), y = parts(b);
+  for (var i = 0; i < (x.length > y.length ? x.length : y.length); i++) {
+    final l = i < x.length ? x[i] : 0, r = i < y.length ? y[i] : 0;
+    if (l != r) return l > r;
+  }
+  return false;
+}
+
+/// Kayıtlı TV'nin uygulaması telefondaki paketten eskiyse (kurulu, yeni) sürümler; değilse null.
+Future<(String, String)?> tvUpdateAvailable() async {
+  try {
+    final tv = await TvBridge.saved();
+    final installed = tv?.version;
+    if (tv == null || installed == null) return null;
+    final bundled = (await TvBridge.bundled())[tv.kind];
+    if (bundled == null || !isNewerVersion(bundled, installed)) return null;
+    return (installed, bundled);
+  } catch (_) {
+    return null;
+  }
+}

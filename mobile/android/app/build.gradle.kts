@@ -12,6 +12,8 @@ val gamePackAssets: File = layout.buildDirectory.dir("generated/gt-packs").get()
 // İkinci ekran sayfası (/ekran): bilgisayar uygulamasının sunduğu dosyanın kendisi; derlemede kopyalanır (copySecondScreen).
 val secondScreenPage: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/second-screen.html")
 val secondScreenAssets: File = layout.buildDirectory.dir("generated/gt-screen").get().asFile
+// Altyazı fontu (Quicksand Bold, SIL OFL): bilgisayardakiyle aynı dosya; TV style olayındaki fontUrl'den indirir.
+val subtitleFont: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/fonts/Quicksand-Bold.ttf")
 
 android {
     namespace = "com.gametranslator.gametranslator_mobile"
@@ -124,6 +126,7 @@ tasks.named("preBuild") { dependsOn(copyGamePacks) }
 // Telefonun altyazı sunucusu /ekran adresinde bilgisayardakiyle aynı sayfayı verir (assets/second-screen.html).
 val copySecondScreen by tasks.registering(Copy::class) {
     from(secondScreenPage)
+    from(subtitleFont)
     into(secondScreenAssets)
     doFirst { check(secondScreenPage.isFile) { "İkinci ekran sayfası bulunamadı: $secondScreenPage" } }
 }

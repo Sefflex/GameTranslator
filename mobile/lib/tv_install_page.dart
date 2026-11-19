@@ -994,15 +994,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
   }
 }
 
-bool _newer(String a, String b) {
-  List<int> parts(String v) => v.split(RegExp(r'[.-]')).map((p) => int.tryParse(p) ?? 0).toList();
-  final x = parts(a), y = parts(b);
-  for (var i = 0; i < (x.length > y.length ? x.length : y.length); i++) {
-    final l = i < x.length ? x[i] : 0, r = i < y.length ? y[i] : 0;
-    if (l != r) return l > r;
-  }
-  return false;
-}
+bool _newer(String a, String b) => isNewerVersion(a, b);
 
 class _Numbered extends StatelessWidget {
   const _Numbered(this.number, this.text);

@@ -56,6 +56,8 @@ class SubtitlePipeline(
      * bulunursa motora gidilmez ve paketteki metin olduğu gibi gösterilir (sözlük de uygulanmaz).
      */
     @Volatile var packLookup: ((String) -> PackMatch?)? = null
+    /** Pakette bulunmayan, çeviri motoruna giden satır (ortak havuz için; çeviri iş parçacığında çağrılır). */
+    @Volatile var onUnpacked: ((String) -> Unit)? = null
     /** Paketten gösterilen satır (kaynak, paket). */
     var onPackHit: ((String, PackMatch) -> Unit)? = null
     /** Paketten gösterilen satır sayısı. */
@@ -99,6 +101,7 @@ class SubtitlePipeline(
             } catch (error: Exception) {
                 null
             }
+            if (packed == null) try { onUnpacked?.invoke(source.replace('\n', ' ')) } catch (_: Exception) {}
             // İki satırlık altyazı tek cümledir; çevirmene tek satır olarak gider.
             val translated = packed?.text?.trim() ?: try {
                 translator.translate(source.replace('\n', ' '))?.trim()

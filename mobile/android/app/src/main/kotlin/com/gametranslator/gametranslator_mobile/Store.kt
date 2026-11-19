@@ -41,6 +41,8 @@ data class Settings(
     val packsEnabled: Boolean = true,
     /** Arayüz dili: "auto" (telefonun dili) ya da bir tablo kodu ("tr", "en"). */
     val uiLanguage: String = UiText.AUTO,
+    /** Ortak havuz: pakette olmayan İngilizce satırlar yeni paketler için gönderilir (varsayılan açık). */
+    val sharePool: Boolean = true,
 ) {
     /** Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük. */
     fun parsedGlossary(): Glossary {
@@ -63,10 +65,14 @@ data class Settings(
         .put("glossary", glossary)
         .put("packsEnabled", packsEnabled)
         .put("uiLanguage", uiLanguage)
+        .put("sharePool", sharePool)
         .put("style", JSONObject()
             .put("fontSize", style.fontSize).put("bottomPercent", style.bottomPercent).put("placement", style.placement)
             .put("background", style.background).put("bold", style.bold).put("textColor", style.textColor)
-            .put("displayMode", style.displayMode).put("stackPrevious", style.stackPrevious))
+            .put("displayMode", style.displayMode).put("stackPrevious", style.stackPrevious)
+            .put("speakerColor", style.speakerColor).put("font", style.font)
+            .put("regionBackground", style.regionBackground).put("regionScale", style.regionScale)
+            .put("regionColor", style.regionColor))
 
     companion object {
         /**
@@ -95,6 +101,7 @@ data class Settings(
                 glossary = json.optString("glossary", ""),
                 packsEnabled = json.optBoolean("packsEnabled", true),
                 uiLanguage = json.optString("uiLanguage", UiText.AUTO),
+                sharePool = json.optBoolean("sharePool", true),
                 style = SubtitleStyle(
                     fontSize = s?.optInt("fontSize", d.fontSize) ?: d.fontSize,
                     bottomPercent = s?.optInt("bottomPercent", d.bottomPercent) ?: d.bottomPercent,
@@ -103,7 +110,12 @@ data class Settings(
                     bold = s?.optBoolean("bold", d.bold) ?: d.bold,
                     textColor = s?.optString("textColor", d.textColor) ?: d.textColor,
                     displayMode = s?.optString("displayMode", d.displayMode) ?: d.displayMode,
-                    stackPrevious = s?.optBoolean("stackPrevious", d.stackPrevious) ?: d.stackPrevious))
+                    stackPrevious = s?.optBoolean("stackPrevious", d.stackPrevious) ?: d.stackPrevious,
+                    speakerColor = s?.optBoolean("speakerColor", d.speakerColor) ?: d.speakerColor,
+                    font = s?.optString("font", d.font) ?: d.font,
+                    regionBackground = (s?.optInt("regionBackground", d.regionBackground) ?: d.regionBackground).coerceIn(0, 100),
+                    regionScale = (s?.optInt("regionScale", d.regionScale) ?: d.regionScale).coerceIn(70, 150),
+                    regionColor = s?.optString("regionColor", d.regionColor) ?: d.regionColor))
         }
     }
 }

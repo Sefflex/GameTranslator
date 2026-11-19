@@ -26,8 +26,7 @@ export 'flow.dart';
 
 // ---------------------------------------------------------------------------------------------- zemin ve cam
 
-/// Bütün ekranların arkasındaki zemin: koyu taban üstünde yumuşak, renkli ışık lekeleri. Cam yüzeyler bu
-/// ışığı geçirdiği için derinlik duygusu verir. Bulanıklık filtresi kullanılmaz; lekeler geçişli boyanır.
+/// Bütün ekranların arkasındaki zemin: bilgisayar uygulamasındaki gibi düz siyah.
 class GlassBackground extends StatelessWidget {
   const GlassBackground({super.key});
 
@@ -40,22 +39,8 @@ class _BackgroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final area = Offset.zero & size;
-    canvas.drawRect(area, Paint()..color = Tokens.background);
-    void blob(double x, double y, double radius, Color color) {
-      final center = Offset(size.width * x, size.height * y);
-      final r = size.width * radius;
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: center, radius: r)),
-      );
-    }
-
-    blob(0.00, 0.22, 1.00, const Color(0x660A84FF)); // mavi, sol üst
-    blob(1.05, 0.50, 0.90, const Color(0x4D5E5CE6)); // çivit, sağ orta
-    blob(0.25, 1.00, 0.95, const Color(0x4032ADE6)); // camgöbeği, sol alt
-    blob(0.95, 0.05, 0.60, const Color(0x33BF5AF2)); // mor, sağ üst
+    canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.background);
+    // Bilgisayardaki gibi düz siyah zemin (renkli ışık lekeleri yok).
   }
 
   @override

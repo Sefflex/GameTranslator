@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.gametranslator.gametranslator_mobile.core.GamePackLibrary
+import com.gametranslator.gametranslator_mobile.core.LinePool
 import com.gametranslator.gametranslator_mobile.core.Glossary
 import com.gametranslator.gametranslator_mobile.core.GlossaryTranslator
 import com.gametranslator.gametranslator_mobile.core.HttpPackServer
@@ -97,6 +98,10 @@ object Engine : Native.SessionListener {
     private val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-control").also { controlThread = it } }
     private val reader = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-reader") }
     private val translating = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-translate") }
+    /** Ortak havuzun gönderimleri (ağ; okumayı ve çeviriyi bekletmez). */
+    private val pooling = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "gt-pool").apply { isDaemon = true } }
+    @Volatile private var pool: LinePool? = null
+    private var poolFlush: ScheduledFuture<*>? = null
 
     private val logs = ArrayDeque<String>()
     private val notifyPending = AtomicBoolean(false)
@@ -297,6 +302,7 @@ object Engine : Native.SessionListener {
             if (server.overlayPage == null) server.overlayPage = runCatching { app.assets.open("obs-overlay.html").use { it.readBytes() } }.getOrNull()
             // TV uygulaması kurulamayan TV'ler için ikinci ekran: tablette ya da başka telefonda http://telefon:8787/ekran
             if (server.screenPage == null) server.screenPage = runCatching { app.assets.open("second-screen.html").use { it.readBytes() } }.getOrNull()
+            if (server.fontFile == null) server.fontFile = runCatching { app.assets.open("Quicksand-Bold.ttf").use { it.readBytes() } }.getOrNull()
             val port = server.start()
             server.active = true
             watchForOtherServer()
@@ -316,6 +322,9 @@ object Engine : Native.SessionListener {
             running = false
             retry?.cancel(false)
             retry = null
+            poolFlush?.cancel(false)
+            poolFlush = null
+            pool?.let { pending -> pooling.execute { pending.flush() } }
             closeSession()
             pipeline?.reset()
             pipeline = null
@@ -338,6 +347,7 @@ object Engine : Native.SessionListener {
             settings = now
             if (!running) return@onControl
             if (now.style != before.style) server.sendStyle(now.style)
+            if (now.sharePool != before.sharePool) pool?.setEnabled(now.sharePool)
             if (now.engine != before.engine || now.deepLKey != before.deepLKey || now.sourceLanguage != before.sourceLanguage
                 || now.targetLanguage != before.targetLanguage || now.glossary != before.glossary
                 || now.packsEnabled != before.packsEnabled) buildPipeline()
@@ -409,11 +419,23 @@ object Engine : Native.SessionListener {
                 log(2, "paket (${match.packId}): \"${source.replace('\n', ' ')}\"")
             }
         }
+        // Ortak havuz: pakette olmayan İngilizce satırlar yeni paketler için biriktirilir, beş dakikada bir gönderilir.
+        if (app != null && s.sourceLanguage == "en") {
+            val shared = pool ?: LinePool(java.io.File(app.filesDir, "pool.json"), "GameTranslator ${appVersion(app)}", enabled = s.sharePool)
+                .also { pool = it }
+            shared.setEnabled(s.sharePool)
+            built.onUnpacked = { line -> shared.offer(line) }
+            if (poolFlush == null) poolFlush = pooling.scheduleWithFixedDelay({ runCatching { shared.flush() } },
+                LinePool.FLUSH_INTERVAL_MS, LinePool.FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        }
         built.onReadText = { text -> if (text != lastRead) { lastRead = text; notifyChanged() } }
         scheduler.reset()
         if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         pipeline = built
     }
+
+    private fun appVersion(app: Context): String =
+        runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
 
     // --- Oyun paketleri ---
 

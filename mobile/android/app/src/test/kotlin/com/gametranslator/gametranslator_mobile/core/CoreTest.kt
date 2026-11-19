@@ -263,8 +263,27 @@ class SubtitleServerTest {
             "event: subtitle\ndata: {\"at\":5,\"box\":{\"bottom\":0.9,\"left\":0.2,\"right\":0.8,\"top\":0.8},\"duration\":15000,\"replace\":true,\"source\":{\"bottom\":0.9,\"left\":0.2,\"right\":0.8,\"top\":0.8},\"text\":\"Çok \\\"iyi\\\"\\nşey\"}\n\n",
             SubtitleServer.subtitleFrame("Çok \"iyi\"\nşey", 15000, TextBox(0.2, 0.8, 0.8, 0.9), true, 5))
         assertEquals(
-            "event: style\ndata: {\"background\":72,\"bold\":false,\"bottomPercent\":7,\"displayMode\":\"inApp\",\"fontSize\":46,\"placement\":\"cover\",\"stackPrevious\":true,\"textColor\":\"white\"}\n\n",
+            "event: style\ndata: {\"background\":0,\"bold\":false,\"bottomPercent\":7,\"color\":\"#FFFFFF\",\"displayMode\":\"inApp\",\"fontFamily\":\"\",\"fontSize\":46,\"fontUrl\":\"\",\"placement\":\"cover\",\"regionBackground\":100,\"regionColor\":\"\",\"regionScale\":100,\"speakerColor\":\"\",\"speakerColors\":[],\"stackPrevious\":false,\"textColor\":\"white\"}\n\n",
             SubtitleServer.styleFrame(SubtitleStyle()))
+    }
+
+    @Test
+    fun styleCarriesFontSpeakerColorsAndRegionLook() {
+        val frame = SubtitleServer.styleFrame(SubtitleStyle(placement = "fixed", textColor = "yellow", speakerColor = true,
+            font = "quicksand", regionBackground = 40, regionScale = 200, regionColor = "white"), "/font/abc.ttf")
+        assertTrue(frame.contains("\"background\":72"))
+        assertTrue(frame.contains("\"color\":\"#FFE600\""))
+        assertTrue(frame.contains("\"fontFamily\":\"Quicksand\""))
+        assertTrue(frame.contains("\"fontUrl\":\"/font/abc.ttf\""))
+        // Yazı sarıyken konuşmacı renkleri sarıyı içermez; ilki açık mavi
+        assertTrue(frame.contains("\"speakerColor\":\"#64D2FF\""))
+        assertTrue(!frame.contains("#FFD60A"))
+        assertTrue(frame.contains("\"regionBackground\":40"))
+        assertTrue(frame.contains("\"regionScale\":150"))
+        assertTrue(frame.contains("\"regionColor\":\"#FFFFFF\""))
+        assertTrue(frame.contains("\"stackPrevious\":true"))
+        assertEquals("event: region\ndata: {\"box\":{\"bottom\":0.9,\"left\":0.7,\"right\":0.95,\"top\":0.8},\"id\":\"extra2\",\"line\":0.03,\"text\":\"Aç ✕\"}\n\n",
+            SubtitleServer.regionFrame("extra2", "Aç ✕", TextBox(0.7, 0.8, 0.95, 0.9), 0.03))
     }
 
     @Test

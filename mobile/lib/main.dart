@@ -36,31 +36,34 @@ Future<void> loadLanguages() async {
 /// Apple'ın tasarım dili (iOS, koyu görünüm, Liquid Glass): sistem renkleri, cam yüzeyler, büyük başlıklar.
 /// Renk değerleri iOS'un koyu görünümdeki sistem renkleridir.
 class Tokens {
-  /// Zeminin taban rengi; ışık lekeleri [GlassBackground] ile bunun üstüne çizilir.
-  static const background = Color(0xFF05070D);
+  // Bilgisayar uygulamasının koyu teması (windows/.../Theme/ThemeManager.cs) ile aynı renkler: düz siyah zemin,
+  // düz koyu gri kartlar, sakin mavi vurgu. Telefon ve bilgisayar aynı uygulama gibi görünsün.
 
-  /// Cam yüzey: zemini gösteren yarı saydam beyaz. Kartlarda düz renk yerine [glassFill] kullanılır.
-  static const surface = Color(0x1AFFFFFF);
-  static const surfaceHigh = Color(0x29FFFFFF);
+  /// Zemin: düz siyah (bilgisayardaki "background").
+  static const background = Color(0xFF000000);
 
-  /// Camın kenarı ve satır ayraçları (iOS'ta "separator").
-  static const border = Color(0x2EFFFFFF);
-  static const separator = Color(0x24FFFFFF);
+  /// Kart yüzeyi ("card") ve ikincil yüzey ("cardStrong": ikincil düğme, rozet, seçili satır).
+  static const surface = Color(0xFF1C1C1E);
+  static const surfaceHigh = Color(0xFF2C2C2E);
 
-  /// Camın içine gömülü alanlar (metin kutuları, kaydırmalı seçiciler).
-  static const inset = Color(0x33000000);
+  /// Kart kenarı ("border") ve satır ayraçları ("hairline").
+  static const border = Color(0xFF2C2C2E);
+  static const separator = Color(0xFF2C2C2E);
+
+  /// İçe gömük alanlar ("well": metin kutuları, önizleme, kaydırmalı seçiciler).
+  static const inset = Color(0xFF111112);
 
   /// Açılır pencereler ve menüler: altındaki yazıyla karışmasın diye neredeyse opak koyu cam.
   static const sheet = Color(0xF21C1C1E);
 
   /// iOS "label" ve "secondaryLabel".
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0x99EBEBF5);
+  static const textPrimary = Color(0xFFF5F5F7);
+  static const textSecondary = Color(0xFFA1A1A6);
 
-  /// iOS sistem renkleri (koyu görünüm).
-  static const accent = Color(0xFF0A84FF);
-  static const accentText = Color(0xFF0A84FF);
-  static const accentSoft = Color(0x400A84FF);
+  /// Vurgu ve sistem renkleri (bilgisayardakiyle aynı).
+  static const accent = Color(0xFF0071E3);
+  static const accentText = Color(0xFF2997FF);
+  static const accentSoft = Color(0x330071E3);
   static const glow = Color(0xFF64D2FF);
   static const success = Color(0xFF30D158);
   static const warning = Color(0xFFFF9F0A);
@@ -70,12 +73,8 @@ class Tokens {
   static const teal = Color(0xFF40C8E0);
   static const gray = Color(0xFF8E8E93);
 
-  /// Cam kartların dolgusu: sol üstte ışık alan, sağ alta doğru saydamlaşan beyaz.
-  static const glassFill = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x2BFFFFFF), Color(0x12FFFFFF)],
-  );
+  /// Kartların dolgusu: bilgisayardaki gibi düz koyu gri (geçiş yok).
+  static const glassFill = LinearGradient(colors: [Color(0xFF1C1C1E), Color(0xFF1C1C1E)]);
 }
 
 /// iOS yazı ölçeği (Dynamic Type "Large"). Yazı tipi Inter'dir: SF Pro'ya en yakın açık lisanslı yazı tipi.

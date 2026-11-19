@@ -25,12 +25,39 @@ data class SubtitleStyle(
     val placement: String = "cover",
     val background: Int = 72,
     val bold: Boolean = false,
-    /** white, yellow */
+    /** white, yellow, cyan, green, orange */
     val textColor: String = "white",
     /** inApp, overlay (yalnız Android TV uygulaması kullanır) */
     val displayMode: String = "inApp",
     val stackPrevious: Boolean = true,
+    /** Konuşmacı adı renkli: her konuşmacı kendi rengini alır (TV 1.0.9+). */
+    val speakerColor: Boolean = false,
+    /** "" standart yazı, "quicksand" uygulamaya gömülü GTA 6'ya yakın font (TV 1.0.9+). */
+    val font: String = "",
+    /** Ek alan kutusunun zemininin koyuluğu, yüzde (TV 1.0.12+). */
+    val regionBackground: Int = 100,
+    /** Ek alan yazısının boyu, kutuya göre seçilen boyun yüzdesi (70–150). */
+    val regionScale: Int = 100,
+    /** Ek alan yazısının rengi; "" altyazının rengi. */
+    val regionColor: String = "",
 )
+
+/** Windows'taki SubtitleTextColors / SpeakerColors ile aynı renkler. */
+object SubtitleColors {
+    fun hex(color: String): String = when (color) {
+        "yellow" -> "#FFE600"
+        "cyan" -> "#38BDF8"
+        "green" -> "#10B981"
+        "orange" -> "#FF9F0A"
+        else -> "#FFFFFF"
+    }
+
+    private val speakers = listOf("#FFD60A" to "yellow", "#64D2FF" to "cyan", "#FF9F0A" to "orange", "#30D158" to "green",
+        "#FF7AB6" to null, "#C49BFF" to null)
+
+    /** Yazı rengine karışmayan konuşmacı renkleri; ilki eski tek renkle aynıdır. */
+    fun speakerPalette(textColor: String): List<String> = speakers.filter { it.second != textColor }.map { it.first }
+}
 
 /**
  * TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu. `GET /events` akışında `subtitle`, `clear` ve
@@ -46,6 +73,17 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
      * Verilmediyse adres 404 döner. Sayfa /events akışına "viewer=obs" ile bağlanır; TV sayılmaz.
      */
     @Volatile var screenPage: ByteArray? = null
+
+    /** Uygulamaya gömülü font (Quicksand Bold); TV style olayındaki fontUrl'den yükler. */
+    @Volatile var fontFile: ByteArray? = null
+        set(value) {
+            field = value
+            fontPath = value?.let { data ->
+                val digest = java.security.MessageDigest.getInstance("SHA-1").digest(data)
+                "/font/" + digest.joinToString("") { "%02x".format(it) }.take(12) + ".ttf"
+            } ?: ""
+        }
+    @Volatile private var fontPath: String = ""
 
     companion object {
         const val DEFAULT_PORT = 8787
@@ -92,10 +130,49 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             return frame("subtitle", json.toString())
         }
 
-        internal fun styleFrame(s: SubtitleStyle) = frame("style",
-            "{\"background\":${min(100, max(0, s.background))},\"bold\":${s.bold},\"bottomPercent\":${s.bottomPercent}," +
-                "\"displayMode\":${jsonString(s.displayMode)},\"fontSize\":${s.fontSize},\"placement\":${jsonString(s.placement)}," +
-                "\"stackPrevious\":${s.stackPrevious},\"textColor\":${jsonString(s.textColor)}}")
+        /**
+         * Windows'taki StyleJson ile aynı alanlar. Örtmede çevirinin kendi zemini kapatılır (yalnız örtü kalır), önceki
+         * satır da üstüne yığılmaz. fontUrl: gömülü fontun sunucudaki adresi (yoksa "").
+         */
+        internal fun styleFrame(s: SubtitleStyle, fontUrl: String = ""): String {
+            val cover = s.placement == "cover"
+            val palette = if (s.speakerColor) SubtitleColors.speakerPalette(s.textColor) else emptyList()
+            val family = fontFamily(s.font)
+            val json = StringBuilder("{")
+                .append("\"background\":").append(if (cover) 0 else min(100, max(0, s.background)))
+                .append(",\"bold\":").append(s.bold)
+                .append(",\"bottomPercent\":").append(s.bottomPercent)
+                .append(",\"color\":").append(jsonString(SubtitleColors.hex(s.textColor)))
+                .append(",\"displayMode\":").append(jsonString(s.displayMode))
+                .append(",\"fontFamily\":").append(jsonString(family ?: ""))
+                .append(",\"fontSize\":").append(s.fontSize)
+                .append(",\"fontUrl\":").append(jsonString(if (family == null) "" else fontUrl))
+                .append(",\"placement\":").append(jsonString(s.placement))
+                .append(",\"regionBackground\":").append(min(100, max(0, s.regionBackground)))
+                .append(",\"regionColor\":").append(jsonString(if (s.regionColor.isEmpty()) "" else SubtitleColors.hex(s.regionColor)))
+                .append(",\"regionScale\":").append(min(150, max(70, s.regionScale)))
+                .append(",\"speakerColor\":").append(jsonString(palette.firstOrNull() ?: ""))
+                .append(",\"speakerColors\":[").append(palette.joinToString(",") { jsonString(it) }).append(']')
+                .append(",\"stackPrevious\":").append(s.stackPrevious && !cover)
+                .append(",\"textColor\":").append(jsonString(s.textColor))
+                .append('}')
+            return frame("style", json.toString())
+        }
+
+        /** Ayardaki fontun TV'deki adı; null standart yazı. */
+        internal fun fontFamily(font: String): String? = when (font.trim().lowercase(Locale.ROOT)) {
+            "quicksand" -> "Quicksand"
+            else -> null
+        }
+
+        internal fun regionFrame(id: String, text: String, box: TextBox?, lineHeight: Double?): String {
+            val json = StringBuilder("{")
+            if (box != null) json.append("\"box\":").append(boxJson(box)).append(',')
+            json.append("\"id\":").append(jsonString(id))
+            if (lineHeight != null) json.append(",\"line\":").append(number(lineHeight))
+            json.append(",\"text\":").append(jsonString(text)).append('}')
+            return frame("region", json.toString())
+        }
     }
 
     private class Client(val socket: Socket, val viewer: Boolean) {
@@ -160,8 +237,15 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
 
     fun sendStyle(style: SubtitleStyle) {
         lastStyle = style
-        broadcast(styleFrame(style))
+        broadcast(styleFrame(style, fontPath))
     }
+
+    /** Sürekli okunan ek alanın çevirisi (boş metin: o alanın kutusu kalkar). Ana altyazıya dokunmaz (TV 1.0.11+). */
+    fun sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double? = null) =
+        broadcast(regionFrame(id, text, box, lineHeight))
+
+    /** Bütün ek alan kutularını kaldırır. */
+    fun clearRegions() = broadcast(frame("region-clear", "{}"))
 
     private fun acceptLoop(server: ServerSocket) {
         while (true) {
@@ -185,6 +269,8 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
                 method == "OPTIONS" -> respondAndClose(socket, "204 No Content", "")
                 method == "GET" && path == "/events" -> openStream(socket, target.contains("viewer=obs"))
                 method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", helloBody(active))
+                method == "GET" && fontPath.isNotEmpty() && path == fontPath ->
+                    fontFile?.let { respondFile(socket, it, "font/ttf") } ?: respondAndClose(socket, "404 Not Found", "")
                 method == "GET" && path == "/obs" -> overlayPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
                 method == "GET" && (path == "/ekran" || path == "/screen") ->
                     screenPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
@@ -218,6 +304,13 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
         close(socket)
     }
 
+    private fun respondFile(socket: Socket, data: ByteArray, type: String) {
+        val head = "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: $type\r\n" +
+            "Cache-Control: max-age=31536000\r\nContent-Length: ${data.size}\r\nConnection: close\r\n\r\n"
+        socket.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); write(data); flush() }
+        close(socket)
+    }
+
     private fun respondAndClose(socket: Socket, status: String, body: String) {
         val head = "HTTP/1.1 $status\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
         socket.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); flush() }
@@ -232,7 +325,7 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             .append("Connection: keep-alive\r\n")
             .append("Access-Control-Allow-Origin: *\r\n\r\n")
             .append("retry: 2000\n\n")
-        lastStyle?.let { head.append(styleFrame(it)) }
+        lastStyle?.let { head.append(styleFrame(it, fontPath)) }
         val client = Client(socket, viewer)
         socket.soTimeout = 0
         write(client, head.toString())

@@ -11,6 +11,7 @@ import 'language_section.dart';
 import 'main.dart';
 import 'pc_screen_page.dart';
 import 'screen_page.dart';
+import 'tv_install.dart';
 import 'settings_page.dart';
 import 'tv_install_page.dart';
 import 'ui.dart';
@@ -51,6 +52,19 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   bool get tvStuck => tvWaitingSince != null && DateTime.now().difference(tvWaitingSince!) > tvWaitLimit;
 
+  /// TV uygulamasının yeni sürümü telefonda hazırsa (kurulu, yeni); ana ekranda güncelleme önerilir.
+  (String, String)? tvUpdate;
+
+  Future<void> checkTvUpdate() async {
+    final update = await tvUpdateAvailable();
+    if (mounted) setState(() => tvUpdate = update);
+  }
+
+  Future<void> openTvInstall() async {
+    await Navigator.of(context).push(appleRoute<void>((_) => const TvInstallPage()));
+    checkTvUpdate();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +78,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       });
     });
     loadSettings();
+    checkTvUpdate();
     // Önizleme yalnız görüntü akarken yenilenir. Aynı sayaç, TV bekleme süresi dolunca uyarının değişmesini sağlar.
     previewTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       refreshPreview();
@@ -232,6 +247,22 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           const SizedBox(height: 10),
           const Center(child: Pill(text: 'Xbox · Beta', color: Tokens.warning)),
         ],
+        if (tvUpdate case (final installed, final bundled)) ...[
+          const SizedBox(height: 18),
+          Group(
+            inset: 60,
+            children: [
+              Cell(
+                icon: CupertinoIcons.arrow_down_circle_fill,
+                iconColor: Tokens.warning,
+                title: t('home.tv_update.title'),
+                subtitle: t('home.tv_update.subtitle', [installed, bundled]),
+                chevron: true,
+                onTap: openTvInstall,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 26),
         FlowRow(nodes: nodes),
         // TV'sine uygulama kurulamayanlar için: çeviri telefonun kendi ekranında, TV bağlanmadan da çalışır.
@@ -333,7 +364,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                 title: t('home.install_tv.title'),
                 subtitle: t('home.install_tv.subtitle'),
                 chevron: true,
-                onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const TvInstallPage())),
+                onTap: openTvInstall,
               ),
               Cell(icon: CupertinoIcons.book_fill, iconColor: Tokens.warning, title: t('home.guide'), chevron: true, onTap: () => selectTab(1)),
             ],
