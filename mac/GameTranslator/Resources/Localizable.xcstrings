@@ -705,6 +705,22 @@
         }
       }
     },
+    "Extra area boxes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra area boxes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ek alan kutuları"
+          }
+        }
+      }
+    },
     "Find the subtitles automatically": {
       "localizations": {
         "en": {
