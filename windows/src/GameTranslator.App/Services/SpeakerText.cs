@@ -15,23 +15,24 @@ internal static class SpeakerText
 {
     public static void Show(TextBlock block, string text, SubtitleStyle? style, SpeakerColors speakers, bool paragraphs = false)
     {
+        // Metindeki kumanda tuşları (✕, R2) TV ve OBS'deki gibi simge olarak çizilir.
+        var marks = ButtonInlines.HasMarks(text);
         if (style is not { SpeakerColor: true } || paragraphs)
         {
-            block.Text = text;
+            if (!marks) { block.Text = text; return; }
+            block.Inlines.Clear();
+            ButtonInlines.Append(block.Inlines, text, block.FontSize);
             return;
         }
         var parts = speakers.Split(text, SpeakerColors.Palette(style.TextColor));
-        if (parts.All(p => p.Color is null))
+        if (parts.All(p => p.Color is null) && !marks)
         {
             block.Text = text;
             return;
         }
         block.Inlines.Clear();
         foreach (var (part, color) in parts)
-        {
-            var run = new Run(part);
-            if (color is not null) run.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
-            block.Inlines.Add(run);
-        }
+            ButtonInlines.Append(block.Inlines, part, block.FontSize,
+                color is null ? null : new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)));
     }
 }

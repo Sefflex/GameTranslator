@@ -1357,6 +1357,27 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     private RegionWatcher? regionWatcher;
 
+    /// <summary>Ek alanın çevirisi TV'ye gittiğinde (kimlik, metin, yer, satır yüksekliği); bilgisayardaki pencere de gösterir.</summary>
+    public event Action<string, string, TextBox?, double?>? RegionShown;
+    /// <summary>Ek alan kutuları kalktı.</summary>
+    public event Action? RegionsCleared;
+
+    /// <summary>Ek alanın çevirisini hem TV'ye / OBS'ye hem bilgisayardaki pencereye iletir.</summary>
+    private sealed class RegionFanout(AppController owner) : IRegionSender
+    {
+        public void SendRegion(string id, string text, TextBox? box, double? lineHeight = null)
+        {
+            owner.server.SendRegion(id, text, box, lineHeight);
+            owner.post(() => owner.RegionShown?.Invoke(id, text, box, lineHeight));
+        }
+
+        public void ClearRegions()
+        {
+            owner.server.ClearRegions();
+            owner.post(() => owner.RegionsCleared?.Invoke());
+        }
+    }
+
     /// <summary>
     /// Sürekli okunan ek bölgelerin okuyucusu gerekiyorsa kurulur, gerekmiyorsa kaldırılır (kutuları TV'den kalkar).
     /// Kendi yazı tanıma motoru vardır: aynı motor iki okumayı birden yapamaz, ek bölge okuması altyazıyı bekletmesin.
@@ -1377,7 +1398,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // ("Hold ✕ to climb" → "Tırmanmak için ✕ basılı tut"). Ana altyazının okuyucusu bundan etkilenmez.
             var icons = reader is IIconReader iconReader;
             if (icons) ((IIconReader)reader).ReadsIcons = true;
-            regionWatcher = new RegionWatcher(reader, MakeTranslator(), server) { Log = SubtitleLog.Write, KeepsPrompts = icons, PrefetchesTranslations = true };
+            regionWatcher = new RegionWatcher(reader, MakeTranslator(), new RegionFanout(this)) { Log = SubtitleLog.Write, KeepsPrompts = icons, PrefetchesTranslations = true };
             // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez:
             // altyazı alta kadar uzayınca son satırı görev alanında gri kutuda da gösteriliyordu.
             regionWatcher.SkipLine = text => HasSpeakerLabel(text) ||

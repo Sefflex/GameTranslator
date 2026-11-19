@@ -42,6 +42,11 @@ public partial class ShellWindow : Window
         Action<string, int, GameTranslator.Core.TextBox?> overlayHandler = (text, ms, box) => DesktopSubtitleOverlay.Display(text, ms, controller.Settings.Style, box);
         controller.LiveSubtitleShown += overlayHandler;
         controller.SubtitlesCleared += DesktopSubtitleOverlay.Clear;
+        // Sürekli okunan ek alanlar da bilgisayar ekranında, oyundaki yazının üstünde (TV ve OBS ile aynı görünüm)
+        Action<string, string, GameTranslator.Core.TextBox?, double?> regionHandler = (id, text, box, line) =>
+            DesktopRegionOverlay.Show(id, text, box, line, controller.Settings.Style);
+        controller.RegionShown += regionHandler;
+        controller.RegionsCleared += DesktopRegionOverlay.Clear;
         DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
         DesktopSubtitleOverlay.Initialize();
         Closed += (_, _) =>
@@ -49,7 +54,10 @@ public partial class ShellWindow : Window
             controller.PcResultReady -= PcResultWindow.Display;
             controller.LiveSubtitleShown -= overlayHandler;
             controller.SubtitlesCleared -= DesktopSubtitleOverlay.Clear;
+            controller.RegionShown -= regionHandler;
+            controller.RegionsCleared -= DesktopRegionOverlay.Clear;
             DesktopSubtitleOverlay.Clear();
+            DesktopRegionOverlay.Clear();
             hotkeys?.Dispose();
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             controller.Dispose();

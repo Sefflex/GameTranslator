@@ -117,7 +117,7 @@ public sealed class DesktopSubtitleOverlay : Window
         _ => Cursors.SizeAll,
     };
 
-    private static Rect WorkArea() => _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
+    internal static Rect WorkArea() => _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
         SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
 
     public static void SetTargetMonitor(int left, int top, int width, int height)
@@ -137,7 +137,7 @@ public sealed class DesktopSubtitleOverlay : Window
         set
         {
             _enabled = value;
-            if (!value) Clear();
+            if (!value) { Clear(); DesktopRegionOverlay.Clear(); }
         }
     }
 
