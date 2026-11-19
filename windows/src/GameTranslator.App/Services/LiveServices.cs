@@ -251,7 +251,7 @@ public sealed class LiveServices : IAppServices
         get
         {
             var folder = Path.Combine(AppContext.BaseDirectory, "tv-app");
-            return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.ipk").FirstOrDefault() : null;
+            return Directory.Exists(folder) ? Newest(Directory.EnumerateFiles(folder, "*.ipk")) : null;
         }
     }
 
@@ -304,6 +304,17 @@ public sealed class LiveServices : IAppServices
     private static string DataDirectory(string name) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", name);
 
+    /// <summary>
+    /// Paketlerden adındaki sürümü en yüksek olanı. Klasörde sihirbazın sabit adla aradığı "_1.0.0" kopyası da durur;
+    /// ilk bulunan alınınca uygulama TV paketini 1.0.0 sanıyor, TV'deki eski uygulamayı güncellemeyi hiç önermiyordu.
+    /// </summary>
+    private static string? Newest(IEnumerable<string> files) =>
+        files.OrderByDescending(file => Version.TryParse(
+                (file.EndsWith(".ipk", StringComparison.OrdinalIgnoreCase) ? DevModeInstaller.VersionOfPackage(Path.GetFileName(file)) : TvInstall.Versions.OfBundledFile(file)) ?? "",
+                out var version) ? version : new Version(0, 0))
+             .ThenBy(file => file, StringComparer.Ordinal)
+             .FirstOrDefault();
+
     public BundledTvApp? BundledApp(TvBrand brand)
     {
         var pattern = brand switch { TvBrand.Samsung => "*.wgt", TvBrand.AndroidTv => "*.apk", _ => null };
@@ -312,14 +323,14 @@ public sealed class LiveServices : IAppServices
         string? file = null;
         if (Directory.Exists(folder))
         {
-            file = Directory.EnumerateFiles(folder, pattern).FirstOrDefault();
+            file = Newest(Directory.EnumerateFiles(folder, pattern));
         }
         if (file is null)
         {
             var fallback = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tv", "packages");
             if (Directory.Exists(fallback))
             {
-                file = Directory.EnumerateFiles(fallback, pattern).FirstOrDefault();
+                file = Newest(Directory.EnumerateFiles(fallback, pattern));
             }
         }
         return file is not null && (TvInstall.Versions.OfBundledFile(file) ?? "1.0.0") is { } version ? new BundledTvApp(file, version) : null;
