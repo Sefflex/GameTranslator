@@ -314,6 +314,17 @@
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock x:Name="RegionBackgroundHint" Text="{t:T 'With a see-through background the English text may show through.'}" Style="{StaticResource HintText}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed" />
+                                    <!-- Ek alanlarda tanınan tuş simgelerinin kumandası (Otomatik: kaynağa ya da ekrandaki simgelere göre) -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <TextBlock Text="{t:T 'Controller buttons'}" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" FontSize="12.5" Margin="0,0,10,0" />
+                                        <ComboBox x:Name="ButtonLayoutChoice" SelectionChanged="OnButtonLayout" MinWidth="180">
+                                            <ComboBoxItem Content="{t:T 'Automatic'}" Tag="Auto" />
+                                            <ComboBoxItem Content="{t:T 'PlayStation'}" Tag="PlayStation" />
+                                            <ComboBoxItem Content="{t:T 'Xbox'}" Tag="Xbox" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="{t:T 'The controller whose button icons the game shows in the extra areas. Automatic: Xbox for the Xbox source, PlayStation for PS5 Remote Play, and for capture cards and screen capture it is decided from the icons on screen.'}" />
                                     <TextBlock x:Name="ExtraAreaFull" Text="{t:T 'Up to 3 areas can be read at once. Turn one off first.'}" Style="{StaticResource HintText}"
                                                FontSize="12" Foreground="{DynamicResource warningBrush}" Visibility="Collapsed" Margin="0,4,0,0" />
                                     <!-- Bir ek alanın boyutu ayarlanırken: mavi kutu ve kaydırıcılar o alanı değiştirir -->

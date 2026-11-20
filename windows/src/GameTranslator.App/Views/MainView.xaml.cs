@@ -1066,6 +1066,14 @@ public partial class MainView : UserControl
         UpdateExtraBoxes();
     }
 
+    /// <summary>Ek alanlarda tanınan tuşların kumandası (Otomatik / PlayStation / Xbox).</summary>
+    private void OnButtonLayout(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || ButtonLayoutChoice.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var layout = Enum.Parse<ButtonLayout>(tag);
+        if (controller.Settings.ButtonLayout != layout) controller.Settings = controller.Settings with { ButtonLayout = layout };
+    }
+
     /// <summary>Ek alan görünümü kontrollerini ayara göre doldurur.</summary>
     private void ShowRegionLook()
     {
@@ -1074,6 +1082,8 @@ public partial class MainView : UserControl
         loading = true;
         RegionBackgroundSlider.Value = Math.Clamp(style.RegionBackground, 0, 100);
         RegionScaleSlider.Value = Math.Clamp(style.RegionTextScale, 70, 150);
+        ButtonLayoutChoice.SelectedItem = ButtonLayoutChoice.Items.Cast<ComboBoxItem>()
+            .FirstOrDefault(item => (string)item.Tag == controller.Settings.ButtonLayout.ToString()) ?? ButtonLayoutChoice.Items[0];
         (style.RegionTextColor switch { SubtitleTextColor.White => RegionColorWhite, SubtitleTextColor.Yellow => RegionColorYellow, _ => RegionColorSame }).IsChecked = true;
         loading = was;
         RegionBackgroundLabel.Text = $"%{Math.Round(RegionBackgroundSlider.Value)}";
