@@ -26,14 +26,19 @@ public static class ButtonIcons
     /// çevrilince okuyor ("Press R2 for a Heavy Attack"). Yazılı simge önce böyle aranır: simgenin çerçevesi (daire, kutu)
     /// silinir ki "@" okunmasın, satır okunur ve simgenin yerine düşen sözcük alınır.
     /// </para>
+    /// <para>
+    /// <paramref name="layout"/>: beklenen kumanda (PlayStation / Xbox / Otomatik). Otomatik'te kesin biçimli simgeler
+    /// (dairede "A" harfi, üçgen) kararı besler; belirsiz olanlar (mavi daire içinde X: ✕ mı Ⓧ mi) o ana kadarki karara
+    /// göre okunur. Verilmezse Otomatik ve kararsız sayılır.
+    /// </para>
     public static string? Classify(Frame image, TextBox box, Func<Frame, string?>? readText = null, bool strict = false, TextBox? line = null,
-                                   Func<Frame, IReadOnlyList<OcrWord>>? readWords = null)
+                                   Func<Frame, IReadOnlyList<OcrWord>>? readWords = null, ButtonLayoutVote? layout = null)
     {
         if (Around(image, box) is not { } at) return null;
         Func<int, int, int, int, string?>? readLine = null;
         if (readWords is not null && line is { } lineBox && Around(image, lineBox) is { } lineAt)
             readLine = (x0, y0, x1, y1) => WordAt(lineAt, at.X + x0, at.Y + y0, at.X + x1, at.Y + y1, readWords);
-        return Classify(at.Crop, readText, strict, readLine);
+        return Classify(at.Crop, readText, strict, readLine, layout);
     }
 
     /// <summary>
@@ -84,12 +89,24 @@ public static class ButtonIcons
     internal static Action<string>? Trace;
 
     /// <summary><paramref name="readLine"/>: simgenin (kesitte x0, y0, x1, y1) yerindeki sözcüğü satırın okumasından verir.</summary>
-    public static string? Classify(Frame crop, Func<Frame, string?>? readText = null, bool strict = false, Func<int, int, int, int, string?>? readLine = null)
+    public static string? Classify(Frame crop, Func<Frame, string?>? readText = null, bool strict = false, Func<int, int, int, int, string?>? readLine = null,
+                                   ButtonLayoutVote? layout = null)
     {
-        if (Gray.From(crop, 48) is not { } gray || gray.IconBlob() is not { } blob)
+        var vote = layout ?? new ButtonLayoutVote();
+        var (token, sure) = Decide(crop, readText, strict, readLine, vote);
+        // Yalnız kesin biçimli simge kararı besler: mavi dairedeki X ya da yön tuşu iki ailede de olabilir.
+        if (token is not null && sure && ButtonTokens.FamilyOf(token) is { } family) vote.Add(family);
+        if (token is not null) Trace?.Invoke($"sonuç {token}{(sure ? " (kesin)" : "")} aile {vote.Current}");
+        return token;
+    }
+
+    private static (string? Token, bool Sure) Decide(Frame crop, Func<Frame, string?>? readText, bool strict, Func<int, int, int, int, string?>? readLine,
+                                                     ButtonLayoutVote vote)
+    {
+        if (Gray.From(crop, 48) is not { } gray || (gray.IconBlob() ?? gray.IconBlob(grow: true)) is not { } blob)
         {
             Trace?.Invoke($"leke yok ({crop.Width}x{crop.Height})");
-            return null;
+            return (null, false);
         }
         int w = blob.MaxX - blob.MinX + 1, h = blob.MaxY - blob.MinY + 1;
         var aspect = (double)w / h;
@@ -99,39 +116,88 @@ public static class ButtonIcons
             // Kesit satırın iki katı yüksekliğinde: rozet satır boyunda (kesitin %27–65'i), kareye yakın, kenara değmiyor.
             var relative = (double)h / gray.Height;
             if (relative <= 0.27 || relative >= 0.65 || aspect <= 0.78 || aspect >= 1.28 ||
-                blob.MinX <= 0 || blob.MinY <= 0 || blob.MaxX >= gray.Width - 1 || blob.MaxY >= gray.Height - 1) return null;
+                blob.MinX <= 0 || blob.MinY <= 0 || blob.MaxX >= gray.Width - 1 || blob.MaxY >= gray.Height - 1) return (null, false);
+        }
+        var family = vote.Current;
+        var forced = vote.Setting != ButtonLayout.Auto;
+        // Otomatik'te iki ailenin şablonları da denenir; seçilen ailede öteki ailenin şekilleri aranmaz (Xbox'ta △ yok,
+        // PlayStation'da dairede harf yok).
+        var letters = !(forced && family == ButtonFamily.PlayStation);
+        var symbols = family != ButtonFamily.Xbox;
+        Shape? shape = null;
+        var shaped = false;
+        Shape? ShapeOf()
+        {
+            if (!shaped) { shape = gray.Symbol(blob, letters, symbols); shaped = true; }
+            return shape;
         }
         // Renkli (ör. sarı) daire: düğme değil, haritadaki görev işareti.
         // Önce simgenin yerindeki sözcüğe bakılır: renkli yazılmış ad (GTA 6'da pembe "Donnie") renk denetiminde pembe □
         // sanılıyordu.
-        // Yazılı simge (L2, R1, sol çubuk "L"): önce satırın siyah-beyaz okumasında, simgenin yerine düşen sözcüğe bakılır.
+        // Yazılı simge (L2, R1, LT, sol çubuk "L"): önce satırın siyah-beyaz okumasında, simgenin yerine düşen sözcüğe bakılır.
         if (aspect >= 0.62 && readLine is not null)
         {
             var scale = (double)crop.Height / gray.Height;
             var word = readLine((int)(blob.MinX * scale), (int)(blob.MinY * scale), (int)((blob.MaxX + 1) * scale), (int)((blob.MaxY + 1) * scale));
             Trace?.Invoke($"simgenin yerindeki sözcük: '{word}'");
-            if (Label(word, stick: true) is { } named) return named;
-            // Dolu dairedeki çarpı satır okumasında "X" okunur (GTA 6). "O" okunan ise □ de olabildiği için şekilden bakılır.
-            if (word?.Trim() is "X" or "x" or "×") return "✕";
+            if (Label(word, stick: true, family, vote.LeansXbox) is { } named) return (named, SureName(named, word));
+            var letter = word?.Trim() is "x" or "×" ? 'X' : Letter(word);
+            // Dolu dairedeki çarpı satır okumasında "X" okunur (GTA 6). Xbox'ta aynı daire X tuşudur.
+            if (letter == 'X') return (family == ButtonFamily.Xbox ? ButtonTokens.X : "✕", false);
+            // Dairedeki "A" / "B" / "Y": Xbox yüz tuşu. PlayStation'ın △'ı da "A" okunabildiği için Otomatik'te harf şekli
+            // ya da Xbox rengi doğrulamalı.
+            if (letter is 'A' or 'B' or 'Y' && ButtonTokens.XboxFace(letter.Value) is { } face)
+            {
+                if (family == ButtonFamily.Xbox) return (face, ShapeOf()?.Name == face);
+                if (!forced && (ShapeOf() is { } s && s.Name == face ||
+                                (blob.Saturation > 0.28 && ButtonTokens.XboxFaceByHue(blob.Hue) == face && ShapeOf()?.Name is not ("△" or "○" or "□"))))
+                    return (face, true);
+            }
+            // "O" okunan ise □ de olabildiği için şekilden bakılır.
             // Simgenin yerinde gerçek bir sözcük var: renkli yazılmış ad ("Follow Brian"; ad başka renkte olduğu için yazı
             // tanıma araya boşluk koyuyor) simge değildir.
-            if (word is not null && word.Count(char.IsLetter) >= 2) return null;
+            if (word is not null && word.Count(char.IsLetter) >= 2) return (null, false);
+            // Simgede rakam okundu ("2"): yarısı okunmuş "R2" rozeti; yüz tuşu sembolü değildir (GTA 6'da □ sanılıyordu).
+            if (word is not null && word.Any(char.IsDigit)) return (null, false);
             // Yazı tanıma daire içindeki harfi ("L3", sol çubuk "L") "@" okuyor: yüz tuşu sembolü değildir, şablona sokulmaz
-            // (GoW'daki beyaz "L3" dairesi "□" sanılıyordu).
-            if (word?.Contains('@') == true && blob.Saturation <= 0.28) return null;
+            // (GoW'daki beyaz "L3" dairesi "□" sanılıyordu). Xbox'ın "A" dairesi de "@" okunabilir: harf şekli bakılır.
+            if (word?.Contains('@') == true && blob.Saturation <= 0.28 && !(letters && ShapeOf()?.Name == ButtonTokens.A)) return (null, false);
         }
-        if (blob.Saturation > 0.28)
+        // Xbox'ta koyu dairedeki renkli harf (GTA V: yeşil "A") lekenin küçük bir parçasıdır, ortalama doygunluk düşük kalır.
+        if (blob.Saturation > (family == ButtonFamily.Xbox ? 0.18 : 0.28))
         {
             Trace?.Invoke($"renk tonu {blob.Hue:0}");
+            var round = aspect is > 0.7 and < 1.4;
+            if (family == ButtonFamily.Xbox)
+            {
+                // Xbox'ın yüz tuşları: yeşil A, kırmızı B, mavi X, sarı Y (renkli harf koyu dairede ya da renkli dairede harf).
+                if (round && ShapeOf() is { } s && IsXboxFace(s.Name)) return (s.Name, false);
+                if (round && ButtonTokens.XboxFaceByHue(blob.Hue) is { } byHue) return (byHue, false);
+                if (readText?.Invoke(Padded(crop)) is { } read && Letter(read) is { } c)
+                    return (ButtonTokens.XboxFace(c) ?? ((char)(0x24B6 + c - 'A')).ToString(), false);
+                return ("◆", false);
+            }
             // PlayStation'ın yüz tuşları renklidir: △ yeşil, ○ kırmızı, ✕ mavi, □ pembe. Sarı/turuncu daire düğme değil,
             // haritadaki görev işaretidir (Nino'da her renkli simge işaret sayılıyordu; GoW'daki yeşil △ "◆" oluyordu).
-            if (aspect is > 0.7 and < 1.4 && FaceButtonByHue(blob.Hue) is { } face) return face;
-            if (readText?.Invoke(Padded(crop)) is { } letter && letter.Trim() is { Length: 1 } one && one[0] is >= 'A' and <= 'Z')
-                return ((char)(0x24B6 + one[0] - 'A')).ToString();
-            return "◆";
+            // Otomatik'te önce harf şekline bakılır: Xbox'ın yeşil A'sı ve kırmızı B'si △ ve ○ sanılmasın.
+            // Harf şekli tek başına yetmez (pembe yazı ve sol çubuk simgesi "B"ye benziyor): dairedeki harf de okunmalı.
+            if (!forced && round && ShapeOf() is { Sure: true } letterShape && IsXboxFace(letterShape.Name) &&
+                ButtonTokens.XboxFaceByHue(blob.Hue) == letterShape.Name &&
+                Letter(readText?.Invoke(Padded(crop))) is { } confirm && ButtonTokens.XboxFace(confirm) == letterShape.Name)
+                return (letterShape.Name, true);
+            if (round && FaceButtonByHue(blob.Hue) is { } face) return (face, ShapeOf()?.Name == face);
+            if (readText?.Invoke(Padded(crop)) is { } letterRead && Letter(letterRead) is { } one)
+            {
+                // Sarı dairede "Y": Xbox'ın Y tuşu. PlayStation'da dairedeki A/B/X/Y harfi harita işaretidir.
+                if (!forced && ButtonTokens.XboxFace(one) is { } xbox && ButtonTokens.XboxFaceByHue(blob.Hue) == xbox) return (xbox, true);
+                if (ButtonTokens.XboxFace(one) is not null) return ("◆", false);
+                return (((char)(0x24B6 + one - 'A')).ToString(), false);
+            }
+            return ("◆", false);
         }
-        if (aspect < 0.62) return null;
-        if (gray.Dpad(blob) is { } pad) return pad;
+        if (aspect < 0.62) return (null, false);
+        if (gray.Dpad(blob) is { } pad) return (pad, false);
+        var readLetters = new List<char>();
         // Yazı simgenin kendisinden okunur (sıkı kesit; koyu yazı beyaz kutuda olabilir, ters renkle de denenir).
         if (readText is not null)
         {
@@ -142,14 +208,62 @@ public static class ButtonIcons
             var x1 = (int)Math.Min(crop.Width, (blob.MaxX + 1 + padX) * scale);
             var y1 = (int)Math.Min(crop.Height, (blob.MaxY + 1 + padY) * scale);
             var icon = x1 - x0 >= 4 && y1 - y0 >= 4 ? crop.Crop(x0, y0, x1 - x0, y1 - y0) : crop;
-            var label = Label(readText(Padded(icon))) ?? Label(readText(Padded(Inverted(icon)))) ?? Label(readText(Padded(crop)));
-            if (label is not null) return label;
+            string? read = null;
+            string? Named(string? text)
+            {
+                read = text;
+                Trace?.Invoke($"simge okuması: '{text?.Trim()}'");
+                if (Letter(text) is { } c) readLetters.Add(c);
+                return Label(text, family: family, leanXbox: vote.LeansXbox);
+            }
+            // Son çare: yalnız simgenin içi siyah-beyaz okunur (ince çerçeveli kapsüldeki "RT" çerçeveyle birlikte okunmuyor).
+            var label = Named(readText(Padded(icon))) ?? Named(readText(Padded(Inverted(icon)))) ?? Named(readText(Padded(crop))) ??
+                        Named(readText(Padded(Interior(icon))));
+            if (label is not null) return (label, SureName(label, read));
         }
-        // Dokunmatik yüzey: yazısız, en boyunun ~1,6 katı, içi dikey çizgili.
-        if (aspect > 1.45 && gray.Stripes(blob) >= 4) return "▦";
+        // Dokunmatik yüzey: yazısız, en boyunun ~1,6 katı, içi dikey çizgili (Xbox'ta yoktur).
+        if (symbols && aspect > 1.45 && gray.Stripes(blob) >= 4) return ("▦", true);
         // Yazılı kutu ama yazı okunamadı: daire/kare sembol sanılmasın.
-        if (aspect > 1.15) return null;
-        return gray.Symbol(blob, strict ? 0.5 : 0.45);
+        if (aspect > 1.15) return (null, false);
+        if (ShapeOf() is not { } found || found.Score <= (strict ? 0.5 : 0.45)) return (null, false);
+        return found.Name switch
+        {
+            // Çarpı ile X harfi aynı biçimdedir: aileye göre okunur.
+            "✕" => (family == ButtonFamily.Xbox ? ButtonTokens.X : "✕", false),
+            // Harf şekli tek başına yetmez (sol çubuk simgesi ve yarısı dolu "LT" dairesi "B"ye benziyor): dairedeki harf de
+            // okunmuş olmalı.
+            ButtonTokens.A or ButtonTokens.B or ButtonTokens.Y =>
+                readLetters.Any(c => ButtonTokens.XboxFace(c) == found.Name) ? (found.Name, family != ButtonFamily.Xbox) : (null, false),
+            // View ve Menu yalnız Xbox beklenirken ve satırın içinde aranır: kenarda arka plandaki çizgiler ☰ sanılıyordu.
+            ButtonTokens.View or ButtonTokens.Menu => family == ButtonFamily.Xbox && !strict ? (found.Name, false) : (null, false),
+            _ => (found.Name, found.Sure),
+        };
+    }
+
+    private static bool IsXboxFace(string? token) => token is ButtonTokens.A or ButtonTokens.B or ButtonTokens.X or ButtonTokens.Y;
+
+    /// <summary>Okunan yazı tek bir büyük harf mi ("A", "(B)", "[Y]"); değilse null.</summary>
+    internal static char? Letter(string? read)
+    {
+        if (read is null) return null;
+        var core = read.Trim().Trim('(', ')', '[', ']', '{', '}', '<', '>', '.', ',', ':');
+        return core.Length == 1 && core[0] is >= 'A' and <= 'Z' ? core[0] : null;
+    }
+
+    /// <summary>
+    /// Ad kendi ailesini kesin gösteriyor mu: okunan yazıda gerçekten "LT" / "RS" (Xbox) ya da "L2" / "R1" / OPTIONS
+    /// (PlayStation) yazıyor. Benzer harflerden düzeltilen ad ("RI" → R1, "LB" → L3) kesin sayılmaz.
+    /// </summary>
+    private static bool SureName(string named, string? read)
+    {
+        var text = new string((read ?? "").ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+        return named switch
+        {
+            "LT" or "RT" or "LS" or "RS" => text.Contains(named, StringComparison.Ordinal),
+            "L1" or "L2" or "R1" or "R2" => text.Contains(named, StringComparison.Ordinal),
+            "OPTIONS" => true,
+            _ => false,
+        };
     }
 
     /// <summary>Renk tonundan (0–360) PlayStation yüz tuşu: yeşil △, mavi ✕, pembe □, kırmızı ○; sarı/turuncu düğme değildir.</summary>
@@ -162,23 +276,41 @@ public static class ButtonIcons
         _ => null,
     };
 
-    /// <summary>Simgenin içindeki "L2", "R1", "L3", "OPTIONS" gibi yazı; düğme adı değilse null.</summary>
+    /// <summary>
+    /// Simgenin içindeki "L2", "R1", "L3", "OPTIONS" (PlayStation) ya da "LB", "RT", "LS" (Xbox) gibi yazı; düğme adı
+    /// değilse null. Benzer harfler aileye göre düzeltilir: PlayStation'da "RI" → R1, "LB" → L3; Xbox'ta "RI" → RT,
+    /// "L8" → LB. "LT" / "RT" / "LS" / "RS" her ailede Xbox'tır (PlayStation'da böyle tuş yok).
+    /// </summary>
     /// <param name="stick">Yazı simgenin tam yerinden okundu: tek "L" / "R" sol / sağ çubuktur.</param>
-    internal static string? Label(string? read, bool stick = false)
+    /// <param name="leanXbox">Otomatik'te karar Xbox'a yatıyor: okunan "LB" / "RB" L3 / R3'e çevrilmez.</param>
+    internal static string? Label(string? read, bool stick = false, ButtonFamily family = ButtonFamily.PlayStation, bool leanXbox = false)
     {
         if (read is null) return null;
+        var xbox = family == ButtonFamily.Xbox;
         var text = new string(read.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
-        if (stick && text is "L" or "R") return text;
+        // Xbox oyunları çubuğu "LS" / "RS" yazar; tek "R" orada kesik okunmuş "RT" de olabilir (Starfield).
+        if (stick && text is "L" or "R") return xbox ? null : text;
         if (text.StartsWith("OPTION", StringComparison.Ordinal)) return "OPTIONS";
+        if (xbox && stick && text is "VIEW") return ButtonTokens.View;
+        if (xbox && stick && text is "MENU") return ButtonTokens.Menu;
         if (text.Length == 3 && text[0] is 'C' or 'I') text = text[1..];
-        // Kesite komşu harf karışabilir ("DL2T"): kısa yazının içinde L/R + rakam aranır.
-        if (text.Length is > 2 and <= 5 && System.Text.RegularExpressions.Regex.Match(text, "[LR][123IZ7]") is { Success: true } m) text = m.Value;
+        // Kesite komşu harf karışabilir ("DL2T"): kısa yazının içinde L/R + rakam (Xbox'ta harf) aranır.
+        if (text.Length is > 2 and <= 5 &&
+            System.Text.RegularExpressions.Regex.Match(text, xbox ? "[LR][TBS8]" : "[LR][123IZ7]") is { Success: true } m) text = m.Value;
         if (text.Length != 2 || text[0] is not ('L' or 'R')) return null;
+        // Xbox'ın tetik ve çubuk tuşu adları PlayStation'da yoktur.
+        if (text[1] is 'T' or 'S') return text;
+        if (xbox)
+        {
+            var second = text[1] switch { 'I' or '1' or '7' or 'L' => 'T', 'B' or '8' or '3' => 'B', '5' => 'S', var c => c };
+            var named = $"{text[0]}{second}";
+            if (ButtonTokens.XboxNames.Contains(named)) return named;
+        }
+        if (leanXbox && text[1] is 'B' or '8') return $"{text[0]}B";
         var digit = text[1] switch { 'I' or '7' => '1', 'Z' => '2', 'B' => '3', var c => c };
         var name = $"{text[0]}{digit}";
         return name is "L1" or "L2" or "L3" or "R1" or "R2" or "R3" ? name : null;
     }
-
     /// <summary>Simgenin aranacağı kesit: boşluğun tamamı (dar ise satır yüksekliği kadar genişletilir), satırın 2 katı yükseklik.</summary>
     internal static Frame? CropAround(Frame image, TextBox box) => Around(image, box)?.Crop;
 
@@ -186,6 +318,7 @@ public static class ButtonIcons
     {
         double w = image.Width, h = image.Height;
         var lineHeight = (box.Bottom - box.Top) * h;
+        var half = lineHeight;
         var cy = (box.Top + box.Bottom) / 2 * h;
         double left = box.Left * w, right = box.Right * w;
         var minWidth = lineHeight * 2.0;
@@ -196,9 +329,9 @@ public static class ButtonIcons
             right = cx + minWidth / 2;
         }
         var x0 = (int)Math.Floor(Math.Max(0, left - 2));
-        var y0 = (int)Math.Floor(Math.Max(0, cy - lineHeight));
+        var y0 = (int)Math.Floor(Math.Max(0, cy - half));
         var x1 = (int)Math.Ceiling(Math.Min(w, right + 2));
-        var y1 = (int)Math.Ceiling(Math.Min(h, cy + lineHeight));
+        var y1 = (int)Math.Ceiling(Math.Min(h, cy + half));
         if (x1 - x0 < 6 || y1 - y0 < 6) return null;
         return (image.Crop(x0, y0, x1 - x0, y1 - y0), x0, y0);
     }
@@ -222,6 +355,35 @@ public static class ButtonIcons
             result.Pixels[i * 4 + 3] = 255;
         }
         return result;
+    }
+
+    /// <summary>
+    /// Simgenin yalnız içi: siyah-beyaza çevrilir (parlak yazı siyah), kenardaki çerçeve (daire, kapsül) silinir; içi
+    /// çoğunlukla siyahsa (dolu daire) ters çevrilir.
+    /// </summary>
+    private static Frame Interior(Frame icon)
+    {
+        var bin = Binarized(icon);
+        double cx = bin.Width / 2.0, cy = bin.Height / 2.0, rx = bin.Width * 0.5 * 0.7, ry = bin.Height * 0.5 * 0.7;
+        int inside = 0, dark = 0;
+        for (var y = 0; y < bin.Height; y++)
+            for (var x = 0; x < bin.Width; x++)
+            {
+                double dx = (x - cx) / rx, dy = (y - cy) / ry;
+                if (dx * dx + dy * dy > 1) continue;
+                inside++;
+                if (bin.Pixels[y * bin.Stride + x * 4] == 0) dark++;
+            }
+        var filled = inside > 0 && dark * 2 > inside;
+        for (var y = 0; y < bin.Height; y++)
+            for (var x = 0; x < bin.Width; x++)
+            {
+                double dx = (x - cx) / rx, dy = (y - cy) / ry;
+                var p = y * bin.Stride + x * 4;
+                var v = dx * dx + dy * dy > 1 ? (byte)255 : filled ? (byte)(255 - bin.Pixels[p]) : bin.Pixels[p];
+                bin.Pixels[p] = bin.Pixels[p + 1] = bin.Pixels[p + 2] = v;
+            }
+        return bin;
     }
 
     /// <summary>Renkleri ters çevrilmiş kopya (beyaz kutudaki koyu yazı için).</summary>
@@ -358,10 +520,30 @@ public static class ButtonIcons
         }
 
         /// <summary>Kesitteki simge: yüksekliği kesitin üçte birinden büyük, kareye yakın, ortaya yakın en büyük parlak leke.</summary>
-        public Blob? IconBlob()
+        /// <para>
+        /// <paramref name="grow"/>: parlak alan bir piksel büyütülür. İnce çizgili çerçeve (Starfield'ın "RT" kapsülü, içi boş
+        /// daire) küçültmede kopuk kalıyor, parçaları simge boyuna ulaşmıyordu.
+        /// </para>
+        public Blob? IconBlob(bool grow = false)
         {
             var t = Otsu(luma);
             var mask = luma.Select(v => v > t).ToArray();
+            if (grow)
+            {
+                var grown = (bool[])mask.Clone();
+                for (var y = 0; y < Height; y++)
+                    for (var x = 0; x < Width; x++)
+                    {
+                        if (!mask[y * Width + x]) continue;
+                        for (var dy = -1; dy <= 1; dy++)
+                            for (var dx = -1; dx <= 1; dx++)
+                            {
+                                int nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && ny >= 0 && nx < Width && ny < Height) grown[ny * Width + nx] = true;
+                            }
+                    }
+                mask = grown;
+            }
             Blob? best = null;
             var bestScore = 0.0;
             var stack = new Stack<int>();
@@ -448,17 +630,19 @@ public static class ButtonIcons
 
         /// <summary>
         /// Simgenin içindeki sembol: iç dairede azınlıkta kalan renk (beyaz daire üstünde koyu çarpı ya da koyu zeminde
-        /// beyaz çarpı) ✕ ○ △ □ şablonlarıyla karşılaştırılır. Simgeler iç içe halkalı olabilir: birkaç iç yarıçapta aranır.
+        /// beyaz çarpı) ✕ ○ △ □ (<paramref name="symbols"/>) ve Xbox'ın A B Y harfleri, View ⧉ ve Menu ☰
+        /// (<paramref name="letters"/>) şablonlarıyla karşılaştırılır. Simgeler iç içe halkalı olabilir: birkaç iç
+        /// yarıçapta aranır. Eşik uygulanmaz; çağıran puana bakar.
         /// </summary>
-        public string? Symbol(Blob b, double minimum)
+        public Shape? Symbol(Blob b, bool letters = false, bool symbols = true)
         {
-            (string Name, double Score)? best = null;
+            Shape? best = null;
             foreach (var factor in new[] { 0.74, 0.6, 0.48 })
-                if (SymbolAt(b, factor) is { } found && (best is null || found.Score > best.Value.Score)) best = found;
-            return best is { } result && result.Score > minimum ? result.Name : null;
+                if (SymbolAt(b, factor, letters, symbols) is { } found && (best is null || found.Score > best.Score)) best = found;
+            return best;
         }
 
-        private (string Name, double Score)? SymbolAt(Blob b, double factor)
+        private Shape? SymbolAt(Blob b, double factor, bool letters, bool symbols)
         {
             int w = b.MaxX - b.MinX + 1, h = b.MaxY - b.MinY + 1;
             double cx = (b.MinX + b.MaxX) / 2.0, cy = (b.MinY + b.MaxY) / 2.0;
@@ -493,8 +677,14 @@ public static class ButtonIcons
             }
             // İçinde yan yana iki parça olan işaret ("R3", "L3") yazıdır, sembol değildir: şablonla karşılaştırılmaz.
             // Örnekleme ızgarada tek hücrelik boşluklar bırakır (halka kopuk görünür): parçalar bir hücre büyütülüp sayılır.
-            if (Components(Templates.Grown(grid), n) >= 2)
+            // Alt alta üç yatay çizgi ise Xbox'ın Menu tuşudur (☰).
+            var parts = ComponentBoxes(Templates.Grown(grid), n);
+            // Menu çizgileri birbirine yakın: dört yöne büyütülünce birleşebildiği için yalnız yatayda büyütülmüş ızgarada da
+            // bakılır.
+            if (letters && parts.Count < 3 && IsMenu(ComponentBoxes(Templates.GrownSideways(grid), n), n)) return new Shape(ButtonTokens.Menu, 0.9, true);
+            if (parts.Count >= 2)
             {
+                if (letters && IsMenu(parts, n)) return new Shape(ButtonTokens.Menu, 0.9, true);
                 Trace?.Invoke($"sembol {factor}: birden çok parça (yazı)");
                 return null;
             }
@@ -513,19 +703,49 @@ public static class ButtonIcons
             // dairede her yön eşittir. Köşeleri yuvarlatılmış kare (GTA 6) şablonda daireye benzediği için ○ sanılıyordu.
             var corneriness = Corneriness(marks.Select(m => (m.X - (mx0 + mx1) / 2, m.Y - (my0 + my1) / 2)).ToList());
             Trace?.Invoke($"köşelilik {corneriness:0.00}");
-            (string, double)? best = null;
+            (string Name, double Score)? best = null;
+            double bestSymbol = 0, bestLetter = 0;
             foreach (var (name, template) in Templates.All)
             {
+                var letter = Templates.IsLetter(name);
+                // Çarpı X harfiyle aynıdır: iki ailede de aranır.
+                if (letter ? !letters : !symbols && name != "✕") continue;
                 if (name == "□" && corners < 4) continue;
+                // Harfin içi boşluklu: dolu leke (GTA 6'nın yarısı dolu "LT" dairesi) B sanılmasın diye doluluk da uymalı.
+                if (letter && Math.Abs(Templates.Fill(grid) - Templates.Fill(template)) > 0.25) continue;
                 var score = Templates.Similarity(grid, template);
                 Trace?.Invoke($"sembol {factor} {name} {score:0.00} köşe {corners}");
-                if (best is null || score > best.Value.Item2) best = (name, score);
+                if (letter) bestLetter = Math.Max(bestLetter, score);
+                else bestSymbol = Math.Max(bestSymbol, score);
+                if (best is null || score > best.Value.Score) best = (name, score);
             }
-            if (best is { Item1: "○" } round && corneriness > 1.10) return ("□", round.Item2);
-            if (best is { Item1: "□" } square && corneriness < 1.06) return ("○", square.Item2);
-            return best;
+            if (best is not { } result) return null;
+            if (result.Name == "○" && corneriness > 1.10) result.Name = "□";
+            else if (result.Name == "□" && corneriness < 1.06) result.Name = "○";
+            // Kesin karar: harf, PlayStation şekillerinden belirgin biçimde iyi uyuyor (ya da tersi). Çarpı iki ailede de var.
+            const double margin = 0.06;
+            var sure = result.Name != "✕" && (Templates.IsLetter(result.Name) ? result.Score - bestSymbol >= margin : result.Score - bestLetter >= margin);
+            return new Shape(result.Name, result.Score, sure);
+        }
+
+        /// <summary>Alt alta, eşit aralıklı, en az ızgaranın yarısı genişliğinde üç yatay çizgi: Xbox'ın Menu tuşu (☰).</summary>
+        private static bool IsMenu(IReadOnlyList<(int MinX, int MinY, int MaxX, int MaxY)> parts, int n)
+        {
+            // Örnekleme çizgi kenarında tek satırlık kırıntı bırakabilir: en çok bir ince parça atlanır.
+            if (parts.Count == 4) parts = [.. parts.OrderByDescending(p => (p.MaxX - p.MinX + 1) * (p.MaxY - p.MinY + 1)).Take(3)];
+            if (parts.Count != 3) return false;
+            var sorted = parts.OrderBy(p => p.MinY).ToList();
+            if (sorted.Any(p => p.MaxX - p.MinX + 1 < n * 0.6 || p.MaxY - p.MinY + 1 > n * 0.4)) return false;
+            // Üç çizgi aynı boyda ve hizada (yazının satırları ya da harf parçaları değil).
+            if (sorted.Max(p => p.MaxX - p.MinX) - sorted.Min(p => p.MaxX - p.MinX) > n * 0.2 ||
+                sorted.Max(p => p.MinX) - sorted.Min(p => p.MinX) > n * 0.15) return false;
+            double c0 = (sorted[0].MinY + sorted[0].MaxY) / 2.0, c1 = (sorted[1].MinY + sorted[1].MaxY) / 2.0, c2 = (sorted[2].MinY + sorted[2].MaxY) / 2.0;
+            return Math.Abs((c1 - c0) - (c2 - c1)) <= n * 0.15;
         }
     }
+
+    /// <summary>Şablonla eşleşen şekil: ad, benzerlik (0–1) ve öteki ailenin şekillerinden belirgin biçimde iyi mi.</summary>
+    private sealed record Shape(string Name, double Score, bool Sure);
 
     /// <summary>
     /// Çapraz yönlerdeki en uzak işaretin merkeze uzaklığı / eksen yönlerindeki (sağ, sol, üst, alt) en uzak işaretinki.
@@ -544,16 +764,17 @@ public static class ButtonIcons
         return axis <= 0 ? 1 : diagonal / axis;
     }
 
-    /// <summary>Izgaradaki sekiz yönlü bağlı parça sayısı (tek hücrelik kırıntılar sayılmaz).</summary>
-    private static int Components(bool[] grid, int n)
+    /// <summary>Izgaradaki sekiz yönlü bağlı parçaların kutuları (tek hücrelik kırıntılar sayılmaz).</summary>
+    private static List<(int MinX, int MinY, int MaxX, int MaxY)> ComponentBoxes(bool[] grid, int n)
     {
         var seen = new bool[grid.Length];
-        var count = 0;
+        var boxes = new List<(int, int, int, int)>();
         var stack = new Stack<int>();
         for (var start = 0; start < grid.Length; start++)
         {
             if (!grid[start] || seen[start]) continue;
             var size = 0;
+            int minX = n, minY = n, maxX = 0, maxY = 0;
             seen[start] = true;
             stack.Push(start);
             while (stack.Count > 0)
@@ -561,6 +782,7 @@ public static class ButtonIcons
                 var p = stack.Pop();
                 size++;
                 int x = p % n, y = p / n;
+                minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
                 // Sekiz yönlü: seyrek örneklenen halka ve çapraz çizgiler tek parça kalsın.
                 for (var dy = -1; dy <= 1; dy++)
                     for (var dx = -1; dx <= 1; dx++)
@@ -571,12 +793,12 @@ public static class ButtonIcons
                         if (grid[q] && !seen[q]) { seen[q] = true; stack.Push(q); }
                     }
             }
-            if (size > 2) count++;
+            if (size > 2) boxes.Add((minX, minY, maxX, maxY));
         }
-        return count;
+        return boxes;
     }
 
-    /// <summary>✕ ○ △ □ şablonları (16x16, sembolün kendi kutusuna oranlı çizgi).</summary>
+    /// <summary>✕ ○ △ □ ve Xbox'ın A B Y harfleri ile View ⧉ şablonları (16x16, sembolün kendi kutusuna oranlı çizgi).</summary>
     private static class Templates
     {
         public const int N = 16;
@@ -588,7 +810,37 @@ public static class ButtonIcons
             ("□", Draw((x, y) => x < 0.18 || x > 0.82 || y < 0.18 || y > 0.82)),
             // Tepe üstte; iki yan kenar ve taban.
             ("△", Draw((x, y) => y > 0.82 || Math.Abs(x - (0.5 - y / 2)) < 0.12 || Math.Abs(x - (0.5 + y / 2)) < 0.12)),
+            // A: üçgenin iki kenarı gibi iki bacak, tabanı yok; ortanın altında yatay çizgi. Üçgenden taban ve çizgiyle ayrılır.
+            (ButtonTokens.A, Draw((x, y) => Math.Abs(x - (0.5 - y / 2)) < 0.13 || Math.Abs(x - (0.5 + y / 2)) < 0.13 ||
+                                          (Math.Abs(y - 0.63) < 0.08 && x > 0.5 - y / 2 && x < 0.5 + y / 2))),
+            // B: solda dikey gövde, üstte, ortada ve altta yatay çizgi, sağda iki göbek.
+            (ButtonTokens.B, Draw((x, y) => x < 0.2 || (x < 0.7 && (y < 0.14 || Math.Abs(y - 0.5) < 0.08 || y > 0.86)) ||
+                                          (x >= 0.6 && (Bowl(x, y, 0.25) || Bowl(x, y, 0.75))))),
+            // Y: üstten ortaya inen iki kol ve alta inen gövde.
+            (ButtonTokens.Y, Draw((x, y) => (y < 0.58 && (Math.Abs(x - y * 0.9) < 0.13 || Math.Abs(x - (1 - y * 0.9)) < 0.13)) ||
+                                          (y >= 0.45 && Math.Abs(x - 0.5) < 0.11))),
+            // View: üst üste binen iki kare çerçeve.
+            (ButtonTokens.View, Draw((x, y) => Frame(x, y, 0, 0, 0.66, 0.66) || Frame(x, y, 0.34, 0.34, 1, 1))),
         ];
+
+        /// <summary>Izgaranın dolu hücre oranı.</summary>
+        public static double Fill(bool[] g) => (double)g.Count(v => v) / g.Length;
+
+        /// <summary>Xbox şablonu mu (harf ya da View; PlayStation şekilleriyle yarışır).</summary>
+        public static bool IsLetter(string name) => name is ButtonTokens.A or ButtonTokens.B or ButtonTokens.Y or ButtonTokens.View or ButtonTokens.Menu;
+
+        private static bool Bowl(double x, double y, double cy)
+        {
+            var d = Math.Sqrt(((x - 0.6) / 0.38) * ((x - 0.6) / 0.38) + ((y - cy) / 0.25) * ((y - cy) / 0.25));
+            return Math.Abs(d - 0.82) < 0.2;
+        }
+
+        private static bool Frame(double x, double y, double x0, double y0, double x1, double y1)
+        {
+            const double s = 0.12;
+            var inside = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+            return inside && (x - x0 < s || x1 - x < s || y - y0 < s || y1 - y < s);
+        }
 
         private static bool[] Draw(Func<double, double, bool> f)
         {
@@ -597,6 +849,20 @@ public static class ButtonIcons
                 for (var x = 0; x < N; x++)
                     g[y * N + x] = f((x + 0.5) / N, (y + 0.5) / N);
             return g;
+        }
+
+        /// <summary>Yalnız sağa ve sola bir hücre büyütülmüş ızgara (yatay çizgilerdeki örnekleme boşlukları kapanır).</summary>
+        public static bool[] GrownSideways(bool[] g)
+        {
+            var output = (bool[])g.Clone();
+            for (var y = 0; y < N; y++)
+                for (var x = 0; x < N; x++)
+                {
+                    if (!g[y * N + x]) continue;
+                    if (x + 1 < N) output[y * N + x + 1] = true;
+                    if (x > 0) output[y * N + x - 1] = true;
+                }
+            return output;
         }
 
         public static bool[] Grown(bool[] g)

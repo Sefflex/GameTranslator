@@ -20,6 +20,24 @@ public sealed class WindowsOcrReader : ITextReader, IIconReader
     /// <inheritdoc />
     public IReadOnlyList<ColoredPhrase> LastColored { get; private set; } = [];
 
+    /// <summary>Simgelerin hangi kumandadan olduğu kararı (seçilmişse sabit, Otomatik'te karelerden).</summary>
+    private readonly ButtonLayoutVote layout = new();
+
+    /// <inheritdoc />
+    public ButtonLayout ButtonLayout
+    {
+        get => layout.Setting;
+        set
+        {
+            if (layout.Setting == value) return;
+            layout.Setting = value;
+            layout.Reset();
+        }
+    }
+
+    /// <inheritdoc />
+    public void ResetLayout() => layout.Reset();
+
     private readonly OcrEngine engine;
 
     private WindowsOcrReader(OcrEngine engine) => this.engine = engine;
@@ -92,9 +110,14 @@ public sealed class WindowsOcrReader : ITextReader, IIconReader
         var lines = recognized.Reading.Lines.Select((line, index) =>
         {
             if (line.Box is not { } lineBox) return line;
+            // Düz okunan tuş adları ("Hold LT to aim") Otomatik kararı besler.
+            IconWords.Observe(line.Text, layout);
             var text = IconWords.WithIcons(line.Text, recognized.Words[index], width, height,
-                place => ButtonIcons.Classify(image, place, ReadPlain, line: lineBox, readWords: ReadWords));
-            text = IconWords.WithEdgeIcons(text, lineBox, width, height, place => ButtonIcons.Classify(image, place, ReadPlain, strict: true));
+                place => ButtonIcons.Classify(image, place, ReadPlain, line: lineBox, readWords: ReadWords, layout: layout));
+            text = IconWords.WithEdgeIcons(text, lineBox, width, height, place => ButtonIcons.Classify(image, place, ReadPlain, strict: true,
+                line: lineBox.Union(place), readWords: ReadWords, layout: layout));
+            // Xbox oyununda harf olarak okunan tuşlar ("Press A to jump") işarete çevrilir.
+            text = IconWords.WithXboxLetters(text, layout.Current);
             return text == line.Text ? line : line with { Text = text.Trim() };
         }).ToList();
         return recognized with { Reading = new Reading(lines) };

@@ -159,6 +159,15 @@ public interface IIconReader
 {
     bool ReadsIcons { get; set; }
 
+    /// <summary>
+    /// Beklenen kumanda tuşları (kaynağa göre çözülmüş seçim; bkz. <see cref="ButtonLayoutVote.Resolve"/>). Otomatik'te
+    /// karelerdeki simgelerin biçiminden karar verilir.
+    /// </summary>
+    ButtonLayout ButtonLayout { get => ButtonLayout.Auto; set { } }
+
+    /// <summary>Otomatik kararın unutulması (yeni oturum, başka oyun).</summary>
+    void ResetLayout() { }
+
     /// <summary>Son okumada renkli yazılmış sözcük öbekleri (simge tanıma açıkken; <see cref="ColoredWords"/>).</summary>
     IReadOnlyList<ColoredPhrase> LastColored => [];
 }

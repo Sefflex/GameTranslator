@@ -39,6 +39,9 @@ public static partial class UiPrompts
         ["GET OUT"] = "İn", ["STEAL"] = "Çal", ["HACK"] = "Hackle", ["LOOT"] = "Yağmala", ["COLLECT"] = "Topla",
     };
 
+    /// <summary>Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez).</summary>
+    public static bool IsCommand(string words) => Commands.ContainsKey(words.Trim());
+
     [GeneratedRegex(@"\b([lr])([123])\b")]
     private static partial Regex LowerShoulder();
 
@@ -71,6 +74,9 @@ public static partial class UiPrompts
     {
         var fixedCase = LowerShoulder().Replace(translation, match => match.Groups[1].Value.ToUpperInvariant() + match.Groups[2].Value);
         var tokens = source.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Xbox'ın omuz ve tetik tuşu ("LT") da küçültülebilir ("lt"); yalnız kaynakta geçen ad düzeltilir.
+        foreach (var name in tokens.Select(token => token.Trim('.', ',', ':')).Where(ButtonTokens.XboxNames.Contains).Distinct())
+            fixedCase = Regex.Replace(fixedCase, $@"(?<![\w]){name}(?![\w])", name, RegexOptions.IgnoreCase);
         var have = fixedCase.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         var leading = new List<string>();
         var trailing = new List<string>();

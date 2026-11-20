@@ -237,6 +237,8 @@ public static class ButtonPrompts
         "✕", "×", "⨯", "✖", "○", "◯", "●", "□", "▢", "◻", "■", "△", "▲", "⨂",
         // Görüntüden tanınan simgeler (ButtonIcons): yön tuşu, dokunmatik yüzey, harita işareti.
         "↑", "↓", "←", "→", "✜", "▦", "◆",
+        // Xbox: yüz tuşları, omuz / tetik / çubuk tuşları, View ve Menu.
+        "Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "LS", "RS", "⧉", "☰",
     };
 
     /// <summary>

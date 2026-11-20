@@ -122,9 +122,14 @@ public static partial class IconWords
         // cümlenin ardındaki renkli ad (GTA 6: "Find" + pembe "Donnie", ad okunmamış) pembe □ sanılıyordu.
         var letters = string.Concat(tokens.Where(token => token.Length > 1));
         var bar = letters.Any(char.IsLetter) && letters == letters.ToUpperInvariant();
+        // Büyük rozet (GTA 6 Xbox'ta büyük harfli adın yanındaki "LT" dairesi satırın ~1,8 katı, Starfield'ın "TALK  Ⓐ"
+        // dairesi ~2,5 katı ve biraz açıkta) dar alana sığmıyor: bulunamazsa üç kat yüksek, daha geniş alana bakılır.
+        var grow = line.Bottom - line.Top;
         if (tokens.Length > 0 && !ButtonPrompts.IsIcon(tokens[^1]) && line.Right + span < 1 &&
             (bar || Verbs.Contains(tokens[^1].Trim('.', ',', ':'))) &&
-            classifyStrict(new TextBox(line.Right + span * 0.1, line.Top, line.Right + span, line.Bottom)) is { } after)
+            (classifyStrict(new TextBox(line.Right + span * 0.1, line.Top, line.Right + span, line.Bottom)) ??
+             (line.Right + span * 1.6 < 1 ? classifyStrict(new TextBox(line.Right + span * 0.1, line.Top - grow, line.Right + span * 1.6, line.Bottom + grow)) : null) ??
+             (line.Right + span * 2.2 < 1 ? classifyStrict(new TextBox(line.Right + span * 0.5, line.Top - grow, line.Right + span * 2.2, line.Bottom + grow)) : null)) is { } after)
             result = result + " " + after;
         return result == text ? text : NormalizedIcons(result);
     }
@@ -144,7 +149,8 @@ public static partial class IconWords
         if (core.Length == 0) return word.Length <= 3;
         if (core.Length <= 2 && !core.Any(char.IsLetterOrDigit)) return true;
         if (core.Length == 1 && char.IsUpper(core[0]) && core[0] is not ('I' or 'A')) return true;
-        return ButtonPrompts.IsIcon(core) && core.Length <= 2 && core is not ("L1" or "L2" or "L3" or "R1" or "R2" or "R3");
+        return ButtonPrompts.IsIcon(core) && core.Length <= 2 && core is not ("L1" or "L2" or "L3" or "R1" or "R2" or "R3") &&
+               !ButtonTokens.XboxNames.Contains(core);
     }
 
     /// <summary>
@@ -159,10 +165,72 @@ public static partial class IconWords
         s = Regex.Replace(s, @"(?<![\w])[\(\[]?([LR])([123])[\)\]](?=\s|$)", "$1$2");
         s = Regex.Replace(s, @"(?<![\w])[\(\[]([LR])([123])(?=\s|$)", "$1$2");
         s = Regex.Replace(s, @"(?<![\w])[\(\[]C([12])[\)\]]?(?=\s|$)", "L$1");
-        s = Regex.Replace(s, @"([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ])(?:\s+\1)+", "$1");
-        s = Regex.Replace(s, @"(?<![\w])([LR][123]|OPTIONS|TOUCHPAD)(?:\s+\1)+(?![\w])", "$1");
+        // Xbox'ın omuz ve tetik tuşları köşeli parantezle okunabilir ("[LT]", "(RB)").
+        s = Regex.Replace(s, @"(?<![\w])[\(\[]([LR][BTS])[\)\]](?=\s|$|[.,:])", "$1");
+        s = Regex.Replace(s, @"([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ⧉☰])(?:\s+\1)+", "$1");
+        s = Regex.Replace(s, @"(?<![\w])([LR][123]|[LR][BTS]|OPTIONS|TOUCHPAD)(?:\s+\1)+(?![\w])", "$1");
         return s;
     }
+
+    /// <summary>
+    /// Xbox oyununda yazı tanımanın harf olarak okuduğu yüz tuşları işarete çevrilir: "Press A to jump" → "Press Ⓐ to
+    /// jump", "(B) Back" → "Ⓑ Back", "Hold [X]" → "Hold Ⓧ". Yalnız tuşun yerinde: fiilden sonra ve ardından "to / or /
+    /// and" ya da satır sonu geliyorsa, parantezli harf tuş bağlamındaysa ya da satır harf ve bilinen bir komuttan
+    /// ibaretse ("A Talk", "TALK A"). Cümledeki "A" tanımlığı ("Use A Medkit", "A new day") değişmez. PlayStation'da
+    /// metne dokunulmaz.
+    /// </summary>
+    public static string WithXboxLetters(string line, ButtonFamily family)
+    {
+        if (family != ButtonFamily.Xbox || line.Length == 0) return line;
+        var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var letters = string.Concat(tokens.Where(token => token.Length > 1));
+        var shouting = letters.Any(char.IsLetter) && letters == letters.ToUpperInvariant();
+        var changed = false;
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            var match = XboxLetter().Match(token);
+            if (!match.Success) continue;
+            var face = ButtonTokens.XboxFace(match.Groups["letter"].Value[0])!;
+            var bracketed = match.Groups["open"].Success;
+            string? previous = i > 0 ? tokens[i - 1] : null, next = i + 1 < tokens.Length ? tokens[i + 1] : null;
+            static string Word(string? text) => (text ?? "").Trim('.', ',', '!', '?', ':', ';').ToLowerInvariant();
+            var afterVerb = Verbs.Contains(Word(previous)) &&
+                            (next is null || Word(next) is "to" or "or" or "and" or "+" or "/" || ButtonPrompts.IsIcon(next) || shouting);
+            // "A Talk", "B Back", "TALK A": harf ve bir komut (UiPrompts sözlüğü).
+            var rest = string.Join(' ', tokens.Where((_, k) => k != i)).Trim('.', ',', ':');
+            var command = (i == 0 || i == tokens.Length - 1) && tokens.Length is >= 2 and <= 4 && UiPrompts.IsCommand(rest);
+            var chained = previous is not null && Word(previous) is "or" or "and" or "+" or "/" && i >= 2 && IsXboxGlyph(tokens[i - 2]);
+            if (bracketed ? ButtonContext(previous, next, shouting) || command : afterVerb || command || chained)
+            {
+                tokens[i] = face + match.Groups["tail"].Value;
+                changed = true;
+            }
+        }
+        // Parantezli omuz tuşu ("(LT)") her durumda düzeltilir.
+        return NormalizedIcons(changed ? string.Join(' ', tokens) : line);
+    }
+
+    /// <summary>
+    /// Yazı tanımanın düz okuduğu tuş adları da kararı besler: ipucu satırındaki "LT", "RB" Xbox'ı, "R2", "L1", "OPTIONS"
+    /// PlayStation'ı gösterir (Otomatik'te ilk simgeler mavi dairedeki X gibi belirsiz olabilir). Yalnız tuş çubuğu ya
+    /// da "Hold LT to aim" gibi ipucu satırına bakılır; sıradan cümle oy vermez.
+    /// </summary>
+    public static void Observe(string line, ButtonLayoutVote vote)
+    {
+        if (vote.Setting != ButtonLayout.Auto || !ButtonPrompts.IsPrompt(line)) return;
+        foreach (var raw in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var token = raw.Trim('(', ')', '[', ']', '.', ',', ':');
+            if (token is "LT" or "RT" or "LB" or "RB" or "LS" or "RS") vote.Add(ButtonFamily.Xbox);
+            else if (token is "L1" or "L2" or "R1" or "R2" or "OPTIONS" or "TOUCHPAD") vote.Add(ButtonFamily.PlayStation);
+        }
+    }
+
+    private static bool IsXboxGlyph(string token) => ButtonTokens.FamilyOf(token.TrimEnd('.', ',', ':')) == ButtonFamily.Xbox;
+
+    [GeneratedRegex(@"^(?:(?<open>[\(\[\{<])(?<letter>[ABXY])[\)\]\}>]|(?<letter>[ABXY]))(?<tail>[.,:]?)$")]
+    private static partial Regex XboxLetter();
 
     [GeneratedRegex(@"^[\(\[]?[LRC][0-9DIlZ|][\)\]]?$")]
     private static partial Regex MisreadShoulder();

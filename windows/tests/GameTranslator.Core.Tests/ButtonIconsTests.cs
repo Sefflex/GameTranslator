@@ -73,7 +73,10 @@ public class ButtonIconsTests
     public void ColouredDiscIsAMapMarkerNotAButton()
     {
         Assert.Equal("◆", ButtonIcons.Classify(Icon((_, _) => false, (230, 190, 20))));
-        Assert.Equal("Ⓑ", ButtonIcons.Classify(Icon((_, _) => false, (230, 190, 20)), _ => "B"));
+        // Sarı dairedeki A/B/X harfi PlayStation'da harita işaretidir (Ⓑ artık Xbox'ın kırmızı B tuşu olarak çiziliyor);
+        // başka harf daire içinde harf olarak kalır.
+        Assert.Equal("◆", ButtonIcons.Classify(Icon((_, _) => false, (230, 190, 20)), _ => "B"));
+        Assert.Equal("Ⓚ", ButtonIcons.Classify(Icon((_, _) => false, (230, 190, 20)), _ => "K"));
     }
 
     [Fact]
