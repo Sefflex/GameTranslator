@@ -36,6 +36,8 @@ public final class Engine: @unchecked Sendable {
     private var packGame = ""
     private var runningGame = ""
     private var serverPort = 0
+    /// Ağda bulunan başka GameTranslator sunucusu (açık duran bilgisayar uygulaması); TV ona bağlanmış olabilir.
+    private var otherServer: String?
 
     /// Durum değişince ana iş parçacığında çağrılır (en çok ~10 Hz).
     public var onChanged: (([String: Any]) -> Void)? {
@@ -88,6 +90,8 @@ public final class Engine: @unchecked Sendable {
 
     private let packLock = NSLock()
     private var packs: GamePackLibrary?
+    private var packStore: PackStore?
+    private var packRefreshing = false
 
     private var historyStore: PhoneHistory?
     private let historyLock = NSLock()
@@ -100,14 +104,18 @@ public final class Engine: @unchecked Sendable {
     /// "GameTranslator 1.8.48" gibi; havuza gönderilir.
     public var appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
-    init(store: Store = Store(), filesDirectory: URL? = nil) {
+    public init(store: Store = Store(), filesDirectory: URL? = nil) {
         self.store = store
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         self.filesDirectory = filesDirectory ?? support.appendingPathComponent("GameTranslator", isDirectory: true)
         try? FileManager.default.createDirectory(at: self.filesDirectory, withIntermediateDirectories: true)
         settings = store.settings
-        server.onClientsChanged = { [weak self] _ in self?.notifyChanged() }
+        server.onClientsChanged = { [weak self] count in
+            guard let self else { return }
+            if count > 0 { self.stateLock.withLock { self.otherServer = nil } }
+            self.notifyChanged()
+        }
         RemotePlayLog.observe { [weak self] line in self?.log(2, "remoteplay: \(line)") }
     }
 
@@ -120,7 +128,7 @@ public final class Engine: @unchecked Sendable {
         return stateLock.withLock {
             [
                 "phase": phase, "message": message, "running": running, "tvClients": server.connectedClients,
-                "otherServer": NSNull(), "serverPort": serverPort, "localAddress": address ?? NSNull(),
+                "otherServer": otherServer ?? NSNull(), "serverPort": serverPort, "localAddress": address ?? NSNull(),
                 "lastSource": lastSource, "lastTranslation": lastTranslation, "lastRead": lastRead,
                 "frames": frameCount, "frameWidth": frameWidth, "frameHeight": frameHeight, "translated": translatedCount,
                 "packHits": packHits, "packGame": packGame, "runningGame": runningGame, "nativeAvailable": true,
@@ -221,7 +229,9 @@ public final class Engine: @unchecked Sendable {
             }
             ps5Game = nil
             setPhase("starting")
+            refreshPacks()
             startServer()
+            watchForOtherServer()
             buildPipeline()
             watchRunningGame()
             connect(console, account: account)
@@ -243,10 +253,13 @@ public final class Engine: @unchecked Sendable {
             session = nil
             pipeline?.reset()
             pipeline = nil
+            regionWatcher?.reset()
+            regionWatcher = nil
+            resetAutoRegion()
             server.clearRegions()
             clearSubtitle()
             server.stop()
-            stateLock.withLock { serverPort = 0 }
+            stateLock.withLock { serverPort = 0; otherServer = nil }
             frameLock.withLock { frame = nil }
             setPhase("idle")
         }
@@ -268,6 +281,11 @@ public final class Engine: @unchecked Sendable {
             if now.region != before.region || now.autoRegion != before.autoRegion {
                 readQueue.async { self.scheduler.reset() }
                 pipeline?.reset()
+            }
+            if now.extraAreas != before.extraAreas {
+                // Ek alan değişti: altyazı okuması alanları yeniden süzsün; okuyucu gerekiyorsa kurulur, gerekmiyorsa kalkar.
+                readQueue.async { self.scheduler.reset() }
+                updateRegionWatcher()
             }
         }
     }
@@ -328,6 +346,8 @@ public final class Engine: @unchecked Sendable {
             if await onDevice.prepare() { self.log(2, "cihaz üstü çeviri hazır (Apple Çeviri)") }
             else { self.log(1, "cihaz üstü çeviri modeli yüklü değil; çevrimiçi motor kullanılacak") }
         }
+        // Ek alanlar aynı motorla çevrilir; altyazıya özgü sarmalayıcılar (konuşmacı adı, bölünmüş cümle) uygulanmaz.
+        regionTranslator = engine
         let prefixed = PrefixTranslator(inner: engine)
         let words = s.sourceLanguage == "en" ? EnglishWords.builtIn : nil
         let misspelling = words.map { words in Misspelling(isWord: { words.isWord($0) }) }
@@ -338,6 +358,12 @@ public final class Engine: @unchecked Sendable {
         let translator = ClosureTranslator { text in (try? await continuation.translate(text)) ?? nil }
 
         let built = SubtitlePipeline(translator: translator, sink: sink)
+        // Okuma onarımı ve okumaların birleştirilmesi İngilizce sözcük listesiyle.
+        if let words {
+            built.englishSource = true
+            built.wordCheck = { words.isWord($0) }
+        }
+        built.onRepeatBlocked = { [weak self] line in self?.log(2, "arayüz yazısı: \"\(line)\" yineleniyor, artık çevrilmeyecek") }
         built.onPair = { [weak self] source, translation in
             guard let self else { return }
             self.stateLock.withLock {
@@ -358,6 +384,13 @@ public final class Engine: @unchecked Sendable {
                 return true
             }
             if changed { self.notifyChanged() }
+        }
+        // Ek alanların paketi: önce tuş çubuğu sözlüğü ("OPEN ✕" → "Aç ✕"), sonra oyun paketi (yalnız oyun bilindiğinde).
+        let regionLibrary = s.packsEnabled && turkishExtras ? packLibrary() : nil
+        regionPackLookup = !turkishExtras ? nil : { text in
+            if let prompt = UiPrompts.translate(text) { return PackMatch(prompt) }
+            guard let library = regionLibrary, library.gameKnown else { return nil }
+            return PackTranslation.match(library, text)
         }
         if s.packsEnabled && turkishExtras, let library = packLibrary() {
             DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -401,6 +434,7 @@ public final class Engine: @unchecked Sendable {
         reader = VisionReader(language: s.sourceLanguage)
         readQueue.async { self.scheduler.reset() }
         pipeline = built
+        updateRegionWatcher()
     }
 
     // MARK: - Oyun paketleri
@@ -412,9 +446,50 @@ public final class Engine: @unchecked Sendable {
                 log(1, "uygulamada oyun paketi yok")
                 return nil
             }
-            let library = GamePackLibrary(bundled: { GamePackLibrary.files(in: folder) }, userDirectory: nil)
+            let library = GamePackLibrary(bundled: { GamePackLibrary.files(in: folder) }, userDirectory: remotePacks().folder)
             packs = library
             return library
+        }
+    }
+
+    /// Sunucudan inen paketlerin deposu (uygulamada olanlar inmez: özetleri uygulamadaki dosyalardan hesaplanır).
+    private func remotePacks() -> PackStore {
+        if let packStore { return packStore }
+        let bundled = bundledPacks
+        let created = PackStore(directory: filesDirectory.appendingPathComponent("packs-remote", isDirectory: true), server: HTTPPackServer(),
+                                bundledHashes: {
+            guard let bundled else { return [] }
+            return Set(try FileManager.default.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil)
+                .filter { GamePackLibrary.isPackFile($0.lastPathComponent) }
+                .map { PackStore.sha256(try Data(contentsOf: $0)) })
+        })
+        packStore = created
+        return created
+    }
+
+    /// Haftada bir sunucudaki yeni ve güncellenen paketleri indirir (SHA-256 doğrulanır). Arka planda; değişiklik olduysa
+    /// açık paketler yeniden yüklenir.
+    private func refreshPacks() {
+        guard settings.packsEnabled else { return }
+        let begin = packLock.withLock { () -> Bool in
+            if packRefreshing { return false }
+            packRefreshing = true
+            return true
+        }
+        guard begin else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            defer { self.packLock.withLock { self.packRefreshing = false } }
+            do {
+                let store = self.packLock.withLock { self.remotePacks() }
+                let result = try store.refresh()
+                if !result.skipped { self.log(2, "paket sunucusu: \(result.downloaded.count) indirildi, \(result.removed.count) kaldırıldı") }
+                if !result.downloaded.isEmpty || !result.removed.isEmpty, let library = self.packLock.withLock({ self.packs }) {
+                    library.reload()
+                }
+            } catch {
+                self.log(1, "paket sunucusuna ulaşılamadı: \(error)")
+            }
         }
     }
 
@@ -528,6 +603,7 @@ public final class Engine: @unchecked Sendable {
             lastReadAt = now
             return true
         }
+        offerRegions(image)
         guard go else { return }
         readQueue.async { [weak self] in
             self?.readFrame(image)
@@ -535,13 +611,18 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
-    /// Şerit öğrenilene kadar (otomatik bölge) okunan alan: ekranın alt yarısına yakın, kenarlar hariç. Otomatik altyazı
-    /// bulma (SubtitleFinder) henüz taşınmadı; otomatikte bu geniş alan okunur ve altyazı bloğu içinden seçilir.
-    static let autoStart = Region(top: 0.55, bottom: 0.98, left: 0.08, right: 0.92)
-
+    /// Okuma kuyruğunda çağrılır.
     private func readFrame(_ image: CGImage) {
         guard let current = pipeline else { return }
-        let region = (settings.autoRegion ? Self.autoStart : settings.region).box
+        let auto = settings.autoRegion
+        if auto { findSubtitles(image) }
+        // Otomatikte okunan alan öğrenilen şerittir (henüz öğrenilmediyse ekranın alt yarısına yakın geniş alan).
+        let (learned, band, moved) = autoLock.withLock { () -> (Region?, (top: Double, bottom: Double)?, Bool) in
+            defer { regionMoved = false }
+            return (autoRegion, autoBand, regionMoved)
+        }
+        if moved { scheduler.reset() }
+        let region = (auto ? learned ?? Self.autoStart : settings.region).box
         guard let crop = Frames.crop(image, to: region) else { return }
         let lines: [String]
         let box: TextBox?
@@ -551,13 +632,16 @@ public final class Engine: @unchecked Sendable {
             box = lastBox
         case .read(let deep):
             do {
-                var found = try reader.readLines(crop, deep: deep)
-                // Kumanda ipuçları ve okuma çöpleri altyazı değildir; alandaki menüler yerine altyazı bloğu seçilir.
-                found = found.withoutButtonPrompts().withoutOcrNoise().subtitleBlock(in: region)
-                let placed = found.placed(in: region)
-                lines = placed.lines.map(\.text)
-                box = placed.box
-                scheduler.record(placed.text)
+                // Satırların yeri tüm kareye oranla; kumanda ipuçları altyazı değildir.
+                var found = try reader.readLines(crop, deep: deep).withoutButtonPrompts().placed(in: region).lines
+                // Otomatik algılamada alan sert bir kırpma değildir: şeritteki satırlar ve onlara bitişik satırlar
+                // altyazıdır; şerit henüz öğrenilmediyse ortadan belirgin biçimde uzak satırlar atılır.
+                if auto { found = band.map { SubtitleFinder.grow(found, band: $0) } ?? SubtitleFinder.withoutOffCenterLines(found) }
+                // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
+                found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas)
+                lines = found.map(\.text)
+                box = Reading(lines: found).box
+                scheduler.record(lines.joined(separator: "\n"))
                 lastLines = lines
                 lastBox = box
             } catch {
@@ -566,6 +650,179 @@ public final class Engine: @unchecked Sendable {
             }
         }
         current.onRead(lines, box: box)
+    }
+
+    // MARK: - Otomatik altyazı algılama (SubtitleFinder)
+    // Karenin tamamı ayrı kuyrukta aralıklı okunur (şerit öğrenilene kadar saniyede bir, sonra iki saniyede bir; Windows ve
+    // Android ile aynı). Öğrenilen şerit, "otomatik" açıkken okunan alan olur.
+
+    /// Şerit öğrenilene kadar okunan alan: ekranın alt yarısına yakın, kenarlar hariç.
+    static let autoStart = Region(top: 0.55, bottom: 0.98, left: 0.08, right: 0.92)
+    static let findEvery: TimeInterval = 2
+    static let learnEvery: TimeInterval = 1
+    /// Tam kare okuması bu genişlikten büyükse küçültülür.
+    static let findMaxWidth = 1280
+    /// Okunan alan şeridin bu kadar üstünden ve altından başlar: uzayan altyazının satırları kesilmesin.
+    static let bandMarginTop = 0.08
+    static let bandMarginBottom = 0.10
+
+    private let autoLock = NSLock()
+    private let finder = SubtitleFinder()
+    private let findQueue = DispatchQueue(label: "gt.finder", qos: .utility)
+    private var finding = false
+    private var lastFind: TimeInterval = 0
+    private var findBand: (top: Double, bottom: Double)?
+    private var autoBand: (top: Double, bottom: Double)?
+    private var autoRegion: Region?
+    private var regionMoved = false
+
+    private func resetAutoRegion() {
+        autoLock.withLock {
+            findBand = nil
+            autoBand = nil
+            autoRegion = nil
+            regionMoved = false
+            lastFind = 0
+        }
+    }
+
+    /// Okuma kuyruğundan çağrılır; vakti geldiyse karenin tamamını arka planda okur.
+    private func findSubtitles(_ image: CGImage) {
+        let now = Self.now()
+        let start = autoLock.withLock { () -> Bool in
+            let every = autoRegion == nil ? Self.learnEvery : Self.findEvery
+            guard now - lastFind >= every, !finding else { return false }
+            lastFind = now
+            finding = true
+            return true
+        }
+        guard start else { return }
+        let reader = self.reader
+        findQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.autoLock.withLock { self.finding = false } }
+            let small = image.width > Self.findMaxWidth
+                ? Frames.resized(image, width: Self.findMaxWidth, height: image.height * Self.findMaxWidth / image.width) : image
+            guard let small, let reading = try? reader.recognize(small) else { return }
+            let lines = reading.lines.compactMap { line -> TextLine? in
+                let clean = OcrNoise.clean(line.text)
+                return clean.isEmpty ? nil : TextLine(clean, box: line.box)
+            }
+            self.learnBand(lines, now: Int64(now * 1000))
+        }
+    }
+
+    /// Tam karenin okumasını sınıflar; şerit belirgin biçimde değiştiyse okunan alanı günceller.
+    private func learnBand(_ lines: [TextLine], now: Int64) {
+        _ = finder.classify(lines, now: now)
+        guard let band = finder.band else { return }
+        let changed = autoLock.withLock { () -> Bool in
+            // Şerit her yeni altyazıyla azıcık oynar; okunan alan yalnız belirgin değişince güncellenir.
+            if let old = findBand, abs(old.top - band.top) <= 0.035, abs(old.bottom - band.bottom) <= 0.035 { return false }
+            findBand = band
+            autoBand = band
+            autoRegion = Region(top: max(0, band.top - Self.bandMarginTop), bottom: min(0.99, band.bottom + Self.bandMarginBottom),
+                                left: Self.autoStart.left, right: Self.autoStart.right)
+            regionMoved = true
+            return true
+        }
+        if changed { log(2, "otomatik: altyazı şeridi %\(Int(band.top * 100))–%\(Int(band.bottom * 100)) (okunan alan güncellendi)") }
+    }
+
+    // MARK: - Ek alanlar (RegionWatcher)
+    // Görev yazısı, ipucu kutusu, telefon mesajı gibi alanlar altyazıdan ayrı, kendi kuyruğunda okunur (Android:
+    // updateRegionWatcher). Tur en çok 450 ms'de bir atılır; çeviriler TV'ye ayrı kutu olarak gider. Yalnız en az bir alan
+    // açıkken çalışır; ek alan satırları ortak havuza gönderilmez.
+
+    private let regionQueue = DispatchQueue(label: "gt.regions", qos: .utility)
+    private let regionPrefetch = DispatchQueue(label: "gt.region-translate", qos: .utility)
+    private var regionWatcher: RegionWatcher?
+    private var regionTranslator: TextTranslating?
+    private var regionPackLookup: ((String) -> PackMatch?)?
+
+    private final class Regions: RegionSender {
+        let server: SubtitleServer
+        init(_ server: SubtitleServer) { self.server = server }
+        func sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) {
+            server.sendRegion(id: id, text: text, box: box, lineHeight: lineHeight)
+        }
+        func clearRegions() { server.clearRegions() }
+    }
+    private lazy var regionSender = Regions(server)
+
+    /// Denetim kuyruğunda: ek alan okuyucusu gerekiyorsa kurulur ya da güncellenir, gerekmiyorsa kaldırılır.
+    private func updateRegionWatcher() {
+        guard isRunning(), pipeline != nil, let engine = regionTranslator, !settings.watchedAreas.isEmpty else {
+            if let watcher = regionWatcher {
+                watcher.reset()
+                log(2, "ek alanlar kapandı")
+            }
+            regionWatcher = nil
+            return
+        }
+        let translate: TextTranslate = { text in Engine.blocking { await engine.translate(text) } }
+        let watcher: RegionWatcher
+        if let existing = regionWatcher {
+            watcher = existing
+        } else {
+            let language = settings.sourceLanguage
+            let queue = regionQueue, prefetch = regionPrefetch
+            watcher = RegionWatcher(reader: IconReader(recognize: { image in try VisionReader(language: language).ocrLines(image) }),
+                                    translator: translate, server: regionSender, intervalMs: RegionWatcher.phoneIntervalMs,
+                                    executor: { work in queue.async(execute: work) }, prefetchExecutor: { work in prefetch.async(execute: work) })
+            // Okuyucu kumanda simgelerini görüntüden tanır: tuş ipuçları atılmaz, simgesiyle çevrilir ("Hold ✕ to climb").
+            watcher.keepsPrompts = true
+            watcher.log = { [weak self] text in self?.log(2, text) }
+            // Ek alana düşen altyazı satırı ek alanda çevrilmez.
+            watcher.skipLine = { [weak self] text in
+                let shown = self?.stateLock.withLock { self?.lastSource ?? "" } ?? ""
+                return ExtraAreas.skipLine(text, shownSource: shown.isEmpty ? nil : shown)
+            }
+            log(2, "ek alanlar açık: \(settings.watchedAreas.count)")
+        }
+        watcher.translator = translate
+        watcher.packLookup = regionPackLookup
+        if settings.sourceLanguage == "en" {
+            let words = EnglishWords.builtIn
+            watcher.wordCheck = { words.isWord($0) }
+        } else {
+            watcher.wordCheck = nil
+        }
+        regionWatcher = watcher
+    }
+
+    /// Kare geldikçe çağrılır; tur vakti geldiyse ek alanlar arka planda okunur (hemen döner).
+    private func offerRegions(_ image: CGImage) {
+        guard let watcher = regionWatcher else { return }
+        watcher.offer(FrameAreas(image: image), areas: settings.watchedAreas)
+    }
+
+    /// Eşzamansız çeviriyi GCD kuyruğunda bekler (ek alan turları ve çekirdeğin eşzamanlı çevirmen arayüzü için).
+    static func blocking(_ body: @escaping @Sendable () async -> String?) -> String? {
+        final class Box: @unchecked Sendable { var value: String? }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            box.value = await body()
+            done.signal()
+        }
+        done.wait()
+        return box.value
+    }
+
+    // MARK: - Başka GameTranslator sunucusu
+
+    /// Çeviri başladıktan 15 sn sonra TV hâlâ bağlanmadıysa ağda başka bir GameTranslator var mı bakılır: eski TV
+    /// uygulaması ilk bulduğu sunucuya bağlanır, o da çoğu zaman açık duran bilgisayar uygulamasıdır.
+    private func watchForOtherServer() {
+        stateLock.withLock { otherServer = nil }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.isRunning(), self.server.connectedClients == 0, let own = Self.localAddress() else { return }
+            guard let found = OtherServers.find(own: own), self.isRunning(), self.server.connectedClients == 0 else { return }
+            self.stateLock.withLock { self.otherServer = found }
+            self.log(1, "ağda başka bir GameTranslator açık: \(found) (TV ona bağlanmış olabilir)")
+            self.notifyChanged()
+        }
     }
 
     // MARK: - Altyazı geçmişi

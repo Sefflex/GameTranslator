@@ -33,46 +33,8 @@ public struct Region: Equatable, Sendable {
     }
 }
 
-/// Sürekli okunan ek alanın hazır seçimleri (Android: ExtraAreaPreset, Windows ile aynı bölgeler).
-public enum ExtraAreaPreset: String, CaseIterable, Sendable {
-    case quest
-    case notification
-    case phone
-    case bottomObjective = "bottom_objective"
-    case helpBox = "help_box"
-    case phoneMessage = "phone_message"
-
-    public var region: TextBox {
-        switch self {
-        case .quest: TextBox(left: 0.66, top: 0.03, right: 0.98, bottom: 0.30)
-        case .notification: TextBox(left: 0.02, top: 0.58, right: 0.30, bottom: 0.88)
-        case .phone: TextBox(left: 0.72, top: 0.50, right: 0.98, bottom: 0.95)
-        case .bottomObjective: TextBox(left: 0.28, top: 0.925, right: 0.72, bottom: 0.99)
-        case .helpBox: TextBox(left: 0.01, top: 0.22, right: 0.27, bottom: 0.46)
-        case .phoneMessage: TextBox(left: 0.70, top: 0.78, right: 0.995, bottom: 0.99)
-        }
-    }
-
-    static func matching(_ box: TextBox) -> ExtraAreaPreset? { allCases.first { $0.region == box } }
-}
-
-/// Ek alan yuvası: `region` nil ise yuva boş; `live` açıksa alan sürekli okunur.
-public struct ExtraSlot: Equatable, Sendable {
-    public var region: Region?
-    public var live = false
-}
-
-/// Sürekli okunan ek alan (görev yazısı, telefon mesajı); `region` karenin kenarlarına oranla.
-public struct WatchedArea: Equatable, Sendable {
-    public let id: String
-    public let name: String
-    public let region: TextBox
-}
-
 /// Ayarlar; JSON biçimi Android'deki Settings.toJson/fromJson ile birebir aynıdır (Dart tarafı değişmesin).
 public struct Settings: Equatable, Sendable {
-    public static let slots = 3
-
     public var region = Region()
     public var sourceLanguage = "en"
     public var targetLanguage = "tr"
@@ -87,20 +49,13 @@ public struct Settings: Equatable, Sendable {
     public var uiLanguage = UiText.auto
     public var sharePool = true
     public var autoRegion = true
-    public var extraAreas: [ExtraSlot] = Array(repeating: ExtraSlot(), count: Settings.slots)
+    /// Sürekli okunan ek alan yuvaları (çekirdeğin ExtraSlots'u; JSON biçimi Android'deki `extraAreas` ile aynı).
+    public var extraAreas = ExtraSlots()
 
     public init() {}
 
-    public func extraRegion(_ slot: Int) -> Region? { extraAreas.indices.contains(slot - 1) ? extraAreas[slot - 1].region : nil }
-    public func extraLive(_ slot: Int) -> Bool { extraAreas.indices.contains(slot - 1) && extraAreas[slot - 1].live }
-
     /// Sürekli okunan ek alanlar (bölgesi olan ve açık yuvalar).
-    public var watchedAreas: [WatchedArea] {
-        (1...Settings.slots).compactMap { slot in
-            guard extraLive(slot), let region = extraRegion(slot) else { return nil }
-            return WatchedArea(id: "area\(slot)", name: "Alan \(slot)", region: region.box)
-        }
-    }
+    public var watchedAreas: [WatchedArea] { extraAreas.watchedAreas() }
 
     /// Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük.
     public var parsedGlossary: Glossary {
@@ -125,12 +80,7 @@ public struct Settings: Equatable, Sendable {
             "uiLanguage": uiLanguage,
             "sharePool": sharePool,
             "autoRegion": autoRegion,
-            "extraAreas": (1...Settings.slots).map { slot -> Any in
-                guard let region = extraRegion(slot) else { return NSNull() }
-                var item: [String: Any] = ["region": region.json, "live": extraLive(slot)]
-                if let preset = ExtraAreaPreset.matching(region.box) { item["preset"] = preset.rawValue }
-                return item
-            },
+            "extraAreas": extraAreas.json(),
             "style": style.json,
         ]
     }
@@ -146,13 +96,7 @@ public struct Settings: Equatable, Sendable {
         guard let json else { return settings }
         let defaults = settings
         settings.region = Region.from(json["region"], defaults: defaults.region)
-        let extras = json["extraAreas"] as? [Any]
-        settings.extraAreas = (0..<Settings.slots).map { index in
-            guard let extras, extras.indices.contains(index), let item = extras[index] as? [String: Any] else { return ExtraSlot() }
-            let preset = (item["preset"] as? String).flatMap { $0.isEmpty ? nil : ExtraAreaPreset(rawValue: $0) }
-            let region = preset.map { Region.of($0.region) } ?? (item["region"] as? [String: Any]).map { Region.from($0) }
-            return ExtraSlot(region: region, live: region != nil && (JSONValue.bool(item["live"]) ?? false))
-        }
+        settings.extraAreas = ExtraSlots(json: json["extraAreas"])
         settings.sourceLanguage = JSONValue.string(json["sourceLanguage"]) ?? defaults.sourceLanguage
         settings.targetLanguage = JSONValue.string(json["targetLanguage"]) ?? defaults.targetLanguage
         settings.engine = JSONValue.string(json["engine"]) ?? defaults.engine

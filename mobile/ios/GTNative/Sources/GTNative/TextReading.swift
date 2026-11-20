@@ -100,3 +100,69 @@ enum Frames {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 }
+
+extension VisionReader {
+    /// Ek alanın okuyucusu (çekirdeğin IconReader'ı için): satırlar ve sözcükleri görüntüye oranla, üstten (0–1).
+    func ocrLines(_ image: PixelImage) throws -> [OcrLine] {
+        guard image.width >= 16, image.height >= 16, let picture = Frames.cgImage(image) else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [language]
+        request.usesLanguageCorrection = true
+        try VNImageRequestHandler(cgImage: picture).perform([request])
+        func box(_ rect: CGRect) -> TextBox { TextBox(left: rect.minX, top: 1 - rect.maxY, right: rect.maxX, bottom: 1 - rect.minY) }
+        return (request.results ?? []).compactMap { observation -> OcrLine? in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            let text = candidate.string
+            guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+            var words: [OcrWord] = []
+            var index = text.startIndex
+            while index < text.endIndex {
+                guard let start = text[index...].firstIndex(where: { !$0.isWhitespace }) else { break }
+                let end = text[start...].firstIndex(where: \.isWhitespace) ?? text.endIndex
+                if let rect = try? candidate.boundingBox(for: start..<end)?.boundingBox {
+                    words.append(OcrWord(String(text[start..<end]), box: box(rect)))
+                }
+                index = end
+            }
+            return OcrLine(text.trimmingCharacters(in: .whitespaces), box: box(observation.boundingBox), words: words)
+        }
+        .sorted { ($0.box?.top ?? 0) < ($1.box?.top ?? 0) }
+    }
+}
+
+extension Frames {
+    /// ARGB (0xAARRGGBB) piksellerden görüntü.
+    static func cgImage(_ image: PixelImage) -> CGImage? {
+        let data = image.pixels.withUnsafeBufferPointer { Data(buffer: $0) }
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: image.width * 4,
+                       space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    /// Görüntünün bir bölgesi ARGB piksel olarak (ek alanlar için; alan 16 pikselden küçükse nil).
+    static func pixels(_ image: CGImage, region: TextBox) -> PixelImage? {
+        let left = min(max(Int((Double(image.width) * region.left).rounded(.down)), 0), image.width)
+        let top = min(max(Int((Double(image.height) * region.top).rounded(.down)), 0), image.height)
+        let right = min(max(Int((Double(image.width) * region.right).rounded(.up)), left), image.width)
+        let bottom = min(max(Int((Double(image.height) * region.bottom).rounded(.up)), top), image.height)
+        let width = right - left, height = bottom - top
+        guard width >= 16, height >= 16, let part = image.cropping(to: CGRect(x: left, y: top, width: width, height: height)) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? PixelImage(width: width, height: height, rgba: bytes) : nil
+    }
+}
+
+/// Son kare; ek alan okuyucusu her turda alanını buradan keser.
+struct FrameAreas: RegionFrame {
+    let image: CGImage
+    func area(_ region: TextBox) -> PixelImage? { Frames.pixels(image, region: region) }
+}

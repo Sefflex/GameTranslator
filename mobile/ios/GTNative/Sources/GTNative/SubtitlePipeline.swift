@@ -11,15 +11,16 @@ protocol SubtitleSink: AnyObject, Sendable {
 
 /// Okunan altyazıyı çevirip gönderen hat: gürültü temizliği → kararlılık → önbellek → oyun paketi/çeviri → TV.
 /// Android'deki core/SubtitlePipeline.kt'nin karşılığı. `onRead` tek bir kuyruktan çağrılır; çeviriler ayrı görevlerde
-/// yapılır, sonuçlar kilit altında işlenir. Henüz taşınmayanlar: OcrConfusions (karışan harf onarımı), ReadingConsensus
-/// (okumaların birleştirilmesi), RepeatedText (yinelenen arayüz yazısı) ve yeniden yazılan satırın yerine geçmesi.
+/// yapılır, sonuçlar kilit altında işlenir. Satır onarımı (LineTidier: OcrConfusions), okumaların birleştirilmesi
+/// (ReadingMerger: ReadingConsensus), yinelenen arayüz yazısı (RepeatedText) ve yerine geçen satır (TextMatch.isRevision)
+/// çekirdekten gelir.
 final class SubtitlePipeline: @unchecked Sendable {
     /// Satır ekranda durdukça çeviri de durur; kalkınca TV'den silinir.
-    static let onScreenMs = 15000
+    static let onScreenMs = SubtitlePipelineText.onScreenMs
     private static let cacheSize = 300
 
     /// Çevirisi geldiğinde ekrandan kalkmış satırın TV'de kalacağı süre (Android ile aynı).
-    static func readingTime(_ text: String) -> Int { min(8000, max(2000, 1200 + 60 * text.count)) }
+    static func readingTime(_ text: String) -> Int { SubtitlePipelineText.readingTime(text) }
 
     private let translator: TextTranslating
     private weak var sink: SubtitleSink?
@@ -32,6 +33,24 @@ final class SubtitlePipeline: @unchecked Sendable {
     /// Ekranda duran satırın numarası; satır kalktıysa -1.
     private var onScreen = -1
     private var session = 0
+    private var lastShownSource: String?
+    private let tidier = LineTidier()
+    private let merger = ReadingMerger()
+    /// Altyazı bölgesine düşen, kısa sürede aynen yinelenen arayüz yazısı (envanter çubuğu) bir süre çevrilmez.
+    let repeats = RepeatedText()
+    var onRepeatBlocked: ((String) -> Void)?
+
+    /// Parça gerçek bir İngilizce sözcük mü (sözcük listesi); varsa karışan harfler onarılır, okumalar birleştirilir.
+    var wordCheck: ((String) -> Bool)? {
+        get { tidier.wordCheck }
+        set { tidier.wordCheck = newValue }
+    }
+
+    /// Oyun dili İngilizce: Türkçe harfli bozuk okumalar da İngilizceye onarılır.
+    var englishSource: Bool {
+        get { tidier.englishSource }
+        set { tidier.englishSource = newValue }
+    }
 
     var onPair: ((String, String) -> Void)?
     var onTranslateFailed: ((String) -> Void)?
@@ -47,27 +66,23 @@ final class SubtitlePipeline: @unchecked Sendable {
         self.sink = sink
     }
 
-    /// Okunan bir satırın temizlenmiş hâli: gürültü ve konuşmacı adındaki bozukluklar.
-    private func tidy(_ line: String) -> String {
-        let clean = OcrNoise.clean(line)
-        if clean.isEmpty { return clean }
-        // Art arda iki addan öndeki ("HSS: GAETANO: …") sahneden okunan çöptür; büyük harfli addaki küçük harfler düzelir.
-        return SpeakerNames.fixLabelCaps(SpeakerNames.withoutLeadingJunkLabel(clean))
-    }
-
     /// Bir karenin okuması: `lines` yukarıdan aşağı satırlar, `box` yazının ekrandaki yeri.
     func onRead(_ lines: [String], box: TextBox?) {
-        let text = lines.map(tidy).filter { !$0.isEmpty }.joined(separator: "\n")
+        let tidied = lines.map(tidier.tidy).filter { !$0.isEmpty }
+        let text = repeats.without(tidied).joined(separator: "\n")
         onReadText?(text)
         lock.lock()
         defer { lock.unlock() }
         switch stabilizer.feed(text) {
         case .none:
-            break
+            // Kararlı olana kadar gelen okumalar; satır kararlı olunca sözcük sözcük birleştirilir.
+            merger.note(text)
         case .clear:
+            merger.clear()
             onScreen = -1
             sink?.clear()
-        case .translate(let source):
+        case .translate(let read):
+            let source = merger.settle(read, wordCheck: tidier.wordCheck)
             latest += 1
             let number = latest
             onScreen = number
@@ -111,7 +126,10 @@ final class SubtitlePipeline: @unchecked Sendable {
         // Çeviri kaynağıyla neredeyse aynıysa metin zaten hedef dildedir.
         guard stabilizer.shouldSend(source: source, translation: translated) else { return }
         let duration = number == onScreen ? Self.onScreenMs : Self.readingTime(translated)
-        sink?.show(translated, durationMs: duration, box: box, replaces: false)
+        let replaces = lastShownSource.map { TextMatch.isRevision(source, $0) } ?? false
+        lastShownSource = source
+        sink?.show(translated, durationMs: duration, box: box, replaces: replaces)
+        if let blocked = repeats.note(source) { onRepeatBlocked?(blocked) }
         onPair?(source, translated)
     }
 
@@ -131,6 +149,8 @@ final class SubtitlePipeline: @unchecked Sendable {
         latest += 1
         session += 1
         onScreen = -1
+        lastShownSource = nil
+        merger.clear()
         if stabilizer.reset() == .clear { sink?.clear() }
     }
 }
