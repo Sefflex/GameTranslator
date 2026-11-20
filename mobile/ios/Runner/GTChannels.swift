@@ -2,6 +2,7 @@
 
 import Flutter
 import GTNative
+import RemotePlay
 import SwiftUI
 import UIKit
 #if canImport(Translation)
@@ -24,6 +25,43 @@ final class GTChannels: NSObject {
         FlutterMethodChannel(name: "gt/tv", binaryMessenger: messenger).setMethodCallHandler(channels.handleTv)
         FlutterEventChannel(name: "gt/tv/events", binaryMessenger: messenger).setStreamHandler(SilentStream())
         retained.append(channels)
+        Engine.shared.note(2, "kanallar kuruldu")
+        handleDebugArguments()
+    }
+
+    /// Yalnız hata ayıklama derlemesinde (Android'deki handleDebugIntent): başlatma argümanlarıyla eşleştirme aktarımı ve
+    /// otomatik başlatma, uçtan uca denemeler için.
+    /// `xcrun simctl launch booted <paket> -gt_import '{"host":..,"name":..,"registKey":b64,"morning":b64,"accountId":b64}'
+    ///  -gt_settings '{..}' -gt_start YES`
+    static func handleDebugArguments() {
+        #if DEBUG
+        // UserDefaults "{" ile başlayan değeri özellik listesi sanıp okuyamıyor; argümanlar doğrudan okunur.
+        let list = ProcessInfo.processInfo.arguments
+        func value(_ key: String) -> String? {
+            guard let index = list.firstIndex(of: "-" + key), index + 1 < list.count else { return nil }
+            return list[index + 1]
+        }
+        let store = Engine.shared.store
+        if let text = value("gt_import"),
+           let json = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+           let key = (json["registKey"] as? String).flatMap(Store.decode), key.count == 16,
+           let morning = (json["morning"] as? String).flatMap(Store.decode), morning.count == 16,
+           let account = (json["accountId"] as? String).flatMap(Store.decode), account.count == 8,
+           let host = json["host"] as? String {
+            store.accountId = account
+            store.console = RegisteredConsole(host: host, name: json["name"] as? String ?? "PS5", registKey: key, morning: morning)
+            store.introSeen = true
+            Engine.shared.note(2, "hata ayıklama: eşleştirme aktarıldı (\(host))")
+        }
+        if let text = value("gt_settings"), let settings = Settings.from(text: text) {
+            store.settings = settings
+            Engine.shared.applySettings()
+        }
+        if value("gt_start").map({ ["yes", "true", "1"].contains($0.lowercased()) }) == true {
+            UIApplication.shared.isIdleTimerDisabled = true
+            Engine.shared.start()
+        }
+        #endif
     }
 
     /// Kanallar uygulama boyunca yaşar.
