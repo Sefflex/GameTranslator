@@ -92,7 +92,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var navigation = navigation
         Group {
-            if model.ready {
+            if model.setupComplete {
                 NavigationSplitView {
                     List(Section.allCases, selection: Binding(get: { navigation.section }, set: { navigation.section = $0 ?? .home })) { section in
                         Label(section.title, systemImage: section.symbol).tag(section)
