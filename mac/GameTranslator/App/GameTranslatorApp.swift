@@ -20,7 +20,13 @@ struct GameTranslatorApp: App {
                 .appSurface()
                 .frame(minWidth: 960, idealWidth: 1120, minHeight: 680, idealHeight: 760)
                 .containerBackground(Color.csBackground, for: .window)
-                .onAppear { UILanguage.setting = model.settings.uiLanguage }
+                .onAppear {
+                    UILanguage.setting = model.settings.uiLanguage
+                    #if DEBUG
+                    // Yalnız hata ayıklama: uçtan uca denemeler için açılışta çeviriyi başlatır (-gt_start).
+                    if CommandLine.arguments.contains("-gt_start") { model.start() }
+                    #endif
+                }
                 .onChange(of: model.settings.uiLanguage) { _, value in UILanguage.setting = value }
         }
         .commands {
