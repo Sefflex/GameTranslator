@@ -36,3 +36,6 @@ couchsubs*
 # Mobil derleme için klonlanan chiaki-ng kaynakları
 third-party/chiaki-ng/
 !mobile/assets/*.jpg
+
+# libchiaki derleme çıktıları (build-chiaki-*.sh)
+third-party/build/
