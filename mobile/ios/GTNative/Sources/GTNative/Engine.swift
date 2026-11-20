@@ -38,6 +38,8 @@ public final class Engine: @unchecked Sendable {
     private var serverPort = 0
     /// Ağda bulunan başka GameTranslator sunucusu (açık duran bilgisayar uygulaması); TV ona bağlanmış olabilir.
     private var otherServer: String?
+    /// Uygulama arka plana gitti mi (dönüşte oturum yenilenir).
+    private var wasInBackground = false
 
     /// Durum değişince ana iş parçacığında çağrılır (en çok ~10 Hz).
     public var onChanged: (([String: Any]) -> Void)? {
@@ -150,7 +152,7 @@ public final class Engine: @unchecked Sendable {
     func log(_ level: Int, _ text: String) {
         let line = "\(level == 0 ? "E" : level == 1 ? "W" : "I") \(text)"
         #if DEBUG
-        print("GameTranslator \(line)")
+        NSLog("GameTranslator %@", line)
         #endif
         logLock.withLock {
             logs.append(line)
@@ -274,6 +276,13 @@ public final class Engine: @unchecked Sendable {
     /// Uygulama yeniden öne geldi. iPhone arka plandaki uygulamayı askıya alır (Android'deki ön plan hizmeti yok); dönüşte
     /// kopmuş oturum beklemeden yeniden kurulur, altyazı sunucusu TV'lere stili yeniden gönderir.
     public func resumed() {
+        // Açılışta da "öne geldi" bildirimi gelir; oturum yalnız gerçekten arka plandan dönülünce yenilenir (yoksa
+        // ilk bağlantı yarıda kesilip PS5 "başka cihazda kullanılıyor" diyordu).
+        let returning = stateLock.withLock { () -> Bool in
+            defer { wasInBackground = false }
+            return wasInBackground
+        }
+        guard returning else { return }
         control.async { [self] in
             guard isRunning(), let session else { return }
             log(2, "uygulama öne geldi: PS5 oturumu yenileniyor")
@@ -284,6 +293,7 @@ public final class Engine: @unchecked Sendable {
 
     /// Uygulama arka plana gitti (çeviri birkaç saniye içinde askıya alınır).
     public func suspended() {
+        stateLock.withLock { wasInBackground = true }
         guard isRunning() else { return }
         log(1, "uygulama arka planda: iPhone çeviriyi askıya alır; GameTranslator'ı açık tutun")
     }
