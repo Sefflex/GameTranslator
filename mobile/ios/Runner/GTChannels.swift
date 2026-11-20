@@ -3,6 +3,7 @@
 import Flutter
 import GTNative
 import RemotePlay
+import SafariServices
 import SwiftUI
 import UIKit
 #if canImport(Translation)
@@ -23,7 +24,8 @@ final class GTChannels: NSObject {
         FlutterEventChannel(name: "gt/events", binaryMessenger: messenger).setStreamHandler(StateStream(engine: channels.engine))
         FlutterEventChannel(name: "gt/subtitles", binaryMessenger: messenger).setStreamHandler(SubtitleStream(engine: channels.engine))
         FlutterMethodChannel(name: "gt/tv", binaryMessenger: messenger).setMethodCallHandler(channels.handleTv)
-        FlutterEventChannel(name: "gt/tv/events", binaryMessenger: messenger).setStreamHandler(SilentStream())
+        channels.tvStages.install = channels.tv
+        FlutterEventChannel(name: "gt/tv/events", binaryMessenger: messenger).setStreamHandler(channels.tvStages)
         retained.append(channels)
         Engine.shared.note(2, "kanallar kuruldu")
         handleDebugArguments()
@@ -222,39 +224,96 @@ final class GTChannels: NSObject {
         return fields
     }
 
-    // MARK: - gt/tv (iPhone'da TV'ye kurulum henüz yok; arama ve kayıtlı TV boş döner)
+    // MARK: - gt/tv (TV'ye uygulama kurma: Android TV, LG, Samsung)
+
+    private lazy var tv: TvInstall = {
+        let install = TvInstall(packagesDirectory: Bundle.main.url(forResource: "tv-app", withExtension: nil),
+                                samsungCaDirectory: Bundle.main.url(forResource: "samsung-ca", withExtension: nil))
+        install.onLog = { [engine] line in engine.note(1, "tv: \(line)") }
+        return install
+    }()
+    private let tvStages = TvStageStream()
+    /// Samsung girişi uygulamanın içindeki Safari görünümünde açılır: Safari uygulamasına geçilirse iPhone uygulamayı
+    /// askıya alır ve telefondaki geri dönüş dinleyicisi (127.0.0.1:4794) yanıt veremez.
+    private weak var browser: SFSafariViewController?
+    private var samsungSignInOpen = false
 
     private func handleTv(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        let args = call.arguments as? [String: Any]
+        let tv = self.tv
+        tv.uiLanguage = store.settings.uiLanguage
+        func run(_ body: @escaping () async throws -> Any?) {
+            Task {
+                do {
+                    let value = try await body()
+                    await MainActor.run { result(value) }
+                } catch let error as TvInstallArgumentError {
+                    await MainActor.run { result(FlutterError(code: error.code, message: error.message, details: nil)) }
+                } catch {
+                    await MainActor.run { result(FlutterError(code: "tv", message: "\(error)", details: nil)) }
+                }
+            }
+        }
         switch call.method {
-        case "bundled": result([String: String]())
-        case "phoneAddress": result(Engine.localAddress())
-        case "saved", "samsungSignIn": result(nil)
-        case "forget", "samsungSignInAbort", "cancel": result(nil)
-        case "normalize": result(Self.normalizeAddress(call.arguments as? String ?? ""))
-        case "find": result([Any]())
-        case "check": result(["ready": false, "keyServer": false, "hasKey": false, "reachable": false])
-        case "samsungSignInWait": result(["ok": false, "error": "UNSUPPORTED", "detail": "iOS"])
+        case "bundled": result(tv.bundled())
+        case "phoneAddress": result(tv.phoneAddress())
+        case "saved": result(tv.saved())
+        case "forget":
+            tv.forget()
+            result(nil)
+        case "normalize": result(tv.normalize(call.arguments as? String))
+        case "find":
+            let brand = call.arguments as? String
+            run { try await tv.find(brand) }
+        case "check":
+            run { try await tv.check(brand: args?["brand"] as? String, host: args?["host"] as? String) }
+        case "samsungSignIn":
+            samsungSignInOpen = true
+            result(tv.samsungSignIn())
+        case "samsungSignInWait":
+            run {
+                let outcome = await tv.samsungSignInWait()
+                await MainActor.run {
+                    // Giriş bitti (ya da vazgeçildi): sayfa kapanır, kullanıcı kurulum sihirbazına döner.
+                    self.samsungSignInOpen = false
+                    self.browser?.dismiss(animated: true)
+                }
+                return outcome
+            }
+        case "samsungSignInAbort":
+            samsungSignInOpen = false
+            tv.samsungSignInAbort()
+            result(nil)
         case "openUrl":
-            guard let text = call.arguments as? String, let url = URL(string: text) else { return result(false) }
-            UIApplication.shared.open(url) { opened in result(opened) }
+            guard let text = call.arguments as? String, let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+                return result(false)
+            }
+            result(present(url))
         case "install":
-            result(["ok": false, "error": "UNSUPPORTED", "detail": "TV'ye kurulum iPhone'da henüz desteklenmiyor"])
+            run {
+                try await tv.install(brand: args?["brand"] as? String, host: args?["host"] as? String, name: args?["name"] as? String,
+                                     passphrase: args?["passphrase"] as? String, force: args?["force"] as? Bool ?? false)
+            }
+        case "cancel":
+            tv.cancel()
+            result(nil)
         default:
             result(FlutterMethodNotImplemented)
         }
     }
 
-    /// Elle yazılan IPv4 adresini temizler; adres değilse nil.
-    static func normalizeAddress(_ text: String) -> String? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 4 else { return nil }
-        var numbers: [Int] = []
-        for part in parts {
-            guard !part.isEmpty, part.count <= 3, let value = Int(part), (0...255).contains(value) else { return nil }
-            numbers.append(value)
+    /// Adresi uygulamanın içinde Safari görünümünde açar.
+    private func present(_ url: URL) -> Bool {
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else {
+            return false
         }
-        return numbers.map(String.init).joined(separator: ".")
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        let safari = SFSafariViewController(url: url)
+        safari.delegate = self
+        browser = safari
+        top.present(safari, animated: true)
+        return true
     }
 }
 
@@ -291,12 +350,30 @@ private final class SubtitleStream: NSObject, FlutterStreamHandler {
     }
 }
 
-/// "gt/tv/events": kurulum olmadığı için olay da yok.
-private final class SilentStream: NSObject, FlutterStreamHandler {
-    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? { nil }
-    func onCancel(withArguments arguments: Any?) -> FlutterError? { nil }
+/// "gt/tv/events": kurulum aşamaları (`{"stage": ...}`).
+final class TvStageStream: NSObject, FlutterStreamHandler {
+    weak var install: TvInstall?
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        install?.onStage = { stage in events(["stage": stage]) }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        install?.onStage = nil
+        return nil
+    }
 }
 
+extension GTChannels: SFSafariViewControllerDelegate {
+    /// Kullanıcı Samsung giriş sayfasını bitirmeden kapattı: bekleyen giriş hemen biter.
+    func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+        if samsungSignInOpen {
+            samsungSignInOpen = false
+            tv.samsungSignInAbort()
+        }
+    }
+}
 // MARK: - Apple Çeviri (iOS 18–25)
 
 /// iOS 18–25'te Apple'ın çeviri oturumu yalnız bir SwiftUI görünümünün `.translationTask`'ından alınır. Pencereye
