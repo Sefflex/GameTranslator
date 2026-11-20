@@ -467,6 +467,21 @@
                                 </WrapPanel>
                             </Border>
                             </StackPanel>
+                            <!-- Yalnız TV sekmesinde: Android TV'de HDMI uygulamanın içinde mi, TV'nin kendi ekranında (katman) mı -->
+                            <Border x:Name="AndroidTvModePart" Style="{StaticResource Glass}" Padding="16,10,16,12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="{t:T 'Android TV:'}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource textSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,6" />
+                                        <Border Style="{StaticResource SegmentGroup}" Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="TvModeInApp" Content="{t:T 'Inside the app'}" GroupName="tvDisplayMode" Style="{StaticResource SegmentButton}" Click="OnTvDisplayMode" Tag="InApp" IsChecked="True" />
+                                                <RadioButton x:Name="TvModeOverlay" Content="{t:T 'Overlay (the TV shows it)'}" GroupName="tvDisplayMode" Style="{StaticResource SegmentButton}" Click="OnTvDisplayMode" Tag="Overlay" />
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="{t:T 'If the picture stays black inside the Android TV app, or the TV jumps to the PS5\'s input when the PS5 turns on, choose Overlay: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. If no picture arrives, the TV app switches by itself. LG and Samsung TVs ignore this setting.'}" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="12" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
                             <Button x:Name="TestSubtitleButton" Content="{t:T 'Send a test to the TV'}" Click="OnTestSubtitle" Style="{StaticResource PrimaryButton}" Margin="0,0,0,12" />
                             </StackPanel>
 

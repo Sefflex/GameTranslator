@@ -725,6 +725,8 @@ public partial class MainView : UserControl
         DisplayPcPart.Visibility = pc ? Visibility.Visible : Visibility.Collapsed;
         editingObs = obs && !pc;
         ObsStylePart.Visibility = editingObs ? Visibility.Visible : Visibility.Collapsed;
+        // Görüntü modu yalnız Android TV uygulamasının ayarıdır; OBS sekmesinde gösterilmez.
+        AndroidTvModePart.Visibility = editingObs ? Visibility.Collapsed : Visibility.Visible;
         ObsAddressHint.Text = Localizer.Current.Format("In OBS add a Browser source with the address %@ (1920 × 1080). The settings below apply only to OBS.", $"http://localhost:{controller.ServerPort}/obs");
         PreviewTitle.Text = editingObs ? Localizer.Current["LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)"] : Localizer.Current["LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)"];
         TestSubtitleButton.Content = editingObs ? Localizer.Current["Send a test subtitle"] : Localizer.Current["Send a test to the TV"];
@@ -1338,6 +1340,9 @@ public partial class MainView : UserControl
             }
         }
         ShowFonts(st.Font);
+        var overlay = controller.Settings.Style.DisplayMode == TvDisplayMode.Overlay;
+        TvModeOverlay.IsChecked = overlay;
+        TvModeInApp.IsChecked = !overlay;
         // OBS sekmesi: "TV ile aynı" açıkken denetimler TV'nin değerlerini gösterir, değiştirilemez
         ObsSameCheck.IsChecked = controller.Settings.ObsStyle is null;
         StyleControls.IsEnabled = !editingObs || controller.Settings.ObsStyle is not null;
@@ -1599,6 +1604,20 @@ public partial class MainView : UserControl
         if (loading) return;
         controller.Settings = controller.Settings with { SharePool = SharePoolCheck.IsChecked == true };
         _ = RefreshActiveAsync();
+    }
+
+    /// <summary>
+    /// Android TV'de HDMI uygulamanın içinde mi, TV'nin kendi ekranında (katman) mı gösterilir. Her zaman TV'nin
+    /// görünümüne yazılır (OBS'in ayrı görünümüne değil); TV uygulaması style olayıyla alır.
+    /// </summary>
+    private void OnTvDisplayMode(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        var mode = TvModeOverlay.IsChecked == true ? TvDisplayMode.Overlay : TvDisplayMode.InApp;
+        var s = controller.Settings;
+        if (s.Style.DisplayMode == mode) return;
+        controller.Settings = s with { Style = s.Style with { DisplayMode = mode } };
+        controller.SyncStyle();
     }
 
     private void OnSpeakerColor(object sender, RoutedEventArgs e)

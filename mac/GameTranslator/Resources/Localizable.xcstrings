@@ -7291,6 +7291,54 @@
         }
       }
     },
+    "Android TV:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android TV:"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android TV:"
+          }
+        }
+      }
+    },
+    "Overlay (the TV shows it)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlay (the TV shows it)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Katman (TV kendi gösterir)"
+          }
+        }
+      }
+    },
+    "If the picture stays black inside the Android TV app, or the TV jumps to the PS5's input when the PS5 turns on, choose Overlay: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. If no picture arrives, the TV app switches by itself. LG and Samsung TVs ignore this setting.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the picture stays black inside the Android TV app, or the TV jumps to the PS5's input when the PS5 turns on, choose Overlay: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. If no picture arrives, the TV app switches by itself. LG and Samsung TVs ignore this setting."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android TV uygulamasının içinde görüntü siyah kalıyorsa ya da PS5 açılınca TV kendiliğinden PS5'in girişine geçiyorsa Katman'ı seçin: TV, PS5'i kendi HDMI girişinde gösterir, altyazı görüntünün üstünde çıkar. Görüntü gelmezse TV uygulaması kendiliğinden geçer. LG ve Samsung TV'lerde bu ayarın etkisi yoktur."
+          }
+        }
+      }
+    },
     "Overlay (for a black screen)": {
       "localizations": {
         "en": {
