@@ -59,7 +59,7 @@ final class ButtonIconsTests: XCTestCase {
     func testColouredDiscIsAMapMarkerNotAButton() {
         let yellow = icon((230, 190, 20)) { _, _ in false }
         XCTAssertEqual(ButtonIcons.classify(yellow), "◆")
-        XCTAssertEqual(ButtonIcons.classify(yellow, readText: { _ in "B" }), "Ⓑ")
+        XCTAssertEqual(ButtonIcons.classify(yellow, readText: { _ in "B" }), "◆")
     }
 
     /// PlayStation'ın renkli yüz tuşları rengiyle tanınır (GTA 6, God of War): yeşil △, mavi ✕, pembe □, kırmızı ○.
