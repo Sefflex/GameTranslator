@@ -11,7 +11,6 @@ struct TranslationView: View { var body: some View { PlaceholderView(title: Sect
 struct ConnectionView: View { var body: some View { PlaceholderView(title: Section.connection.title) } }
 struct HistoryView: View { var body: some View { PlaceholderView(title: Section.history.title) } }
 struct GuideView: View { var body: some View { PlaceholderView(title: Section.guide.title) } }
-struct OnboardingView: View { var body: some View { PlaceholderView(title: "Kurulum") } }
 
 struct PlaceholderView: View {
     let title: String
