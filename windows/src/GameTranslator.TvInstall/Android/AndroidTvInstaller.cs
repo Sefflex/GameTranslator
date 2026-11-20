@@ -139,6 +139,8 @@ public sealed partial class AndroidTvInstaller
         var needsInstall = forceReinstall || installed is null || Versions.IsNewer(version, installed);
         if (!needsInstall)
         {
+            // Bu izni vermeyen eski bir sürümün kurduğu güncel uygulama da izni alsın.
+            await GrantOverlayAsync(adb, cancellationToken);
             var startRes = await StartAppAsync(adb, serverAddress, cancellationToken);
             if (!startRes.Contains("Error"))
             {
@@ -147,9 +149,38 @@ public sealed partial class AndroidTvInstaller
         }
 
         await InstallAsync(adb, apkPath, cancellationToken);
+        await GrantOverlayAsync(adb, cancellationToken);
         await StartAppAsync(adb, serverAddress, cancellationToken);
         return (version, true);
     }
+
+    /// <summary>
+    /// "Diğer uygulamaların üzerinde göster" iznini verir. Katman modunda (bazı TV'lerde uygulama içindeki HDMI görüntüsü
+    /// siyah kalıyor ya da TV girişleri hiç vermiyor) altyazı TV'nin kendi HDMI ekranının üstündeki şeffaf pencerede
+    /// çizilir ve bu izin gerekir. Android TV'de bu ayar çoğu zaman menüde yoktur; ADB ile verilir. Verilemezse kurulum
+    /// yine başarılıdır, TV uygulaması nasıl verileceğini kendisi anlatır. CouchSubs'tan uyarlanmıştır (AGPL-3.0).
+    /// </summary>
+    /// <returns>İzin verildi mi.</returns>
+    internal static async Task<bool> GrantOverlayAsync(AdbConnection adb, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var output = await adb.RunAsync($"shell:appops set {PackageName} SYSTEM_ALERT_WINDOW allow", cancellationToken: cancellationToken);
+            if (!OverlayGrantFailed(output)) return true;
+            // Bazı Android sürümlerinde appops yerine izin olarak verilir.
+            output = await adb.RunAsync($"shell:pm grant {PackageName} android.permission.SYSTEM_ALERT_WINDOW", cancellationToken: cancellationToken);
+            return !OverlayGrantFailed(output);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>appops ve pm başarıda bir şey yazmaz; hata metni döner.</summary>
+    internal static bool OverlayGrantFailed(string output) =>
+        output.Contains("Error", StringComparison.OrdinalIgnoreCase) || output.Contains("Exception", StringComparison.OrdinalIgnoreCase)
+        || output.Contains("Unknown", StringComparison.OrdinalIgnoreCase) || output.Contains("not allowed", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Uygulamayı doğrudan PC sunucu adresi parametresiyle başlatır veya mevcut örneğe iletir.</summary>
     public async Task<string> StartAppWithServerAsync(string serverAddress, CancellationToken cancellationToken = default)

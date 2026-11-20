@@ -201,6 +201,16 @@ public class AdbConnectionTests
         Assert.False(installed);
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Error: Unknown operation string: SYSTEM_ALERT_WINDOW", true)]
+    [InlineData("java.lang.SecurityException: not allowed", true)]
+    public void OverlayGrantOutputIsRead(string output, bool failed)
+    {
+        // appops ve pm başarıda bir şey yazmaz; eski Android'de appops bu işlemi tanımaz, pm grant denenir.
+        Assert.Equal(failed, AndroidTvInstaller.OverlayGrantFailed(output));
+    }
+
     [Fact]
     public void KeyIsKeptBetweenRuns()
     {

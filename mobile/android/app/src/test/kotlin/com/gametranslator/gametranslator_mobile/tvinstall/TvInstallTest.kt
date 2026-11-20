@@ -219,6 +219,14 @@ class AdbProtocolTest {
         assertTrue(AndroidTvInstaller.needsLegacyInstall("/system/bin/sh: cmd: not found"))
         assertFalse(AndroidTvInstaller.needsLegacyInstall("Success"))
     }
+
+    @Test
+    fun overlayPermissionGrantResultIsRead() {
+        // appops ve pm başarıda bir şey yazmaz; eski Android'de appops bu işlemi tanımaz, pm grant denenir.
+        assertFalse(AndroidTvInstaller.overlayGrantFailed(""))
+        assertTrue(AndroidTvInstaller.overlayGrantFailed("Error: Unknown operation string: SYSTEM_ALERT_WINDOW"))
+        assertTrue(AndroidTvInstaller.overlayGrantFailed("java.lang.SecurityException: not allowed"))
+    }
 }
 
 class LgTest {
