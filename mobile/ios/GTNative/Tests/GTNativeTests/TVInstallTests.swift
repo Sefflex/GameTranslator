@@ -490,3 +490,11 @@ final class TVLgTests: XCTestCase {
         func close() async {}
     }
 }
+
+final class TvOverlayGrantTests: XCTestCase {
+    func testOverlayGrantOutputs() {
+        XCTAssertFalse(AndroidTvInstaller.overlayGrantFailed(""))
+        XCTAssertTrue(AndroidTvInstaller.overlayGrantFailed("Error: Unknown operation string: SYSTEM_ALERT_WINDOW"))
+        XCTAssertTrue(AndroidTvInstaller.overlayGrantFailed("java.lang.SecurityException: not allowed"))
+    }
+}
