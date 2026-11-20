@@ -174,6 +174,7 @@ const Map<String, String> enStrings = {
   'n.reg_bad_code': 'The code is wrong or has expired. Open Link Device on the PS5 again and enter the new code.',
   'n.cancelled': 'Cancelled',
   'n.reg_not_ready': 'The PS5 is not ready to pair. Keep Settings › System › Remote Play › Link Device open on the PS5 and try again.',
+  'n.reg_unreachable': "The phone can't see the PS5 on the network. The phone and the PS5 must be on the same Wi-Fi band (both 2.4 GHz or both 5 GHz), or the PS5 must be connected to the router by cable. If the router has band steering or client isolation on, turn it off and reconnect the phone's Wi-Fi.",
   'n.reg_no_reply': 'The PS5 did not respond. Check that the console is on and showing the Link Device screen.',
   'n.xs_start_first': 'Start the sign-in first.',
   'n.xs_start_failed': 'Sign-in could not be started.',

@@ -1280,6 +1280,20 @@ object Engine : Native.SessionListener {
     }
 
     /** PS5'in "Cihaz Eşleştir" koduyla kayıt (bloklar, en çok ~30 sn). Başarılıysa kaydı saklar. */
+    /**
+     * Telefon PS5'e ağdan hiç ulaşamıyor mu: TCP bağlantısı "No route to host" (EHOSTUNREACH) ile hemen düşerse PS5'in ağ
+     * adresi çözülemiyor demektir (aynı Wi-Fi'da ama farklı bantta, ya da modemde istemciler arası yalıtım). PS5'in
+     * kapalı portu "refused", uyuyan PS5 zaman aşımı verir; bunlar ulaşılabilir sayılır.
+     */
+    private fun unreachable(host: String): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, 9295), 2500) }
+        false
+    } catch (error: java.io.IOException) {
+        val text = (error.message ?: "") + " " + (error.cause?.message ?: "")
+        log(1, "PS5'e ağ denemesi: ${error.javaClass.simpleName} $text")
+        text.contains("EHOSTUNREACH") || text.contains("No route to host", ignoreCase = true)
+    }
+
     fun register(context: Context, host: String, pin: Int): Map<String, Any?> {
         val s = Store(context.applicationContext)
         val account = s.accountId ?: return mapOf("ok" to false, "detail" to UiText.code("need_psn"))
@@ -1301,9 +1315,10 @@ object Engine : Native.SessionListener {
                 code == 0x80108b02.toInt() -> UiText.code("reg_unknown_account")
                 code == 0x80108b09.toInt() || code == 0x80108b12.toInt() -> UiText.code("reg_bad_code")
                 result == 2 -> UiText.code("cancelled")
-                // PS5 "Cihaz Eşleştir" ekranında değilken kayıt aramasını reddeder ya da hiç yanıtlamaz.
+                // PS5 "Cihaz Eşleştir" ekranında değilken kayıt aramasını reddeder ya da hiç yanıtlamaz. Telefon PS5'i ağda
+                // hiç göremiyorsa (Wi-Fi bantları ya da istemciler arası yalıtım) sorun eşleştirme ekranı değil ağdır.
                 synchronized(errors) { errors.any { it.contains("search", ignoreCase = true) } } ->
-                    UiText.code("reg_not_ready")
+                    if (unreachable(host)) UiText.code("reg_unreachable") else UiText.code("reg_not_ready")
                 else -> synchronized(errors) { errors.firstOrNull() } ?: UiText.code("reg_no_reply")
             }
             log(0, "PS5 kaydı başarısız: $detail")

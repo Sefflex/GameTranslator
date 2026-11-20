@@ -173,6 +173,7 @@ const Map<String, String> trStrings = {
   'n.reg_bad_code': "Kod yanlış ya da süresi dolmuş. PS5'te Cihaz Eşleştir'i yeniden açıp yeni kodu girin.",
   'n.cancelled': 'İptal edildi',
   'n.reg_not_ready': "PS5 eşleştirmeye hazır değil. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihaz Eşleştir ekranını açık tutup yeniden deneyin.",
+  'n.reg_unreachable': "Telefon PS5'i ağda göremiyor. Telefon ile PS5 aynı Wi-Fi bandında olmalı (ikisi de 2.4 GHz ya da ikisi de 5 GHz) ya da PS5 modeme kabloyla bağlı olmalı. Modemde \"Bant Geçiş\" (band steering) ya da istemci yalıtımı açıksa kapatıp telefonun Wi-Fi'ını kapatıp açın.",
   'n.reg_no_reply': 'PS5 yanıt vermedi. Konsolun açık ve Cihaz Eşleştir ekranında olduğunu kontrol edin.',
   'n.xs_start_first': 'Önce girişi başlat.',
   'n.xs_start_failed': 'Giriş başlatılamadı.',
