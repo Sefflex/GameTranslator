@@ -352,7 +352,7 @@ public final class Engine: @unchecked Sendable {
                 readQueue.async { self.scheduler.reset() }
                 pipeline?.reset()
             }
-            if now.extraAreas != before.extraAreas {
+            if now.extraAreas != before.extraAreas || now.buttonLayout != before.buttonLayout {
                 // Ek alan değişti: altyazı okuması alanları yeniden süzsün; okuyucu gerekiyorsa kurulur, gerekmiyorsa kalkar.
                 readQueue.async { self.scheduler.reset() }
                 updateRegionWatcher()
@@ -932,6 +932,8 @@ public final class Engine: @unchecked Sendable {
         }
         watcher.translator = translate
         watcher.packLookup = regionPackLookup
+        // Tuş simgelerinin kumandası: ayar Otomatik ise Xbox kaynağında Xbox, PS5'te PlayStation (Android 931fb33).
+        watcher.setButtonLayout(ButtonLayout.parse(settings.buttonLayout), xboxSource: store.consoleKind == Store.kindXbox)
         if settings.sourceLanguage == "en" {
             let words = EnglishWords.builtIn
             watcher.wordCheck = { words.isWord($0) }
