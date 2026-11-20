@@ -1,85 +1,71 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+
+// Görünüm türleri (SubtitleStyle, SubtitleTextColor, SpeakerColors…) SubtitleStyle.swift'te, olay çerçeveleri
+// SubtitleFrames.swift'te: ikisi de yalnız Foundation kullanır, her platformda sınanır. Sunucunun kendisi Apple'ın
+// Network çerçevesiyle çalışır.
+
+#if canImport(Network)
 import Network
 
-/// TV'de çevirinin oyundaki İngilizce altyazıya göre yeri.
-public enum SubtitlePlacement: String, Codable, CaseIterable, Sendable {
-    /// İngilizce altyazının üstüne, onu örterek.
-    case cover
-    /// İngilizce altyazının hemen üstünde.
-    case above
-    /// İngilizce altyazının hemen altında.
-    case below
-    /// Ekranda sabit bir yükseklikte (`bottomPercent`).
-    case fixed
-}
-
-/// TV'de altyazının görünümü.
-public struct SubtitleStyle: Codable, Equatable, Sendable {
-    /// 36 (küçük), 46 (orta), 58 (büyük), 72 (çok büyük)
-    public var fontSize: Int
-    /// Sabit yerleşimde altyazının ekranın altından uzaklığı, yüzde.
-    public var bottomPercent: Int
-    public var placement: SubtitlePlacement
-    /// Yazının arkasındaki siyah zeminin koyuluğu, yüzde (0: zemin yok).
-    public var background: Int
-    public var bold: Bool
-
-    public init(fontSize: Int = 46, bottomPercent: Int = 7, placement: SubtitlePlacement = .cover, background: Int = 72, bold: Bool = false) {
-        self.fontSize = fontSize
-        self.bottomPercent = bottomPercent
-        self.placement = placement
-        self.background = background
-        self.bold = bold
-    }
-
-    private enum CodingKeys: String, CodingKey { case fontSize, bottomPercent, placement, background, bold }
-
-    /// Eski sürümün kaydettiği ayarlarda yeni alanlar yoktur; eksikler varsayılanla dolar.
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        let defaults = SubtitleStyle()
-        fontSize = try values.decodeIfPresent(Int.self, forKey: .fontSize) ?? defaults.fontSize
-        bottomPercent = try values.decodeIfPresent(Int.self, forKey: .bottomPercent) ?? defaults.bottomPercent
-        placement = (try? values.decodeIfPresent(SubtitlePlacement.self, forKey: .placement)) ?? defaults.placement
-        background = try values.decodeIfPresent(Int.self, forKey: .background) ?? defaults.background
-        bold = try values.decodeIfPresent(Bool.self, forKey: .bold) ?? defaults.bold
-    }
-
-    /// TV'ye giden `style` olayının gövdesi.
-    var json: [String: Any] {
-        ["fontSize": fontSize, "bottomPercent": bottomPercent, "placement": placement.rawValue,
-         "background": max(0, min(100, background)), "bold": bold]
-    }
-}
-
-/// TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu.
-/// `GET /events` akışında `subtitle`, `clear` ve `style` olaylarını yayınlar.
+/// TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu (Windows'taki SubtitleServer.cs ile aynı protokol).
+/// `GET /events` akışında `subtitle`, `clear`, `style`, `region`, `screen`, `speech` ve `ping` olaylarını yayınlar;
+/// `GET /hello` ile TV bilgisayarı ağda tanır, `GET /font/<sha1>.ttf` altyazı fontunu verir.
 public final class SubtitleServer: @unchecked Sendable {
     public enum ServerError: Error { case failedToStart(String) }
 
     private let requestedPort: UInt16
+    private let pingInterval: TimeInterval
     private let queue = DispatchQueue(label: "gametranslator.subtitle-server")
     private var listener: NWListener?
     private var clients: [ObjectIdentifier: NWConnection] = [:]
     /// OBS katmanı gibi TV olmayan izleyiciler: olayları alır ama "TV bağlı" sayısına katılmaz.
     private var viewers: Set<ObjectIdentifier> = []
     private var lastStyle: SubtitleStyle?
+    /// OBS katmanı ve ikinci ekran gibi izleyicilerin görünümü (ayrı ayar yoksa TV'ninkiyle aynı).
+    private var lastViewerStyle: SubtitleStyle?
     private var pingTimer: DispatchSourceTimer?
-    /// `GET` ile verilen dosyalar: dublaj sesleri ve seslendirme modelinin ses örnekleri.
+    /// `GET` ile verilen dosyalar: dublaj sesleri, seslendirme modelinin ses örnekleri ve fontlar.
     private var files: [String: (data: Data, type: String)] = [:]
     private var speechPaths: [String] = []
     private var speechNumber = 0
+    /// Font adı (küçük harf) → sunucudaki adresi (nil: bulunamadı). Bir kez aranır.
+    private var fontPaths: [String: String?] = [:]
+    private let stableCover = StableCover()
+    /// Oyunun altyazısının gerçek yeri (`source`) için ayrı zıplama önleyici.
+    private let stableSource = StableCover()
+    /// OBS'in görünümü TV'den farklıysa onun örtüsü ayrı izlenir.
+    private let obsCover = StableCover()
+    private let obsSource = StableCover()
+    private var activeValue = false
+    private var sendsToTvValue = true
 
     public var onClientsChanged: ((Int) -> Void)?
 
-    public init(port: UInt16 = 8787) {
+    /// Font adından bilgisayarda kurulu font dosyasını bulur (uygulama verir). Gömülü font (Quicksand) önce gelir.
+    /// Bulunan dosya `/font/...` adresinden verilir; TV, OBS ve ikinci ekran `style` olayındaki `fontUrl`'den yükler.
+    public var findFont: ((String) -> FontFile?)?
+
+    public init(port: UInt16 = 8787, pingInterval: TimeInterval = 15) {
         requestedPort = port
+        self.pingInterval = pingInterval
     }
 
     public var connectedClients: Int {
         queue.sync { clients.count - viewers.count }
+    }
+
+    /// Çeviri şu an çalışıyor mu (`/hello` yanıtında TV'ye bildirilir; ağda birden çok GameTranslator varsa TV çeviri yapana bağlanır).
+    public var active: Bool {
+        get { queue.sync { activeValue } }
+        set { queue.sync { activeValue = newValue } }
+    }
+
+    /// false ise altyazı olayları TV'lere gitmez (altyazı yalnız bilgisayar ekranında); OBS katmanı almaya devam eder.
+    public var sendsToTv: Bool {
+        get { queue.sync { sendsToTvValue } }
+        set { queue.sync { sendsToTvValue = newValue } }
     }
 
     /// OBS'de "Tarayıcı kaynağı" olarak eklenen altyazı katmanı (`GET /obs`).
@@ -98,6 +84,8 @@ public final class SubtitleServer: @unchecked Sendable {
         tcp.keepaliveIdle = 10
         tcp.keepaliveInterval = 5
         tcp.keepaliveCount = 3
+        // Altyazı çerçeveleri küçüktür; Nagle beklemesi her satırı TV'ye geç ulaştırmasın.
+        tcp.noDelay = true
         let listener = try NWListener(using: NWParameters(tls: nil, tcp: tcp), on: port)
         self.listener = listener
         listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
@@ -136,42 +124,50 @@ public final class SubtitleServer: @unchecked Sendable {
             clients.values.forEach { $0.cancel() }
             clients.removeAll()
             viewers.removeAll()
+            activeValue = false
         }
     }
 
     /// `box`: oyundaki İngilizce altyazının ekrandaki yeri (kenarlara oranla); TV çeviriyi buna göre yerleştirir.
-    public func sendSubtitle(_ text: String, durationMs: Int = 15000, box: TextBox? = nil) {
-        let at = Int(Date().timeIntervalSince1970 * 1000)
-        var json: [String: Any] = ["text": text, "duration": durationMs, "at": at]
-        if let box { json["box"] = Self.json(box) }
-        broadcast(event: "subtitle", json: json)
-    }
-
-    /// Dört basamağa yuvarlanır; Decimal, JSON'da 0.80000000000000004 yerine 0.8 yazılsın diye.
-    static func json(_ box: TextBox) -> [String: Decimal] {
-        let round = { (value: Double) in Decimal(Int((max(0, min(1, value)) * 10000).rounded())) / 10000 }
-        return ["left": round(box.left), "top": round(box.top), "right": round(box.right), "bottom": round(box.bottom)]
+    /// `paragraphs`: metin satır satır, sola yaslı gösterilir. `replaces`: satır az önce gösterilenin uzamış ya da
+    /// düzelmiş okumasıdır; TV onu öncekinin üstüne yığmaz (`replace` alanı; eski TV uygulamaları yok sayar).
+    public func sendSubtitle(_ text: String, durationMs: Int = 15000, box: TextBox? = nil, paragraphs: Bool = false, replaces: Bool = false) {
+        let at = Int64(Date().timeIntervalSince1970 * 1000)
+        queue.async {
+            let style = self.lastStyle
+            let viewerStyle = self.lastViewerStyle ?? self.lastStyle
+            let tvFrame = SubtitleFrames.subtitle(text, durationMs: durationMs, box: box, style: style, paragraphs: paragraphs,
+                                                  replaces: replaces, at: at, cover: self.stableCover, source: self.stableSource)
+            // OBS'in görünümü TV'ninkiyle aynıysa aynı çerçeve gider; değilse örtü OBS'in yazı boyuna göre ayrı hesaplanır.
+            let viewerFrame = box == nil || viewerStyle == style ? tvFrame
+                : SubtitleFrames.subtitle(text, durationMs: durationMs, box: box, style: viewerStyle, paragraphs: paragraphs,
+                                          replaces: replaces, at: at, cover: self.obsCover, source: self.obsSource)
+            self.sendSubtitleFrames(tv: tvFrame, viewer: viewerFrame)
+        }
     }
 
     public func clear() {
-        broadcast(event: "clear", json: [:])
+        broadcast(SubtitleFrames.clear, subtitle: true)
     }
 
-    /// "Ekranı çevir" sonuçları: `screen` olayı her çeviriyi yazının yeri (`box`), tipik satır yüksekliği (`line`,
-    /// ekrana oranla) ve çok parçalıysa `paragraphs` ile taşır. TV öncekinin yerine bunları koyar.
+    /// "Ekranı çevir" sonuçları (bkz. `SubtitleFrames.screen`). TV öncekinin yerine bunları koyar.
     public func sendScreen(_ items: [ScreenTranslation.Item], durationMs: Int) {
-        let round = { (value: Double) in Decimal(Int((max(0, min(1, value)) * 10000).rounded())) / 10000 }
-        let list: [[String: Any]] = items.map { item in
-            var json: [String: Any] = ["box": Self.json(item.box), "line": round(item.lineHeight), "text": item.translation]
-            if item.paragraphs { json["paragraphs"] = true }
-            return json
-        }
-        broadcast(event: "screen", json: ["duration": durationMs, "items": list])
+        broadcast(SubtitleFrames.screen(items, durationMs: durationMs), subtitle: true)
     }
 
     /// TV'deki "ekranı çevir" çevirilerini kaldırır (altyazıya dokunmaz).
     public func clearScreen() {
-        broadcast(event: "screen-clear", json: [:])
+        broadcast(SubtitleFrames.screenClear, subtitle: true)
+    }
+
+    /// Sürekli okunan ek alanın çevirisi (boş metin: o alanın kutusu kalkar). Ana altyazıya dokunmaz (TV 1.0.11+).
+    public func sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double? = nil) {
+        broadcast(SubtitleFrames.region(id: id, text: text, box: box, lineHeight: lineHeight), subtitle: true)
+    }
+
+    /// Bütün ek alan kutularını kaldırır.
+    public func clearRegions() {
+        broadcast(SubtitleFrames.regionClear, subtitle: true)
     }
 
     /// Dosyayı `path` adresinden verir ("/voices/male_1.wav").
@@ -188,18 +184,51 @@ public final class SubtitleServer: @unchecked Sendable {
             self.files[path] = (wav, "audio/wav")
             self.speechPaths.append(path)
             while self.speechPaths.count > 16 { self.files[self.speechPaths.removeFirst()] = nil }
-            self.sendToAll(Data(Self.frame(event: "speech", json: ["url": path, "duration": durationMs]).utf8))
+            self.sendToAll(Data(SubtitleFrames.speech(url: path, durationMs: durationMs).utf8))
         }
     }
 
     /// TV'de çalan dublajı durdurur (yeni sahne, oturum sonu).
     public func stopSpeech() {
-        broadcast(event: "speech-stop", json: [:])
+        broadcast(SubtitleFrames.speechStop)
     }
 
-    public func sendStyle(_ style: SubtitleStyle) {
-        queue.async { self.lastStyle = style }
-        broadcast(event: "style", json: style.json)
+    /// `viewerStyle`: OBS katmanının ayrı görünümü; nil ise TV'ninkiyle aynı.
+    public func sendStyle(_ style: SubtitleStyle, viewerStyle: SubtitleStyle? = nil) {
+        queue.async {
+            self.lastStyle = style
+            self.lastViewerStyle = viewerStyle
+            let frame = self.styleFrame(style)
+            let viewerFrame = viewerStyle == nil || viewerStyle == style ? frame : self.styleFrame(viewerStyle!)
+            self.sendFrames(tv: frame, viewer: viewerFrame, subtitle: false)
+        }
+    }
+
+    /// Kurulan ya da kaldırılan font yeniden aransın (font menüsü açılınca).
+    public func forgetFonts() {
+        queue.async { self.fontPaths.removeAll() }
+    }
+
+    // MARK: - Fontlar (kuyrukta çağrılır)
+
+    private func styleFrame(_ style: SubtitleStyle) -> String {
+        let family = SubtitleFonts.family(style.font)
+        return SubtitleFrames.style(style, fontUrl: family.flatMap { fontPath($0) })
+    }
+
+    /// Font dosyası sunucudaki adrese konur (adres dosyanın içeriğinden türer; aynı font için aynı kalır).
+    private func fontPath(_ family: String) -> String? {
+        let key = family.lowercased()
+        if let known = fontPaths[key] { return known }
+        let file = SubtitleFonts.embedded(family) ?? findFont?(family)
+        var path: String?
+        if let file, !file.data.isEmpty {
+            let served = SubtitleFrames.fontPath(file)
+            files[served] = (file.data, file.type)
+            path = served
+        }
+        fontPaths[key] = .some(path)
+        return path
     }
 
     // MARK: - Bağlantılar
@@ -239,7 +268,8 @@ public final class SubtitleServer: @unchecked Sendable {
             respondAndClose(connection, status: "200 OK", data: Self.obsOverlay, type: "text/html; charset=utf-8")
         } else if method == "GET" && path == "/hello" {
             // TV uygulaması ağdaki bilgisayarı bu yanıtla tanır.
-            respondAndClose(connection, status: "200 OK", body: #"{"app":"gametranslator","compat":["gametranslator"]}"#)
+            respondAndClose(connection, status: "200 OK", data: Data(SubtitleFrames.helloBody(active: activeValue).utf8),
+                            type: "application/json; charset=utf-8")
         } else if method == "GET", let file = files[path] {
             respondAndClose(connection, status: "200 OK", data: file.data, type: file.type)
         } else {
@@ -252,7 +282,7 @@ public final class SubtitleServer: @unchecked Sendable {
     }
 
     private func respondAndClose(_ connection: NWConnection, status: String, data: Data, type: String?) {
-        var head = "HTTP/1.1 \(status)\r\nAccess-Control-Allow-Origin: *\r\n"
+        var head = "HTTP/1.1 \(status)\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n"
         if let type { head += "Content-Type: \(type)\r\nCache-Control: no-cache\r\n" }
         head += "Content-Length: \(data.count)\r\nConnection: close\r\n\r\n"
         connection.send(content: Data(head.utf8) + data, completion: .contentProcessed { _ in connection.cancel() })
@@ -261,12 +291,13 @@ public final class SubtitleServer: @unchecked Sendable {
     private func openStream(_ connection: NWConnection, viewer: Bool = false) {
         var head = "HTTP/1.1 200 OK\r\n"
         head += "Content-Type: text/event-stream; charset=utf-8\r\n"
-        head += "Cache-Control: no-cache\r\n"
+        head += "Cache-Control: no-cache, no-transform\r\n"
         head += "Connection: keep-alive\r\n"
         head += "Access-Control-Allow-Origin: *\r\n\r\n"
         head += "retry: 2000\n\n"
-        if let style = lastStyle {
-            head += Self.frame(event: "style", json: style.json)
+        head += ": ping\n\n"
+        if let style = viewer ? lastViewerStyle ?? lastStyle : lastStyle {
+            head += styleFrame(style)
         }
         connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
 
@@ -296,33 +327,47 @@ public final class SubtitleServer: @unchecked Sendable {
         if let handler = onClientsChanged { DispatchQueue.main.async { handler(count) } }
     }
 
-    private func broadcast(event: String, json: [String: Any]) {
-        let data = Data(Self.frame(event: event, json: json).utf8)
-        queue.async { self.sendToAll(data) }
+    /// `subtitle`: altyazı olayı; altyazı TV'ye gitmiyorsa (`sendsToTv` false) yalnız izleyiciler (OBS) alır.
+    /// Dublaj sesi, görünüm ve ping her zaman herkese gider.
+    private func broadcast(_ frame: String, subtitle: Bool = false) {
+        queue.async { self.sendFrames(tv: frame, viewer: frame, subtitle: subtitle) }
+    }
+
+    private func sendSubtitleFrames(tv: String, viewer: String) {
+        sendFrames(tv: tv, viewer: viewer, subtitle: true)
+    }
+
+    /// TV'ler `tv` çerçevesini, izleyiciler (OBS) `viewer` çerçevesini alır. Kuyrukta çağrılır.
+    private func sendFrames(tv: String, viewer: String, subtitle: Bool) {
+        let tvData = Data(tv.utf8)
+        let viewerData = tv == viewer ? tvData : Data(viewer.utf8)
+        for (id, connection) in clients {
+            let isViewer = viewers.contains(id)
+            if !isViewer && subtitle && !sendsToTvValue { continue }
+            send(isViewer ? viewerData : tvData, to: connection, id: id)
+        }
     }
 
     /// Gönderim hatası alan bağlantı kopmuş sayılır ve listeden çıkarılır.
     private func sendToAll(_ data: Data) {
-        for (id, connection) in clients {
-            connection.send(content: data, completion: .contentProcessed { [weak self] error in
-                guard let self, error != nil else { return }
-                connection.cancel()
-                self.viewers.remove(id)
-                if self.clients.removeValue(forKey: id) != nil { self.notifyClientsChanged() }
-            })
-        }
+        for (id, connection) in clients { send(data, to: connection, id: id) }
+    }
+
+    private func send(_ data: Data, to connection: NWConnection, id: ObjectIdentifier) {
+        connection.send(content: data, completion: .contentProcessed { [weak self] error in
+            guard let self, error != nil else { return }
+            connection.cancel()
+            self.viewers.remove(id)
+            if self.clients.removeValue(forKey: id) != nil { self.notifyClientsChanged() }
+        })
     }
 
     private func startPing() {
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + 15, repeating: 15)
-        timer.setEventHandler { [weak self] in self?.sendToAll(Data(": ping\n\n".utf8)) }
+        timer.schedule(deadline: .now() + pingInterval, repeating: pingInterval)
+        timer.setEventHandler { [weak self] in self?.sendToAll(Data(SubtitleFrames.ping.utf8)) }
         timer.resume()
         pingTimer = timer
     }
-
-    private static func frame(event: String, json: [String: Any]) -> String {
-        let body = (try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        return "event: \(event)\ndata: \(body)\n\n"
-    }
 }
+#endif

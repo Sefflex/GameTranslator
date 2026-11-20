@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+// pocket-tts yalnız Mac'te çalışır (proc_pidpath, Darwin soketleri).
+#if canImport(Darwin)
 
 /// Kyutai'nin pocket-tts programını (MIT) yerel sunucu olarak çalıştırır: model bir kez yüklenir, her cümle
 /// `POST /tts` ile seslendirilir. Sunucu yalnız bu bilgisayardan (127.0.0.1) erişilebilir.
@@ -158,3 +164,4 @@ private final class LockedProcess: @unchecked Sendable {
         }
     }
 }
+#endif

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// pocket-tts yalnız Mac'te çalışır.
+#if canImport(Darwin)
 import Foundation
 import XCTest
 @testable import GameTranslatorCore
@@ -67,3 +69,4 @@ final class PocketTTSIntegrationTests: XCTestCase {
         print(report)
     }
 }
+#endif

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// Sunucu Network çerçevesiyle çalışır: bu denemeler yalnız Mac'te çalışır. Çerçevelerin kendisi SubtitleFramesTests'te.
+#if canImport(Network)
 import XCTest
 @testable import GameTranslatorCore
 
@@ -150,7 +152,43 @@ final class SubtitleServerTests: XCTestCase {
         let (data, response) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/hello")!)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
         XCTAssertEqual((response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Access-Control-Allow-Origin"), "*")
-        XCTAssertEqual(String(decoding: data, as: UTF8.self), #"{"app":"gametranslator"}"#)
+        let hello = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(hello.contains(#""app":"gametranslator""#), hello)
+        XCTAssertTrue(hello.contains(#""active":false"#), hello)
+        server.active = true
+        let (again, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/hello")!)
+        XCTAssertTrue(String(decoding: again, as: UTF8.self).contains(#""active":true"#))
+    }
+
+    func testRegionAndPingEvents() async throws {
+        let server = SubtitleServer(port: 0, pingInterval: 0.05)
+        let port = try await server.start()
+        defer { server.stop() }
+        let (bytes, _) = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:\(port)/events")!)
+        try await waitUntil { server.connectedClients == 1 }
+        server.sendRegion(id: "q", text: "Demirciyi bul", box: TextBox(left: 0.7, top: 0.05, right: 0.95, bottom: 0.12), lineHeight: 0.03)
+        server.clearRegions()
+        let lines = try await readLines(bytes, until: "event: region-clear")
+        XCTAssertTrue(lines.contains("data: {\"box\":{\"bottom\":0.12,\"left\":0.7,\"right\":0.95,\"top\":0.05},\"id\":\"q\",\"line\":0.03,\"text\":\"Demirciyi bul\"}"), "\(lines)")
+        let more = try await readLines(bytes, until: "event: ping")
+        XCTAssertEqual(more.last, "event: ping")
+    }
+
+    func testEmbeddedFontIsServedFromTheStyleUrl() async throws {
+        let server = SubtitleServer(port: 0)
+        let port = try await server.start()
+        defer { server.stop() }
+        server.sendStyle(SubtitleStyle(font: SubtitleFonts.quicksand))
+        let (bytes, _) = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:\(port)/events")!)
+        var url = ""
+        for try await line in bytes.lines where line.hasPrefix("data:") {
+            let json = try JSONSerialization.jsonObject(with: Data(line.dropFirst(5).utf8)) as? [String: Any]
+            url = json?["fontUrl"] as? String ?? ""
+            break
+        }
+        XCTAssertTrue(url.hasPrefix("/font/"), url)
+        let (font, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)\(url)")!)
+        XCTAssertEqual(font, SubtitleFonts.embedded("Quicksand")?.data)
     }
 
     func testUnknownPathIs404() async throws {
@@ -167,3 +205,4 @@ final class SubtitleServerTests: XCTestCase {
         XCTAssertEqual(style, SubtitleStyle(fontSize: 58, bottomPercent: 12, placement: .cover, background: 72, bold: false))
     }
 }
+#endif

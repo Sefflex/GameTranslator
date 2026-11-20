@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// in_addr ve getifaddrs yalnız Apple platformlarında: bu denemeler yalnız Mac'te çalışır.
+#if canImport(Darwin)
 import Darwin
 import XCTest
 @testable import GameTranslatorCore
@@ -28,3 +30,4 @@ final class LocalNetworkTests: XCTestCase {
         XCTAssertFalse(LocalNetwork.isPrivate(address("172.32.0.1")))
     }
 }
+#endif

@@ -145,6 +145,16 @@ public enum ButtonPrompts {
     private static let verbs: Set<String> = ["press", "hold", "tap", "push", "use", "mash", "release"]
     private static let brackets = CharacterSet(charactersIn: "()[]{}<>「」")
 
+    /// Görüntüden tanınan simgeler (Windows: ButtonIcons): yön tuşu, dokunmatik yüzey, harita işareti.
+    private static let iconGlyphs: Set<String> = ["↑", "↓", "←", "→", "✜", "▦", "◆"]
+
+    /// Sözcük bir düğme simgesi ya da adı mı ("✕", "R2", "Ⓑ"); harfe dönüşmüş "O" / "X" de sayılır (Windows: ButtonPrompts.IsIcon).
+    public static func isIcon(_ token: String) -> Bool {
+        let t = token.trimmingCharacters(in: brackets)
+        if t.unicodeScalars.count == 1, let scalar = t.unicodeScalars.first, ("Ⓐ"..."Ⓩ").contains(scalar) { return true }
+        return buttons.contains(t.uppercased()) || iconGlyphs.contains(t) || lookalikes.contains(t)
+    }
+
     public static func isPrompt(_ line: String) -> Bool {
         let tokens = line
             .components(separatedBy: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "+/")))

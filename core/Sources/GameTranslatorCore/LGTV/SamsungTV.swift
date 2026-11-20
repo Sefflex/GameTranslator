@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Samsung uzaktan kumanda WebSocket'inin iletileri. Samsung bunu belgelemez; alanlar topluluk kaynaklarından.
 enum SamsungMessages {
@@ -118,18 +121,26 @@ public final class SamsungClient: NSObject, TVControlling, URLSessionDelegate, @
     /// TV'nin 8002 portundaki sertifikası kendinden imzalıdır; yalnız bu TV'nin adresi için kabul edilir.
     public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
         -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        #if canImport(Darwin)
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               challenge.protectionSpace.host == url.host,
               let trust = challenge.protectionSpace.serverTrust else {
             return (.performDefaultHandling, nil)
         }
         return (.useCredential, URLCredential(trust: trust))
+        #else
+        // Sertifika güveni (Security çerçevesi) yalnız Apple platformlarında var.
+        return (.performDefaultHandling, nil)
+        #endif
     }
 }
 
 /// Yerel ağdaki Samsung TV'leri SSDP ile bulur.
 public enum SamsungDiscovery {
     static let searchTarget = "urn:samsung.com:device:RemoteControlReceiver:1"
+
+    // SSDP araması ve ağ taraması Darwin soketleriyle yapılır (LGDiscovery, LocalNetwork).
+    #if canImport(Darwin)
 
     public static func search(timeout: Duration = .seconds(3)) async -> [LGTV] {
         let hosts = await Task.detached { LGDiscovery.collectHosts(searchTarget: searchTarget, timeout: timeout) }.value
@@ -175,4 +186,5 @@ public enum SamsungDiscovery {
               let (data, _) = try? await session.data(from: url) else { return nil }
         return SamsungMessages.deviceName(data)
     }
+    #endif
 }
