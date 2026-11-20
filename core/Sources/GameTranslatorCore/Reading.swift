@@ -3,7 +3,7 @@
 import Foundation
 
 /// Yazının yeri, içinde bulunduğu alanın kenarlarına oranla (0–1, üstten ve soldan).
-public struct TextBox: Equatable, Sendable {
+public struct TextBox: Hashable, Sendable {
     public var left: Double
     public var top: Double
     public var right: Double
@@ -38,7 +38,7 @@ public struct TextBox: Equatable, Sendable {
 }
 
 /// Yazı tanımanın bulduğu bir satır.
-public struct TextLine: Equatable, Sendable {
+public struct TextLine: Hashable, Sendable {
     public var text: String
     /// Okunan alana göre yeri; bilinmiyorsa nil.
     public var box: TextBox?
@@ -155,29 +155,60 @@ public enum ButtonPrompts {
         return buttons.contains(t.uppercased()) || iconGlyphs.contains(t) || lookalikes.contains(t)
     }
 
+    /// Düğme adının yanlış okunmuş hali ("R1" → "RI" / "Rl"); yalnız satır başında ve cümle gibi bitmeyen kısa satırda.
+    private static let misreadButtons: Set<String> = ["RI", "LI", "Rl", "Ll", "RZ", "LZ"]
+    private static let labels = Patterns.make("\\((?:[A-Z]{1,3}|[A-Z]{2,4})\\)")
+    private static let decimal = Patterns.make("(?<![\\w.])\\d+\\.\\d(?![\\w.])")
+
+    private static func isButton(_ token: String) -> Bool {
+        buttons.contains(token.uppercased()) || iconGlyphs.contains(token)
+    }
+
+    /// Oyun arayüzü satırı: iki ya da daha çok düğme etiketi taşıyan çubuk ya da ondalıklı sayı taşıyan kısa gösterge.
+    private static func isInterfaceBar(_ line: String) -> Bool {
+        if SubtitleStabilizer.endsSentence(line) { return false }
+        let count = Patterns.count(labels, line)
+        let tokens = line.split(separator: " ").map(String.init)
+        if count >= 2 || count + tokens.filter({ lookalikes.contains($0) }).count >= 3 { return true }
+        let words = tokens.filter { $0.filter(\.isLetter).count >= 2 }.count
+        return words <= 6 && Patterns.matches(decimal, line)
+    }
+
+    /// Satır bir kumanda ipucu mu (Windows: ButtonPrompts.IsPrompt, Android: ButtonPrompts.isPrompt; aynı kurallar).
     public static func isPrompt(_ line: String) -> Bool {
         let tokens = line
-            .components(separatedBy: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "+/")))
+            .components(separatedBy: CharacterSet(charactersIn: " \t+/"))
             .map { $0.trimmingCharacters(in: brackets) }
             .filter { !$0.isEmpty }
-        guard let first = tokens.first else { return false }
-
-        let isButton = { (token: String) in buttons.contains(token.uppercased()) }
-        let words = tokens.filter { !isButton($0) && $0.contains(where: \.isLetter) }
-
+        guard let first = tokens.first, let last = tokens.last else { return false }
+        if isInterfaceBar(line) { return true }
+        let ends = SubtitleStabilizer.endsSentence(line)
+        // Tuş simgesi noktalama okunmuş etkileşim yazısı (":Read message"): simge, ardından cümle gibi bitmeyen kısa eylem.
+        let trimmedLine = line.trimStart(" \t\n\r")
+        if trimmedLine.count > 1, let lead = trimmedLine.first, ":;•©®".contains(lead) {
+            let rest = trimmedLine.trimStart(":;•©® ")
+            if let head = rest.first, head.isUppercase, tokens.count <= 5, !ends { return true }
+        }
+        let words = tokens.filter { !isButton($0) && $0.contains(where: \.isLetter) }.count
         // "R2 Swing", "△ Pick up", "L1 R1 Spartan Rage"
-        if isButton(first) { return words.count <= 5 }
+        if isButton(first) { return words <= 5 }
+        if misreadButtons.contains(first), tokens.count >= 2, words <= 6, !ends { return true }
         // "PHOTO MODE L1 + R1": düğme sonda, önünde kısa ve noktalamasız bir eylem adı.
-        if let last = tokens.last, isButton(last), words.count <= 4, !SubtitleStabilizer.endsSentence(line) { return true }
-        // "X Interact", "O Back": ardından kısa, büyük harfle başlayan, noktalamasız bir eylem gelir.
-        if lookalikes.contains(first), tokens.count >= 2, tokens.count <= 4,
-           tokens[1].first?.isUppercase == true, !SubtitleStabilizer.endsSentence(line) {
+        if isButton(last), words <= 4, !ends { return true }
+        // Ekranın altındaki ipucu çubuğu: düğmeyle başlar, içinde en az bir düğme daha vardır, cümle gibi bitmez.
+        if lookalikes.contains(first), (4...16).contains(tokens.count), !ends,
+           tokens.dropFirst().contains(where: { lookalikes.contains($0) || isButton($0) }),
+           tokens.filter({ $0.first!.isUppercase }).count * 3 >= tokens.count * 2 {
             return true
         }
-        // "Press ✕ to jump", "Hold R2 to aim"
-        if verbs.contains(first.lowercased()), tokens.count >= 2, tokens.count <= 10 {
+        // "X Interact", "O Back": ardından kısa, büyük harfle başlayan, noktalamasız bir eylem gelir.
+        if lookalikes.contains(first), (2...4).contains(tokens.count), tokens[1].first!.isUppercase, !ends { return true }
+        // "Press ✕ to jump", "Hold R2 to aim"; düğme simgesi harf olmayan bir işarete dönüşebilir ("PRESS @ TO CONTINUE").
+        if verbs.contains(first.lowercased()), (2...10).contains(tokens.count) {
             let second = tokens[1]
-            return isButton(second) || lookalikes.contains(second)
+            return isButton(second) || lookalikes.contains(second) || misreadButtons.contains(second) ||
+                (second.count <= 2 && !second.contains(where: \.isLetterOrDigit)) ||
+                (tokens.count >= 4 && second.count <= 2 && tokens[2].lowercased() == "to")
         }
         return false
     }
