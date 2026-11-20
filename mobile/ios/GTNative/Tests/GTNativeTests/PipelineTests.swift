@@ -78,3 +78,19 @@ final class FramesTests: XCTestCase {
         XCTAssertEqual(Frames.signature(of: image).count, 64 * 12)
     }
 }
+
+final class EngineRulesTests: XCTestCase {
+    func testGta6Names() {
+        XCTAssertTrue(Engine.isGta6(name: "Grand Theft Auto VI"))
+        XCTAssertTrue(Engine.isGta6(name: "GTA 6"))
+        XCTAssertFalse(Engine.isGta6(name: "Grand Theft Auto V"))
+        XCTAssertFalse(Engine.isGta6(name: ""))
+    }
+
+    func testObjectiveLineIsInsideExclusionZone() {
+        let subtitle = TextLine("Cal: I've been sitting here all day.", box: TextBox(left: 0.3, top: 0.86, right: 0.7, bottom: 0.9))
+        let objective = TextLine("Drive the boat", box: TextBox(left: 0.44, top: 0.94, right: 0.56, bottom: 0.97))
+        let zone = [WatchedArea(id: "objective", name: "Görev", region: ExtraAreaPreset.bottomObjective.region)]
+        XCTAssertEqual(ExtraAreas.withoutWatchedAreas([subtitle, objective], zone).map(\.text), [subtitle.text])
+    }
+}

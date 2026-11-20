@@ -87,6 +87,8 @@ public final class Engine: @unchecked Sendable {
     private var gameTimer: DispatchSourceTimer?
     private var ps5Game: RunningGame?
     private var lastPackSource: String?
+    /// Son paket eşleşmesinin paketi (oynanan oyunu anlamak için; ör. "gta-6").
+    private var lastPackId: String?
 
     private let packLock = NSLock()
     private var packs: GamePackLibrary?
@@ -407,6 +409,7 @@ public final class Engine: @unchecked Sendable {
             built.onPackHit = { [weak self] source, match in
                 guard let self else { return }
                 self.lastPackSource = source
+                self.lastPackId = match.packId
                 self.stateLock.withLock {
                     self.packHits += 1
                     self.packGame = library.scopeTitle ?? match.packId ?? ""
@@ -639,6 +642,11 @@ public final class Engine: @unchecked Sendable {
                 if auto { found = band.map { SubtitleFinder.grow(found, band: $0) } ?? SubtitleFinder.withoutOffCenterLines(found) }
                 // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
                 found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas)
+                // GTA VI'da altyazının hemen altındaki görev yazısı ("Drive the boat") ek alan açık olmasa da altyazı
+                // değildir; çevrilmeden atılır (yalnız GTA VI: başka oyunda o bölge altyazının parçası olabilir).
+                if isGta6() {
+                    found = ExtraAreas.withoutWatchedAreas(found, [WatchedArea(id: "objective", name: "Görev", region: ExtraAreaPreset.bottomObjective.region)])
+                }
                 lines = found.map(\.text)
                 box = Reading(lines: found).box
                 scheduler.record(lines.joined(separator: "\n"))
@@ -650,6 +658,18 @@ public final class Engine: @unchecked Sendable {
             }
         }
         current.onRead(lines, box: box)
+    }
+
+    /// Oynanan oyun GTA VI mı: PS5'in bildirdiği oyun, PS5'e göre seçilen paket ya da son paket eşleşmesi.
+    func isGta6() -> Bool {
+        if Self.isGta6(name: stateLock.withLock({ runningGame })) { return true }
+        if let detected = packLock.withLock({ packs })?.detected, detected == "gta-6" { return true }
+        return lastPackId == "gta-6"
+    }
+
+    static func isGta6(name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.contains("grand theft auto vi") || lower.contains("gta vi") || lower.contains("gta 6")
     }
 
     // MARK: - Otomatik altyazı algılama (SubtitleFinder)
