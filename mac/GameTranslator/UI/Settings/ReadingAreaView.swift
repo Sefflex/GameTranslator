@@ -10,6 +10,8 @@ struct ReadingAreaView: View {
     @Environment(MacModel.self) private var model
     @State private var preview: NSImage?
     @State private var gta6Done = false
+    /// Önizlemede düzenlenen kutu: 0 altyazı bölgesi, 1–3 ek alan yuvası (Windows'taki gibi elle çizilir).
+    @State private var editing = 0
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -63,15 +65,59 @@ struct ReadingAreaView: View {
                             "The app learns the band where subtitles appear from the first lines of dialogue and reads only there; menus, objectives and button prompts are skipped. If subtitles are not found, turn this off and place the box yourself.")
                         : L("Mavi kutuyu köşelerinden ya da kenarlarından çekerek boyutlandır, ortasından tutup taşı ya da boş bir yere sürükleyerek yeni kutu çiz. Kutu dar olursa cümlenin başı ya da sonu kesilir.",
                             "Drag the corners or edges of the blue box to resize it, drag its middle to move it, or drag on an empty spot to draw a new box. If the box is too narrow, the start or end of a sentence gets cut off.")) {
-            presetPicker
-            RegionCanvas(image: preview, region: model.settings.region, auto: model.settings.autoRegion,
-                         extras: model.settings.watchedAreas, streaming: model.state.streaming) { region in
-                var settings = model.settings
-                settings.region = region
-                settings.autoRegion = false
-                model.settings = settings
+            if editing == 0 { presetPicker }
+            Picker(L("Düzenlenen kutu", "Box being edited"), selection: $editing) {
+                Text(verbatim: L("Altyazı", "Subtitle")).tag(0)
+                ForEach(1...ExtraAreas.slots, id: \.self) { slot in Text(verbatim: L("Ek alan \(slot)", "Extra area \(slot)")).tag(slot) }
             }
-            if !model.settings.autoRegion { edgeSliders }
+            .pickerStyle(.segmented)
+            if editing == 0 {
+                RegionCanvas(image: preview, region: model.settings.region, auto: model.settings.autoRegion,
+                             extras: model.settings.watchedAreas, streaming: model.state.streaming) { region in
+                    var settings = model.settings
+                    settings.region = region
+                    settings.autoRegion = false
+                    model.settings = settings
+                }
+                if !model.settings.autoRegion { edgeSliders }
+            } else {
+                slotEditor(editing)
+            }
+        }
+    }
+
+    /// Ek alan yuvasını önizlemede elle çizme (Windows: Okuma Alanı › ek alanlar › "Alanı çiz").
+    @ViewBuilder
+    private func slotEditor(_ slot: Int) -> some View {
+        let slots = model.settings.extraAreas
+        let current = slots.region(slot).map(Region.of) ?? Region(top: 0.40, bottom: 0.60, left: 0.35, right: 0.65)
+        RegionCanvas(image: preview, region: current, auto: false,
+                     extras: model.settings.watchedAreas.filter { $0.id != "area\(slot)" }, streaming: model.state.streaming) { region in
+            var settings = model.settings
+            settings.extraAreas = settings.extraAreas.withRegion(slot, region.box).withLive(slot, true)
+            model.settings = settings
+        }
+        HStack {
+            HintText(text: slots.region(slot) == nil
+                     ? L("Bu yuva boş. Önizlemede boş bir yere sürükleyerek alanı çiz; alan sürekli okunur ve TV'de ayrı kutu olarak çevrilir.",
+                         "This slot is empty. Drag on an empty spot in the preview to draw the area; it is read continuously and translated as a separate box on the TV.")
+                     : L("Kutuyu taşı ya da kenarlarından boyutlandır. Alan sürekli okunur.", "Move the box or resize it by its edges. The area is read continuously."))
+            Spacer()
+            if slots.region(slot) != nil {
+                Toggle(L("Sürekli oku", "Read continuously"), isOn: Binding(
+                    get: { model.settings.extraAreas.live(slot) },
+                    set: { live in
+                        var settings = model.settings
+                        settings.extraAreas = settings.extraAreas.withLive(slot, live)
+                        model.settings = settings
+                    }))
+                Button(L("Alanı kaldır", "Remove area")) {
+                    var settings = model.settings
+                    settings.extraAreas = settings.extraAreas.withRegion(slot, nil).withLive(slot, false)
+                    model.settings = settings
+                }
+                .buttonStyle(.secondary)
+            }
         }
     }
 
