@@ -513,6 +513,10 @@ object Engine : Native.SessionListener {
             notifyChanged()
         }
         built.onTranslateFailed = { source -> log(1, "çevrilemedi: \"${source.replace('\n', ' ')}\"") }
+        // Gecikmenin nerede oluştuğu: satır ilk okunduğundan TV'ye gidene kadar; kararlılık beklemesi ve çeviri süresi.
+        built.onTiming = { source, total, settle, translate, packed ->
+            log(2, "süre: ${total} ms (karar ${settle} ms, ${if (packed) "paket" else "çeviri"} ${translate} ms) \"${source.replace('\n', ' ').take(40)}\"")
+        }
         // Oyun paketi: satır paketteyse motora gidilmez. Bulanık arama yalnız son tam eşleşmenin paketinde (oynanan oyun).
         val app = appContext
         // Ek alanların paketi: önce tuş çubuğu sözlüğü ("OPEN ✕" → "Aç ✕"; motora gitmez), sonra oyun paketi. Görev yazısı
@@ -976,7 +980,9 @@ object Engine : Native.SessionListener {
             reading.set(false)
             return
         }
+        val ocrStarted = SystemClock.elapsedRealtime()
         engine.process(InputImage.fromBitmap(image, 0)).addOnCompleteListener(reader) { task ->
+            noteOcr(SystemClock.elapsedRealtime() - ocrStarted)
             try {
                 if (task.isSuccessful) {
                     var found = rows(task.result, cropX, cropY, fullWidth, fullHeight)
@@ -1047,6 +1053,26 @@ object Engine : Native.SessionListener {
         val boxes = lines.mapNotNull { it.box }
         if (boxes.isEmpty()) return null
         return TextBox(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
+    }
+
+    // --- Okuma hızı ölçümü (günlük için; 10 sn'de bir) ---
+    private var ocrCount = 0
+    private var ocrTotalMs = 0L
+    private var ocrMaxMs = 0L
+    private var ocrWindowStart = 0L
+
+    /** Okuma iş parçacığından: ML Kit okuma süresi. 10 sn'de bir okuma sayısı ve ortalama süre günlüğe yazılır. */
+    private fun noteOcr(ms: Long) {
+        val now = SystemClock.elapsedRealtime()
+        if (ocrWindowStart == 0L) ocrWindowStart = now
+        ocrCount++
+        ocrTotalMs += ms
+        if (ms > ocrMaxMs) ocrMaxMs = ms
+        val window = now - ocrWindowStart
+        if (window >= 10_000) {
+            log(2, "okuma: ${"%.1f".format(java.util.Locale.ROOT, ocrCount * 1000.0 / window)} okuma/sn, ML Kit ort. ${ocrTotalMs / ocrCount} ms, en çok ${ocrMaxMs} ms")
+            ocrCount = 0; ocrTotalMs = 0; ocrMaxMs = 0; ocrWindowStart = now
+        }
     }
 
     // --- Otomatik altyazı algılama (SubtitleFinder) ---

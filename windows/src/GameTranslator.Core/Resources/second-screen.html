@@ -16,9 +16,14 @@
   html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
     font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent; }
-  #stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  #stage { position: absolute; inset: 0;
     padding: max(4vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
     box-sizing: border-box; text-align: center; }
+  /* Altyazı bloğu: dikey yeri kullanıcı seçer (Konum düğmesi ya da parmakla sürükleme); 0 en üst, 1 en alt. */
+  #block { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center;
+    padding: 0 max(5vw, env(safe-area-inset-right)) 0 max(5vw, env(safe-area-inset-left)); box-sizing: border-box;
+    touch-action: none; }
+  #block.dragging { outline: 1px dashed #48484a; outline-offset: 6px; border-radius: 8px; }
   #previous { color: #8e8e93; font-weight: 500; line-height: 1.25; margin-bottom: 0.5em; min-height: 1em;
     opacity: 0; transition: opacity 0.2s; white-space: pre-line; overflow-wrap: anywhere; }
   #previous.on { opacity: 1; }
@@ -26,7 +31,7 @@
   #line.on { opacity: 1; }
   #line.idle { color: #636366; font-weight: 500; opacity: 1; }
   .speaker { color: #ffd60a; }
-  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px;
     padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     background: linear-gradient(transparent, rgba(0,0,0,0.85) 45%); transition: opacity 0.25s; }
   #bar.hidden { opacity: 0; pointer-events: none; }
@@ -42,14 +47,17 @@
 </head>
 <body>
 <div id="stage">
+  <div id="block">
   <div id="previous"></div>
   <div id="line" class="idle">Çeviri bekleniyor…</div>
+  </div>
 </div>
 <div id="status"><span id="dot"></span><span id="statusText">Bağlanıyor…</span></div>
 <div id="bar">
   <button id="smaller" aria-label="Yazıyı küçült">A−</button>
   <button id="bigger" aria-label="Yazıyı büyüt">A+</button>
   <button id="history" aria-label="Önceki satırı göster ya da gizle">Önceki satır: açık</button>
+  <button id="place" aria-label="Altyazının yeri">Konum: ortada</button>
   <button id="full" aria-label="Tam ekran">Tam ekran</button>
 </div>
 <script>
@@ -72,12 +80,16 @@
     waiting: 'Çeviri bekleniyor…', connecting: 'Bağlanıyor…', connected: 'Bağlı',
     lost: 'Bağlantı yok; uygulama açık ve aynı Wi-Fi\'de mi? Yeniden deneniyor…',
     previousOn: 'Önceki satır: açık', previousOff: 'Önceki satır: kapalı', full: 'Tam ekran',
-    smaller: 'Yazıyı küçült', bigger: 'Yazıyı büyüt', title: 'GameTranslator · İkinci ekran'
+    smaller: 'Yazıyı küçült', bigger: 'Yazıyı büyüt', title: 'GameTranslator · İkinci ekran',
+    top: 'Konum: üstte', middle: 'Konum: ortada', bottom: 'Konum: altta', custom: 'Konum: elle',
+    placeHint: 'Altyazıyı parmağınla yukarı aşağı sürükleyebilirsin'
   } : {
     waiting: 'Waiting for subtitles…', connecting: 'Connecting…', connected: 'Connected',
     lost: 'No connection. Is the app open and on the same Wi-Fi? Retrying…',
     previousOn: 'Previous line: on', previousOff: 'Previous line: off', full: 'Full screen',
-    smaller: 'Smaller text', bigger: 'Larger text', title: 'GameTranslator · Second screen'
+    smaller: 'Smaller text', bigger: 'Larger text', title: 'GameTranslator · Second screen',
+    top: 'Position: top', middle: 'Position: middle', bottom: 'Position: bottom', custom: 'Position: custom',
+    placeHint: 'You can drag the subtitle up or down with your finger'
   };
   document.documentElement.lang = turkish ? 'tr' : 'en';
   document.title = T.title;
@@ -235,8 +247,62 @@
   document.body.addEventListener('click', function () { wake(); keepAwake(); });
   window.addEventListener('resize', applySize);
 
+  // --- Altyazının dikey yeri: düğme üst / orta / alt arasında geçer, parmakla sürükleyerek tam yer seçilir ---
+  var stage = document.getElementById('stage'), block = document.getElementById('block');
+  var placeButton = document.getElementById('place');
+  var savedPlace = store.get('gt.screen.place');
+  var place = savedPlace === null ? 0.5 : Number(savedPlace);
+  if (!(place >= 0 && place <= 1)) place = 0.5;
+  var presets = [0, 0.5, 1];
+  function applyPlace() {
+    // Blok, sahnenin iç alanında yerine göre durur: 0'da üst kenara, 1'de alt kenara yaslanır (taşmaz).
+    var inner = stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - parseFloat(getComputedStyle(stage).paddingBottom);
+    var room = Math.max(0, inner - block.offsetHeight);
+    block.style.top = (parseFloat(getComputedStyle(stage).paddingTop) + room * place) + 'px';
+    var label = place <= 0.02 ? T.top : place >= 0.98 ? T.bottom : Math.abs(place - 0.5) <= 0.02 ? T.middle : T.custom;
+    placeButton.textContent = label;
+  }
+  function savePlace() { store.set('gt.screen.place', place.toFixed(3)); }
+  placeButton.onclick = function (e) {
+    e.stopPropagation();
+    var next = presets.filter(function (p) { return p > place + 0.02; })[0];
+    place = next === undefined ? presets[0] : next;
+    savePlace();
+    applyPlace();
+    wake();
+    // Sürüklenebildiğini bir kez söyle; birkaç saniye sonra bağlantı durumu geri gelir.
+    var before = statusText.textContent;
+    statusText.textContent = T.placeHint;
+    setTimeout(function () { if (statusText.textContent === T.placeHint) statusText.textContent = before; }, 3000);
+  };
+  var dragFrom = null;
+  block.addEventListener('pointerdown', function (e) {
+    dragFrom = { y: e.clientY, place: place };
+    block.classList.add('dragging');
+    try { block.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  block.addEventListener('pointermove', function (e) {
+    if (!dragFrom) return;
+    var inner = stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - parseFloat(getComputedStyle(stage).paddingBottom);
+    var room = Math.max(1, inner - block.offsetHeight);
+    place = Math.max(0, Math.min(1, dragFrom.place + (e.clientY - dragFrom.y) / room));
+    applyPlace();
+  });
+  function endDrag() {
+    if (!dragFrom) return;
+    dragFrom = null;
+    block.classList.remove('dragging');
+    savePlace();
+  }
+  block.addEventListener('pointerup', endDrag);
+  block.addEventListener('pointercancel', endDrag);
+  // Satır değişince bloğun yüksekliği değişir; yerinde kalsın.
+  new MutationObserver(applyPlace).observe(block, { childList: true, subtree: true, characterData: true, attributes: true });
+  window.addEventListener('resize', applyPlace);
+
   labelHistory();
   applySize();
+  applyPlace();
   wake();
   keepAwake();
 

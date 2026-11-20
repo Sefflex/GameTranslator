@@ -107,6 +107,7 @@ class SubtitlePipeline(
         val text = (repeats?.without(tidied) ?: tidied).joinToString("\n")
         onReadText?.invoke(text)
         synchronized(lock) {
+            noteSeen(text)
             val action = stabilizer.feed(text)
             when (action.kind) {
                 // Son okumalar (en çok [MAX_READINGS], en eskisi düşer); satır kararlı olunca birleştirilir.
@@ -152,7 +153,10 @@ class SubtitlePipeline(
     }
 
     private fun request(number: Int, source: String, box: TextBox?) {
+        firstSeenOf[number] = if (seenAt > 0) seenAt else clock()
+        requestedAt[number] = clock()
         translateExecutor.execute {
+            val started = clock()
             val packed = try {
                 packLookup?.invoke(source)?.takeIf { it.text.isNotBlank() }
             } catch (error: Exception) {
@@ -166,6 +170,8 @@ class SubtitlePipeline(
                 null
             }
             synchronized(lock) {
+                translateMsOf[number] = clock() - started
+                packedOf[number] = packed != null
                 if (packed != null) {
                     packHits++
                     onPackHit?.invoke(source, packed)
@@ -189,6 +195,12 @@ class SubtitlePipeline(
         val duration = if (number == onScreen) ON_SCREEN_MS else readingTime(translated)
         val replaces = lastShownSource?.let { TextMatch.isRevision(source, it) } ?: false
         show(source, translated, box, duration, replaces)
+        val seen = firstSeenOf.remove(number)
+        val asked = requestedAt.remove(number)
+        val translateMs = translateMsOf.remove(number) ?: 0L
+        val packed = packedOf.remove(number) ?: false
+        if (seen != null && asked != null) onTiming?.invoke(source, clock() - seen, asked - seen, translateMs, packed)
+        if (requestedAt.size > 32) { requestedAt.clear(); firstSeenOf.clear(); translateMsOf.clear(); packedOf.clear() }
     }
 
     private fun show(source: String, translated: String, box: TextBox?, duration: Int, replaces: Boolean) {
@@ -200,6 +212,25 @@ class SubtitlePipeline(
     }
 
     private fun key(source: String) = TextMatch.normalize(source)
+
+    // --- Gecikme ölçümü (günlük için): satır ilk okunduğundan TV'ye gidene kadar geçen süre ---
+    /** (kaynak, toplam ms, kararlılık bekleme ms, çeviri ms, paketten mi) */
+    var onTiming: ((String, Long, Long, Long, Boolean) -> Unit)? = null
+    var clock: () -> Long = { System.nanoTime() / 1_000_000 }
+    private var seenText = ""
+    private var seenAt = 0L
+    private val requestedAt = HashMap<Int, Long>()
+    private val firstSeenOf = HashMap<Int, Long>()
+    private val translateMsOf = HashMap<Int, Long>()
+    private val packedOf = HashMap<Int, Boolean>()
+
+    /** Kilit altında: okunan metin öncekinden belirgin farklıysa "ilk görülme" anı yenilenir. */
+    private fun noteSeen(text: String) {
+        if (text.isEmpty()) { seenText = ""; return }
+        val normal = TextMatch.normalize(text)
+        if (seenText.isEmpty() || !TextMatch.isSimilar(normal, seenText, 0.6)) seenAt = clock()
+        seenText = normal
+    }
 
     fun reset() {
         synchronized(lock) {
