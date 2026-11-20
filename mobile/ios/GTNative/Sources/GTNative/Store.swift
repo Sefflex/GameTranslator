@@ -68,9 +68,36 @@ public final class Store: @unchecked Sendable {
         set { if let newValue { defaults.set(newValue, forKey: "displayServer") } else { defaults.removeObject(forKey: "displayServer") } }
     }
 
+    /// DeepL anahtarının güvenli deposu (Mac: Anahtar Zinciri; Windows'taki gibi). Verilirse anahtar ayar JSON'unda
+    /// tutulmaz: okurken buradan doldurulur, yazarken buraya gider. Verilmezse (iPhone) anahtar Android'deki gibi JSON'dadır.
+    public var deepLKeyVault: (load: () -> String?, save: (String) -> Void)? {
+        didSet { migrateDeepLKey() }
+    }
+
     public var settings: Settings {
-        get { Settings.from(text: defaults.string(forKey: "settings"), defaultTarget: defaultTarget()) ?? Settings.from(nil as [String: Any]?, defaultTarget: defaultTarget()) }
-        set { defaults.set(newValue.jsonText, forKey: "settings") }
+        get {
+            var value = Settings.from(text: defaults.string(forKey: "settings"), defaultTarget: defaultTarget())
+                ?? Settings.from(nil as [String: Any]?, defaultTarget: defaultTarget())
+            if let vault = deepLKeyVault { value.deepLKey = vault.load() ?? "" }
+            return value
+        }
+        set {
+            var stored = newValue
+            if let vault = deepLKeyVault {
+                vault.save(newValue.deepLKey)
+                stored.deepLKey = ""
+            }
+            defaults.set(stored.jsonText, forKey: "settings")
+        }
+    }
+
+    /// Önceden JSON'a yazılmış anahtar kasaya taşınır (kasa boşsa), JSON'dan silinir.
+    private func migrateDeepLKey() {
+        guard let vault = deepLKeyVault, let stored = Settings.from(text: defaults.string(forKey: "settings")), !stored.deepLKey.isEmpty else { return }
+        if (vault.load() ?? "").isEmpty { vault.save(stored.deepLKey) }
+        var cleaned = stored
+        cleaned.deepLKey = ""
+        defaults.set(cleaned.jsonText, forKey: "settings")
     }
 
     /// Çeviri dili hiç seçilmemişse kullanılacak dil; ilk soruluşta belirlenir ve saklanır. Daha önce kullanılmış

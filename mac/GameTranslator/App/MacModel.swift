@@ -115,6 +115,9 @@ final class MacModel {
     init(engine: Engine = .shared) {
         self.engine = engine
         store = engine.store
+        // DeepL anahtarı Anahtar Zinciri'nde (Windows'taki gibi); ayar dosyasına yazılmaz.
+        engine.store.deepLKeyVault = (load: { SecureStore.load(String.self, for: "deepLKey") },
+                                      save: { key in key.isEmpty ? SecureStore.remove("deepLKey") : SecureStore.save(key, for: "deepLKey") })
         settings = engine.store.settings
         consoleKind = engine.store.consoleKind
         introSeen = engine.store.introSeen

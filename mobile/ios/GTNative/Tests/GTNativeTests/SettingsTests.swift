@@ -123,6 +123,25 @@ final class HistoryTests: XCTestCase {
 }
 
 final class StoreTests: XCTestCase {
+    func testDeepLKeyVaultKeepsKeyOutOfJSON() throws {
+        let suite = "gt-vault-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let store = Store(defaults: defaults)
+        var settings = store.settings
+        settings.deepLKey = "old:fx"
+        store.settings = settings
+        var vault = ""
+        store.deepLKeyVault = (load: { vault.isEmpty ? nil : vault }, save: { vault = $0 })
+        XCTAssertEqual(vault, "old:fx")
+        XCTAssertFalse(defaults.string(forKey: "settings")?.contains("old:fx") ?? true)
+        XCTAssertEqual(store.settings.deepLKey, "old:fx")
+        settings = store.settings
+        settings.deepLKey = "new:fx"
+        store.settings = settings
+        XCTAssertEqual(vault, "new:fx")
+        XCTAssertFalse(defaults.string(forKey: "settings")?.contains("new:fx") ?? true)
+    }
+
     func testAccountAndSettings() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "gt-test-\(UUID().uuidString)"))
         let store = Store(defaults: defaults)
