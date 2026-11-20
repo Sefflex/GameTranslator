@@ -223,8 +223,13 @@ public final class Engine: @unchecked Sendable {
                 return notifyChanged()
             }
             settings = store.settings
-            if store.consoleKind == Store.kindXbox { return setPhase("failed", UiText.code("need_xbox_setup")) }
-            guard let console = store.console, let account = store.accountId else {
+            let isXbox = store.consoleKind == Store.kindXbox
+            if isXbox {
+                // Xbox (Beta): Microsoft girişi ve seçili Xbox yeter; PSN, eşleştirme ve libchiaki gerekmez.
+                guard XboxAccount.shared.selectedConsole != nil, XboxAccount.shared.signedIn else {
+                    return setPhase("failed", UiText.code("need_xbox_setup"))
+                }
+            } else if store.console == nil || store.accountId == nil {
                 return setPhase("failed", UiText.code("need_ps_setup"))
             }
             stateLock.withLock {
@@ -241,16 +246,22 @@ public final class Engine: @unchecked Sendable {
             startServer()
             watchForOtherServer()
             buildPipeline()
-            watchRunningGame()
-            connect(console, account: account)
+            if isXbox {
+                // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın.
+                pool?.setGame(titleId: nil, name: nil)
+                connectXbox()
+            } else if let console = store.console, let account = store.accountId {
+                watchRunningGame()
+                connect(console, account: account)
+            }
         }
     }
 
     public func stop() {
-        let active = isRunning() || session != nil
+        let active = isRunning() || session != nil || xbox != nil
         if active { setPhase("stopping") }
         control.async { [self] in
-            guard isRunning() || session != nil else { return setPhase("idle") }
+            guard isRunning() || session != nil || xbox != nil else { return setPhase("idle") }
             stateLock.withLock { running = false; runningGame = "" }
             poolTimer?.cancel()
             poolTimer = nil
@@ -259,6 +270,7 @@ public final class Engine: @unchecked Sendable {
             if let pool { DispatchQueue.global(qos: .utility).async { pool.flush() } }
             session?.stop()
             session = nil
+            closeXbox()
             pipeline?.reset()
             pipeline = nil
             regionWatcher?.reset()
@@ -622,6 +634,54 @@ public final class Engine: @unchecked Sendable {
         session = nil
         stateLock.withLock { running = false }
         setPhase("failed", text)
+    }
+
+    // MARK: - Xbox oturumu (Beta)
+
+    /// Açık Xbox ev yayını oturumu; PlayStation seçiliyken hep nil.
+    private var xbox: XboxStreamSession?
+
+    /// Xbox ev yayınını açar: görüntü WebRTC ile gelir ve PS5 kareleriyle aynı okuma hattına girer. Oturum koparsa kendisi
+    /// yeniden dener; yeniden giriş gerektiren hatada durur (Android: Engine.connectXbox).
+    private func connectXbox() {
+        guard let console = XboxAccount.shared.selectedConsole else { return setPhase("failed", UiText.code("no_xbox")) }
+        closeXbox()
+        setPhase("connecting", console.name)
+        log(2, "Xbox oturumu: \(console.name) \(console.model)")
+        var created: XboxStreamSession?
+        let current: () -> Bool = { [weak self] in
+            guard let self, let created else { return false }
+            return self.xbox === created && self.isRunning()
+        }
+        let callbacks = XboxStreamCallbacks()
+        callbacks.log = { [weak self] level, text in self?.log(level, "xbox: \(text)") }
+        callbacks.connecting = { [weak self] in
+            guard let self, current(), self.stateLock.withLock({ self.phase }) != "connecting" else { return }
+            self.setPhase("connecting", console.name)
+        }
+        callbacks.streaming = { [weak self] in if current() { self?.setPhase("streaming") } }
+        callbacks.failed = { [weak self] kind, _, willRetry in
+            guard let self, current() else { return }
+            let text = XboxAccount.describeStream(kind)
+            if willRetry { return self.setPhase(kind == .network ? "reconnecting" : "failed", text) }
+            self.control.async {
+                guard let created, self.xbox === created else { return }
+                self.closeXbox()
+                self.stateLock.withLock { self.running = false }
+                self.setPhase("failed", text)
+            }
+        }
+        callbacks.frame = { [weak self] image in if current() { self?.onFrame(image) } }
+        let session = XboxStreamSession(console: console, listener: callbacks, frameIntervalMs: Int64(1000 / Self.maxFps))
+        created = session
+        xbox = session
+        session.start()
+    }
+
+    private func closeXbox() {
+        let open = xbox
+        xbox = nil
+        open?.dispose()
     }
 
     // MARK: - Kareler ve yazı okuma
