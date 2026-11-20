@@ -517,9 +517,21 @@ class _SettingsTabState extends State<SettingsTab> {
                 onChanged: (value) => setStyle('speakerColor', value),
               ),
             ),
+            // Android TV: HDMI uygulamanın içinde mi, TV'nin kendi ekranında mı (altyazı üstte katmanda). TV uygulaması
+            // style olayındaki displayMode'u alır; LG ve Samsung tanımaz.
+            _ControlRow(
+              key: const ValueKey('look-display-mode'),
+              title: t('settings.look.display_mode'),
+              child: Segmented<String>(
+                value: style['displayMode'] == 'overlay' ? 'overlay' : 'inApp',
+                items: {'inApp': t('settings.look.display_mode.in_app'), 'overlay': t('settings.look.display_mode.overlay')},
+                onChanged: (value) => setStyle('displayMode', value),
+              ),
+            ),
             Cell(title: t('settings.test.send'), titleColor: Tokens.accent, onTap: sendTest),
           ],
         ),
+        GroupFooter(t('settings.look.display_mode.footer')),
 
         // ---------------------------------------------------------------- Ek alanlar (Deneysel)
         // Görev yazısı, ipucu kutusu, telefon mesajı gibi yazılar ayrı okunup TV'de kendi yerlerinde çevrilir. Telefonda
@@ -779,7 +791,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
 /// Başlığı üstte, denetimi altında olan satır (parçalı seçiciler için).
 class _ControlRow extends StatelessWidget {
-  const _ControlRow({required this.title, required this.child});
+  const _ControlRow({super.key, required this.title, required this.child});
 
   final String title;
   final Widget child;
