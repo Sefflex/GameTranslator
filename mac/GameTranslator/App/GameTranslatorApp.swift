@@ -8,9 +8,14 @@ struct GameTranslatorApp: App {
     @State private var model = MacModel()
     @State private var navigation = Navigation()
     /// Sparkle: açılışta ve günde bir yeni sürüme bakar; testlerde başlamaz.
-    private let updater = SPUStandardUpdaterController(
-        startingUpdater: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
-        updaterDelegate: nil, userDriverDelegate: nil)
+    private let updater: SPUStandardUpdaterController
+
+    init() {
+        updater = SPUStandardUpdaterController(
+            startingUpdater: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+            updaterDelegate: UpdateState.shared, userDriverDelegate: nil)
+        UpdateState.shared.controller = updater
+    }
 
     var body: some Scene {
         WindowGroup {

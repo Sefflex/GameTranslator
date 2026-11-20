@@ -11,6 +11,8 @@ enum AppIdentity {
     static let sourceURL = URL(string: "https://gitlab.com/sefflex/GameTranslator")!
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static let serverPort: UInt16 = 8787
+    /// Gönüllü destek (Windows: AppInfo.SupportUrl).
+    static let supportURL = URL(string: "https://buymeacoffee.com/gametranslator")!
 
     /// Uygulamanın kalıcı dosyaları (dublaj modeli; motorun geçmişi ve paketleri de aynı klasörde).
     static var dataDirectory: URL {

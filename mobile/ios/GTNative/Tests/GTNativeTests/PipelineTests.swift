@@ -175,3 +175,15 @@ final class NWListenerEcho: @unchecked Sendable {
 
     func stop() { listener.cancel() }
 }
+
+final class PoolActivityTests: XCTestCase {
+    func testParseAndText() {
+        let activity = PoolActivity.parse(Data(#"{"now":79,"today":329}"#.utf8))
+        XCTAssertEqual(activity, PoolActivity(now: 79, today: 329))
+        XCTAssertEqual(activity?.text(turkish: true), "Şu an 79 kişi GameTranslator ile oynuyor · son 24 saatte 329")
+        XCTAssertEqual(PoolActivity(now: 10, today: 60).text(turkish: false), "60 people played with GameTranslator in the last 24 hours")
+        XCTAssertNil(PoolActivity(now: 3, today: 20).text(turkish: true))
+        XCTAssertNil(PoolActivity.parse(Data(#"{"now":-1,"today":2}"#.utf8)))
+        XCTAssertEqual(PoolActivity.address(lines: "https://x.dev/v1/lines")?.absoluteString, "https://x.dev/v1/active")
+    }
+}

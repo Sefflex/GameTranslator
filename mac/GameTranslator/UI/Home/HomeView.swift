@@ -7,23 +7,34 @@ import SwiftUI
 struct HomeView: View {
     @Environment(MacModel.self) private var model
     @State private var preview: NSImage?
+    @State private var activity: PoolActivity?
+    private let updates = UpdateState.shared
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.space("l")) {
+                if let version = updates.availableVersion { updateBanner(version) }
                 header
                 statusRow
                 HStack(alignment: .top, spacing: Theme.space("l")) {
                     livePreview
                     lastTranslation
                 }
+                footer
                 if let other = model.state.otherServer {
                     HintText(text: L("Ağda başka bir GameTranslator açık (\(other)). TV ona bağlanmış olabilir; oradaki çeviriyi kapat.",
                                      "Another GameTranslator is open on the network (\(other)). The TV may be connected to it; stop translation there."))
                 }
             }
             .padding(Theme.space("xl"))
+        }
+        .task(id: model.settings.sharePool) {
+            // Ortak havuz kapalıysa sayım gösterilmez (Windows ile aynı); 10 dakikada bir yenilenir.
+            while !Task.isCancelled {
+                activity = model.settings.sharePool ? await PoolActivity.fetch() : nil
+                try? await Task.sleep(for: .seconds(PoolActivity.refreshInterval))
+            }
         }
         .onReceive(timer) { _ in
             guard model.state.streaming else { return }
@@ -64,6 +75,38 @@ struct HomeView: View {
                 }
             }
             Spacer()
+        }
+    }
+
+    private func updateBanner(_ version: String) -> some View {
+        HStack(spacing: Theme.space("m")) {
+            Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Color.csAccentText)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("GameTranslator \(version) çıktı", "GameTranslator \(version) is available")).font(.headline).foregroundStyle(Color.csText)
+                Text(L("Yeni sürümü indirip kurmak için Güncelle'ye bas.", "Press Update to download and install it."))
+                    .font(.caption).foregroundStyle(Color.csSecondary)
+            }
+            Spacer()
+            Button(L("Güncelle", "Update")) { updates.checkNow() }.buttonStyle(CSButtonStyle.primary)
+        }
+        .padding(Theme.space("m"))
+        .background(Color.csAccentSoft, in: RoundedRectangle(cornerRadius: Theme.radius("card")))
+    }
+
+    private var footer: some View {
+        HStack(spacing: Theme.space("m")) {
+            if let text = activity?.text(turkish: UILanguage.isTurkish) {
+                Label(text, systemImage: "person.3.fill").font(.callout).foregroundStyle(Color.csSecondary)
+            }
+            Spacer()
+            Button {
+                NSWorkspace.shared.open(AppIdentity.supportURL)
+            } label: {
+                Label(L("Projeyi destekle", "Support the project"), systemImage: "cup.and.saucer.fill")
+            }
+            .buttonStyle(CSButtonStyle.secondary)
+            .help(L("GameTranslator ücretsiz ve açık kaynaklı. Beğendiysen bir kahve ısmarlayabilirsin.",
+                    "GameTranslator is free and open source. If you like it, you can buy us a coffee."))
         }
     }
 
