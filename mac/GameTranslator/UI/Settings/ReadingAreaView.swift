@@ -78,10 +78,11 @@ struct ReadingAreaView: View {
     private var presetPicker: some View {
         let selected = RegionPreset.selected(model.settings)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 ForEach(RegionPreset.allCases) { preset in
                     Button { apply(preset) } label: {
                         Text(verbatim: preset.title)
+                            .lineLimit(1)
                             .font(.csCallout.weight(selected == preset ? .semibold : .regular))
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .foregroundStyle(selected == preset ? Color.csOnAccent : Color.csText)
