@@ -43,10 +43,13 @@ final class AndroidTvInstaller {
                 _ = try adb.run("shell:cmd package install-existing \(Self.packageName)")
                 let installed = Self.versionFromDumpsys(try adb.run("shell:dumpsys package \(Self.packageName)"))
                 if !force, let installed, !Versions.isNewer(version, installed) {
+                    // Bu izni vermeyen eski bir sürümün kurduğu güncel uygulama da izni alsın.
+                    _ = try grantOverlay(adb)
                     onProgress("launching")
                     if !(try launch(adb, server)).contains("Error") { return Result(version: installed, installed: false) }
                 }
                 try install(adb, apk, cancel)
+                _ = try grantOverlay(adb)
                 onProgress("launching")
                 _ = try launch(adb, server)
                 return Result(version: version, installed: true)
@@ -54,6 +57,30 @@ final class AndroidTvInstaller {
         } catch let error as TvIOError {
             throw TvInstallError(.CONNECTION_LOST, error.description)
         }
+    }
+
+    /// "Diğer uygulamaların üzerinde göster" iznini verir: TV uygulamasının katman modu (HDMI'yı TV kendi gösterir, altyazı
+    /// üstteki şeffaf pencerede) bunu ister. Android TV'de bu ayar çoğu zaman menüde yoktur; ADB ile verilir. Verilemezse
+    /// kurulum yine başarılıdır, TV uygulaması nasıl verileceğini kendisi anlatır (Android: 2705542, CouchSubs'tan, AGPL-3.0).
+    private func grantOverlay(_ adb: AdbClient) throws -> Bool {
+        do {
+            var output = try adb.run("shell:appops set \(Self.packageName) SYSTEM_ALERT_WINDOW allow")
+            // Bazı Android sürümlerinde appops yerine izin olarak verilir.
+            if Self.overlayGrantFailed(output) { output = try adb.run("shell:pm grant \(Self.packageName) android.permission.SYSTEM_ALERT_WINDOW") }
+            return !Self.overlayGrantFailed(output)
+        } catch let error as TvIOError {
+            throw error
+        } catch let error as TvInstallError where error.error == .CONNECTION_LOST {
+            throw error
+        } catch {
+            return false
+        }
+    }
+
+    /// appops ve pm başarıda bir şey yazmaz; hata metni döner.
+    static func overlayGrantFailed(_ output: String) -> Bool {
+        let text = output.lowercased()
+        return text.contains("error") || text.contains("exception") || text.contains("unknown") || text.contains("not allowed")
     }
 
     private func connect(_ cancel: Cancel) throws -> AdbClient {
