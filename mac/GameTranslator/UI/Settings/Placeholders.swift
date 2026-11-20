@@ -8,7 +8,6 @@ struct ReadingAreaView: View { var body: some View { PlaceholderView(title: Sect
 struct AppearanceView: View { var body: some View { PlaceholderView(title: Section.appearance.title) } }
 struct LanguagesView: View { var body: some View { PlaceholderView(title: Section.languages.title) } }
 struct TranslationView: View { var body: some View { PlaceholderView(title: Section.translation.title) } }
-struct GuideView: View { var body: some View { PlaceholderView(title: Section.guide.title) } }
 
 struct PlaceholderView: View {
     let title: String
