@@ -31,6 +31,35 @@
   #line.on { opacity: 1; }
   #line.idle { color: #636366; font-weight: 500; opacity: 1; }
   .speaker { color: #ffd60a; }
+  /* Kumanda tuşları (TV uygulamasıyla aynı çizim, tv/webos/style.css): PlayStation yüz tuşları kendi renginde dairede,
+     Xbox Ⓐ Ⓑ Ⓧ Ⓨ koyu dairede renkli harf, L1 / RT gibi tuşlar yuvarlak köşeli kutuda; yazı boyuna göre ölçeklenir. */
+  .btn { display: inline-block; box-sizing: border-box; vertical-align: -0.15em; margin: 0 0.12em; font-family: Arial, sans-serif;
+    font-weight: 700; line-height: 1; text-align: center; text-shadow: none; }
+  .btn-face { position: relative; width: 1.15em; height: 1.15em; padding-top: 0.12em; border: 0.08em solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%; background: rgba(0, 0, 0, 0.55); font-size: 0.95em; }
+  .btn-circle::after, .btn-square::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.5em; height: 0.5em;
+    margin: -0.25em 0 0 -0.25em; box-sizing: border-box; border: 0.1em solid currentColor; }
+  .btn-circle::after { border-radius: 50%; }
+  .btn-square::after { border-radius: 0.06em; }
+  .btn-cross { color: #7fb8f0; }
+  .btn-circle { color: #ff6f78; }
+  .btn-triangle { color: #3fdcb4; }
+  .btn-square { color: #f08ce4; }
+  .btn-plain { color: #fff; }
+  .btn-xbox { background: #1b1b1b; }
+  .btn-xbox-a { color: #8dc63f; }
+  .btn-xbox-b { color: #ff4b4b; }
+  .btn-xbox-x { color: #3d9bff; }
+  .btn-xbox-y { color: #ffb900; }
+  .btn-view, .btn-menu { color: #e6e6e6; }
+  .btn-view::before, .btn-view::after { content: ''; position: absolute; width: 0.36em; height: 0.28em; box-sizing: border-box;
+    border: 0.07em solid currentColor; border-radius: 0.04em; }
+  .btn-view::before { left: 0.22em; top: 0.26em; }
+  .btn-view::after { left: 0.38em; top: 0.42em; background: #1b1b1b; }
+  .btn-menu::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.46em; height: 0.07em; margin: -0.035em 0 0 -0.23em;
+    background: currentColor; box-shadow: 0 -0.15em 0 currentColor, 0 0.15em 0 currentColor; }
+  .btn-shoulder, .btn-wide { min-width: 1.6em; padding: 0.12em 0.25em 0.1em; border: 0.08em solid rgba(255, 255, 255, 0.9);
+    border-radius: 0.35em; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 0.72em; }
   #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px;
     padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     background: linear-gradient(transparent, rgba(0,0,0,0.85) 45%); transition: opacity 0.25s; }
@@ -159,6 +188,53 @@
     return speakerMap[key];
   }
 
+  // --- Kumanda tuşları (tv/webos/app.js ile aynı) ---
+  // Metindeki ✕ / R2 / Ⓐ / LB gibi tuşlar PlayStation ya da Xbox simgesi olarak çizilir. Sözcük sınırı büyük-küçük
+  // harfe duyarlıdır: "BLT", "LBS", "lb", "Alt" tuş sayılmaz.
+  var BUTTON = /(✕|×|✖|○|◯|△|□|✜|▦|⧉|☰|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|[LR][BTS]|OPTIONS|TOUCHPAD)\b)/g;
+  var FACE = { '✕': 'cross', '×': 'cross', '✖': 'cross', '○': 'circle', '◯': 'circle', '△': 'triangle', '□': 'square' };
+  var XBOX = { 'Ⓐ': 'a', 'Ⓑ': 'b', 'Ⓧ': 'x', 'Ⓨ': 'y' };
+
+  function buttonIcon(token) {
+    var icon = document.createElement('span');
+    var face = FACE[token];
+    if (face) {
+      icon.className = 'btn btn-face btn-' + face;
+      // ○ ve □ yazı tipinde dairenin içinde çok küçük kalıyor: CSS ile çizilir (.btn-circle::after).
+      icon.textContent = { cross: '✕', circle: '', triangle: '△', square: '' }[face];
+    } else if (XBOX[token]) {
+      icon.className = 'btn btn-face btn-xbox btn-xbox-' + XBOX[token];
+      icon.textContent = XBOX[token].toUpperCase();
+    } else if (token === '⧉' || token === '☰') {
+      // View ve Menu işaretleri her yazı tipinde yok: CSS ile çizilir (.btn-view, .btn-menu).
+      icon.className = 'btn btn-face btn-xbox ' + (token === '⧉' ? 'btn-view' : 'btn-menu');
+      icon.textContent = '';
+    } else if (/^[LR](?:[123]|[BTS])$/.test(token)) {
+      icon.className = 'btn btn-shoulder';
+      icon.textContent = token;
+    } else if (token === 'OPTIONS' || token === 'TOUCHPAD') {
+      icon.className = 'btn btn-wide';
+      icon.textContent = token === 'OPTIONS' ? 'OPTIONS' : '▦';
+    } else {
+      // Yön tuşu, dokunmatik yüzey, harita işareti
+      icon.className = 'btn btn-face btn-plain';
+      icon.textContent = token;
+    }
+    return icon;
+  }
+
+  // Metni tuş simgeleriyle birlikte ekler (yalnız textContent ve öğe kullanılır; metin HTML olarak yorumlanmaz).
+  function appendWithButtons(el, text) {
+    var last = 0, match;
+    BUTTON.lastIndex = 0;
+    while ((match = BUTTON.exec(text)) !== null) {
+      if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
+      el.appendChild(buttonIcon(match[0]));
+      last = BUTTON.lastIndex;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   // "MARKOS: Merhaba" → konuşmacı adı renkli (uygulamada "Konuşmacı adı renkli" açıksa).
   function render(target, text) {
     target.textContent = '';
@@ -171,8 +247,8 @@
       name.style.color = colorForSpeaker(match[1]);
       name.textContent = match[1] + ': ';
       target.appendChild(name);
-      target.appendChild(document.createTextNode(match[2]));
-    } else target.textContent = text;
+      appendWithButtons(target, match[2]);
+    } else appendWithButtons(target, text);
   }
 
   function show(text, duration, replace) {

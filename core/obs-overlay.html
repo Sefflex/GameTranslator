@@ -98,6 +98,35 @@
 .btn-triangle { color: #3fdcb4; }
 .btn-square { color: #f08ce4; }
 .btn-plain { color: #fff; }
+/* Xbox: koyu dairede tuşun kendi renginde harf; View (⧉) ve Menu (☰) işaretleri CSS ile çizilir. */
+.btn-xbox { background: #1b1b1b; }
+.btn-xbox-a { color: #8dc63f; }
+.btn-xbox-b { color: #ff4b4b; }
+.btn-xbox-x { color: #3d9bff; }
+.btn-xbox-y { color: #ffb900; }
+.btn-view, .btn-menu { color: #e6e6e6; }
+.btn-view::before, .btn-view::after {
+  content: '';
+  position: absolute;
+  width: 0.36em;
+  height: 0.28em;
+  box-sizing: border-box;
+  border: 0.07em solid currentColor;
+  border-radius: 0.04em;
+}
+.btn-view::before { left: 0.22em; top: 0.26em; }
+.btn-view::after { left: 0.38em; top: 0.42em; background: #1b1b1b; }
+.btn-menu::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.46em;
+  height: 0.07em;
+  margin: -0.035em 0 0 -0.23em;
+  background: currentColor;
+  box-shadow: 0 -0.15em 0 currentColor, 0 0.15em 0 currentColor;
+}
 .btn-shoulder, .btn-wide {
   min-width: 1.6em;
   padding: 0.12em 0.25em 0.1em;
@@ -175,8 +204,11 @@
   // --- Kumanda tuşları ---
   // Bilgisayar tuş simgesini görüntüden tanıyıp metne koyar ("Tırmanmak için ✕ basılı tut", "R2"); TV bunları
   // PlayStation tuşu gibi çizer: yüz tuşları kendi renginde dairede, omuz tuşları yuvarlak köşeli kutuda.
-  var BUTTON = /(✕|×|✖|○|◯|△|□|✜|▦|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|OPTIONS|TOUCHPAD)\b)/g;
+  // Xbox: Ⓐ Ⓑ Ⓧ Ⓨ koyu dairede kendi renginde harf; LB / RT / LS gibi tuşlar L1 gibi kutuda; ⧉ (View) ve ☰ (Menu)
+  // koyu dairede çizilir. Sözcük sınırı büyük-küçük harfe duyarlıdır: "BLT", "LBS", "lb", "Alt" tuş sayılmaz.
+  var BUTTON = /(✕|×|✖|○|◯|△|□|✜|▦|⧉|☰|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|[LR][BTS]|OPTIONS|TOUCHPAD)\b)/g;
   var FACE = { '✕': 'cross', '×': 'cross', '✖': 'cross', '○': 'circle', '◯': 'circle', '△': 'triangle', '□': 'square' };
+  var XBOX = { 'Ⓐ': 'a', 'Ⓑ': 'b', 'Ⓧ': 'x', 'Ⓨ': 'y' };
 
   function buttonIcon(token) {
     var icon = document.createElement('span');
@@ -185,7 +217,14 @@
       icon.className = 'btn btn-face btn-' + face;
       // ○ ve □ yazı tipinde dairenin içinde çok küçük kalıyor: CSS ile çizilir (style.css .btn-circle::after).
       icon.textContent = { cross: '✕', circle: '', triangle: '△', square: '' }[face];
-    } else if (/^[LR][123]$/.test(token)) {
+    } else if (XBOX[token]) {
+      icon.className = 'btn btn-face btn-xbox btn-xbox-' + XBOX[token];
+      icon.textContent = XBOX[token].toUpperCase();
+    } else if (token === '⧉' || token === '☰') {
+      // View ve Menu işaretleri her yazı tipinde yok: CSS ile çizilir (.btn-view, .btn-menu).
+      icon.className = 'btn btn-face btn-xbox ' + (token === '⧉' ? 'btn-view' : 'btn-menu');
+      icon.textContent = '';
+    } else if (/^[LR](?:[123]|[BTS])$/.test(token)) {
       icon.className = 'btn btn-shoulder';
       icon.textContent = token;
     } else if (token === 'OPTIONS' || token === 'TOUCHPAD') {

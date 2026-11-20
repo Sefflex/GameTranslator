@@ -298,14 +298,9 @@ class SubtitleStage extends StatelessWidget {
                       opacity: board.previousVisible ? 1 : 0,
                       child: Padding(
                         padding: EdgeInsets.only(bottom: previousSize * 0.5),
-                        child: Text(
+                        child: subtitleText(
                           board.previous,
                           key: const ValueKey('previous'),
-                          textAlign: TextAlign.center,
-                          textDirection: dirOf(board.previous),
-                          softWrap: true,
-                          overflow: TextOverflow.visible,
-                          textScaler: TextScaler.noScaling,
                           style: TextStyle(color: Tokens.gray, fontSize: previousSize, fontWeight: FontWeight.w500, height: 1.25),
                         ),
                       ),
@@ -322,14 +317,9 @@ class SubtitleStage extends StatelessWidget {
                       AnimatedOpacity(
                         duration: const Duration(milliseconds: 120),
                         opacity: board.visible ? 1 : 0,
-                        child: Text(
+                        child: subtitleText(
                           board.line,
                           key: const ValueKey('line'),
-                          textAlign: TextAlign.center,
-                          textDirection: dirOf(board.line),
-                          softWrap: true,
-                          overflow: TextOverflow.visible,
-                          textScaler: TextScaler.noScaling,
                           style: TextStyle(color: Colors.white, fontSize: lineSize, fontWeight: FontWeight.w600, height: 1.22),
                         ),
                       ),
@@ -341,6 +331,196 @@ class SubtitleStage extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Ekrandaki satır: ortalı, yazım yönü metinden, sınırsız satır kırma. Metinde kumanda tuşu varsa ([buttonSpans]) tuşlar
+/// satırın içinde simge olarak çizilir; yoksa düz [Text] kalır.
+Widget subtitleText(String text, {required Key key, required TextStyle style}) {
+  final spans = buttonSpans(text, style.fontSize ?? 14);
+  if (spans == null) {
+    return Text(
+      text,
+      key: key,
+      textAlign: TextAlign.center,
+      textDirection: dirOf(text),
+      softWrap: true,
+      overflow: TextOverflow.visible,
+      textScaler: TextScaler.noScaling,
+      style: style,
+    );
+  }
+  return Text.rich(
+    spans,
+    key: key,
+    textAlign: TextAlign.center,
+    textDirection: dirOf(text),
+    softWrap: true,
+    overflow: TextOverflow.visible,
+    textScaler: TextScaler.noScaling,
+    style: style,
+  );
+}
+
+// --- Kumanda tuşları (tv/webos/app.js ve /ekran sayfasıyla aynı kural ve çizim) ---
+// Bilgisayar tuş simgesini görüntüden tanıyıp metne koyar ("Tırmanmak için ✕ basılı tut", "R2", "Ⓐ", "LB").
+// Sözcük sınırı büyük-küçük harfe duyarlıdır: "BLT", "LBS", "lb", "Alt" tuş sayılmaz.
+final RegExp buttonPattern =
+    RegExp(r'(✕|×|✖|○|◯|△|□|✜|▦|⧉|☰|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|[LR][BTS]|OPTIONS|TOUCHPAD)\b)');
+
+/// Metni tuş simgeleriyle birlikte span'lere böler; metinde tuş yoksa null.
+InlineSpan? buttonSpans(String text, double fontSize) {
+  final matches = buttonPattern.allMatches(text).toList();
+  if (matches.isEmpty) return null;
+  final children = <InlineSpan>[];
+  var last = 0;
+  for (final match in matches) {
+    if (match.start > last) children.add(TextSpan(text: text.substring(last, match.start)));
+    children.add(WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: ButtonIcon(token: match[0]!, fontSize: fontSize),
+    ));
+    last = match.end;
+  }
+  if (last < text.length) children.add(TextSpan(text: text.substring(last)));
+  return TextSpan(children: children);
+}
+
+/// Tek tuşun simgesi: PlayStation yüz tuşları kendi renginde dairede, Xbox Ⓐ Ⓑ Ⓧ Ⓨ koyu dairede renkli harf,
+/// L1 / RT gibi tuşlar yuvarlak köşeli kutuda, ⧉ (View) ve ☰ (Menu) koyu dairede. Boyutlar satırın yazı boyuna göre.
+class ButtonIcon extends StatelessWidget {
+  const ButtonIcon({super.key, required this.token, required this.fontSize});
+
+  final String token;
+  final double fontSize;
+
+  static const _rim = Color(0xE6FFFFFF);
+  static const _psBack = Color(0x8C000000);
+  static const _xboxBack = Color(0xFF1B1B1B);
+  static const _face = {'✕': 'cross', '×': 'cross', '✖': 'cross', '○': 'circle', '◯': 'circle', '△': 'triangle', '□': 'square'};
+  static const _faceColor = {
+    'cross': Color(0xFF7FB8F0),
+    'circle': Color(0xFFFF6F78),
+    'triangle': Color(0xFF3FDCB4),
+    'square': Color(0xFFF08CE4),
+  };
+  static const _xbox = {'Ⓐ': 'A', 'Ⓑ': 'B', 'Ⓧ': 'X', 'Ⓨ': 'Y'};
+  static const _xboxColor = {
+    'A': Color(0xFF8DC63F),
+    'B': Color(0xFFFF4B4B),
+    'X': Color(0xFF3D9BFF),
+    'Y': Color(0xFFFFB900),
+  };
+  static const _symbol = Color(0xFFE6E6E6);
+
+  Widget _glyph(String text, Color color, double size) => Text(
+        text,
+        textScaler: TextScaler.noScaling,
+        textDirection: TextDirection.ltr,
+        style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w700, height: 1),
+      );
+
+  /// Daire biçimli tuş (yüz tuşları, yön tuşları, View, Menu).
+  Widget _round(double em, Color back, Widget? child) => Container(
+        width: em * 1.15,
+        height: em * 1.15,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: back, border: Border.all(color: _rim, width: em * 0.08)),
+        child: child,
+      );
+
+  /// Daire içindeki çizgi şekil (○ ve □ yazı tipinde küçük kalıyor; /ekran sayfasında da CSS ile çizilir).
+  Widget _outline(double em, Color color, {required bool circle}) => Container(
+        width: em * 0.5,
+        height: em * 0.5,
+        decoration: BoxDecoration(
+          shape: circle ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circle ? null : BorderRadius.circular(em * 0.06),
+          border: Border.all(color: color, width: em * 0.1),
+        ),
+      );
+
+  Widget _frame(double em, double width, double height, {Color? fill}) => Container(
+        width: em * width,
+        height: em * height,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(em * 0.04),
+          border: Border.all(color: _symbol, width: em * 0.07),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final em = fontSize * 0.95;
+    final Widget icon;
+    final face = _face[token];
+    final xbox = _xbox[token];
+    if (face != null) {
+      final color = _faceColor[face]!;
+      icon = _round(
+        em,
+        _psBack,
+        switch (face) {
+          'circle' => _outline(em, color, circle: true),
+          'square' => _outline(em, color, circle: false),
+          'triangle' => _glyph('△', color, em),
+          _ => _glyph('✕', color, em),
+        },
+      );
+    } else if (xbox != null) {
+      icon = _round(em, _xboxBack, _glyph(xbox, _xboxColor[xbox]!, em));
+    } else if (token == '⧉') {
+      // View: üst üste iki küçük pencere.
+      icon = _round(
+        em,
+        _xboxBack,
+        SizedBox(
+          width: em * 0.52,
+          height: em * 0.44,
+          child: Stack(
+            children: [
+              Positioned(left: 0, top: 0, child: _frame(em, 0.36, 0.28)),
+              Positioned(left: em * 0.16, top: em * 0.16, child: _frame(em, 0.36, 0.28, fill: _xboxBack)),
+            ],
+          ),
+        ),
+      );
+    } else if (token == '☰') {
+      // Menu: üç yatay çizgi.
+      final bar = Container(width: em * 0.46, height: em * 0.07, color: _symbol);
+      icon = _round(
+        em,
+        _xboxBack,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [bar, SizedBox(height: em * 0.08), bar, SizedBox(height: em * 0.08), bar],
+        ),
+      );
+    } else if (RegExp(r'^[LR](?:[123]|[BTS])$').hasMatch(token) || token == 'OPTIONS' || token == 'TOUCHPAD') {
+      // Omuz tuşu ve OPTIONS / dokunmatik yüzey: yuvarlak köşeli kutuda yazı.
+      final small = fontSize * 0.72;
+      icon = Container(
+        constraints: BoxConstraints(minWidth: small * 1.6),
+        padding: EdgeInsets.fromLTRB(small * 0.25, small * 0.12, small * 0.25, small * 0.1),
+        decoration: BoxDecoration(
+          color: _psBack,
+          borderRadius: BorderRadius.circular(small * 0.35),
+          border: Border.all(color: _rim, width: small * 0.08),
+        ),
+        child: Text(
+          token == 'TOUCHPAD' ? '▦' : token,
+          textAlign: TextAlign.center,
+          textScaler: TextScaler.noScaling,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(color: Colors.white, fontSize: small, fontWeight: FontWeight.w700, height: 1),
+        ),
+      );
+    } else {
+      // Yön tuşu, dokunmatik yüzey, harita işareti, öbür daireli harfler (Ⓒ…Ⓩ).
+      icon = _round(em, _psBack, _glyph(token, Colors.white, em));
+    }
+    return Padding(padding: EdgeInsets.symmetric(horizontal: fontSize * 0.12), child: icon);
   }
 }
 

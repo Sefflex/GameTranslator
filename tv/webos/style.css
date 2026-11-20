@@ -135,6 +135,35 @@ html, body {
 .btn-triangle { color: #3fdcb4; }
 .btn-square { color: #f08ce4; }
 .btn-plain { color: #fff; }
+/* Xbox: koyu dairede tuşun kendi renginde harf; View (⧉) ve Menu (☰) işaretleri CSS ile çizilir. */
+.btn-xbox { background: #1b1b1b; }
+.btn-xbox-a { color: #8dc63f; }
+.btn-xbox-b { color: #ff4b4b; }
+.btn-xbox-x { color: #3d9bff; }
+.btn-xbox-y { color: #ffb900; }
+.btn-view, .btn-menu { color: #e6e6e6; }
+.btn-view::before, .btn-view::after {
+  content: '';
+  position: absolute;
+  width: 0.36em;
+  height: 0.28em;
+  box-sizing: border-box;
+  border: 0.07em solid currentColor;
+  border-radius: 0.04em;
+}
+.btn-view::before { left: 0.22em; top: 0.26em; }
+.btn-view::after { left: 0.38em; top: 0.42em; background: #1b1b1b; }
+.btn-menu::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.46em;
+  height: 0.07em;
+  margin: -0.035em 0 0 -0.23em;
+  background: currentColor;
+  box-shadow: 0 -0.15em 0 currentColor, 0 0.15em 0 currentColor;
+}
 .btn-shoulder, .btn-wide {
   min-width: 1.6em;
   padding: 0.12em 0.25em 0.1em;
