@@ -2,121 +2,607 @@
 package com.gametranslator.tv;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.tv.TvContract;
-import android.media.tv.TvInputInfo;
+import android.net.Uri;
 import android.media.tv.TvInputManager;
 import android.media.tv.TvView;
+import android.os.Build;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 /**
- * HDMI girişini TvView ile tam ekran gösterir; üstünde şeffaf WebView'de LG ve Samsung'la ortak arayüz çalışır.
+ * İki modda çalışır (bkz. DisplayMode):
+ * - Uygulama içinde (varsayılan): HDMI girişini TvView ile tam ekran gösterir; üstünde şeffaf WebView'de LG ve Samsung'la
+ *   ortak arayüz çalışır. Görüntü hiç gelmezse (bazı TV'lerde TvView siyah kalıyor) ve izin varsa katmana geçer.
+ * - Katman: HDMI'yı TV kendi giriş ekranında gösterir, altyazıyı OverlayService üstte çizer. Bu ekran yalnız servisi
+ *   başlatıp kapanır; servis çalışırken GameTranslator yeniden açılırsa katman kapanır.
+ *
+ * TV HDMI girişlerini uygulamalara hiç açmıyorsa (TCL, Hisense, Xiaomi, bazı Philips: "kaynak desteklenmiyor") ve izin
+ * varsa da doğrudan katmana geçilir. İzin yoksa "Diğer uygulamaların üzerinde göster" ayarı ekrandan açılabilir.
+ *
+ * Katman modu, mod seçimi ve HDMI giriş işleri CouchSubs'tan (AGPL-3.0, github.com/yorulmazsinan/couchsubs,
+ * tv-android/) uyarlanmıştır.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements TvPage.Host {
+    /** Katman servisi uygulamayı kendisi açtı (izin yok ya da bilgisayarda "Uygulama içinde" seçildi). */
+    static final String EXTRA_FROM_OVERLAY = "fromOverlay";
+    /** Katman açılamadı; neden DisplayMode.FAILED_* (uygulama yeniden katmana geçmez, nedeni gösterir). */
+    static final String EXTRA_OVERLAY_FAILED = "overlayFailed";
+    private static final String EXTRA_DISPLAY_MODE = "displayMode";
+    private static final long WATCH_EVERY_MS = 1000;
+    private static final long HELP_VISIBLE_MS = 25_000;
+    /** Giriş seçicide bundan çok düğme varsa yan yana sığmaz, alt alta dizilir. */
+    private static final int CHOICES_IN_ROW = 3;
+
+    // design/tokens.json, koyu görünüm (TV her zaman koyu): seçici ve yardım kutusu sayfadaki panelle aynı dilde.
+    private static final int SURFACE = 0xFF1C1E23;
+    private static final int SURFACE2 = 0xFF25282F;
+    private static final int TEXT_PRIMARY = 0xFFF3EEE4;
+    private static final int ACCENT = 0xFFF5B83D;
+    private static final int ACCENT_HI = 0xFFFFCF6B;
+    private static final int ON_ACCENT = 0xFF17181B;
+    private static final int BORDER = 0xFF30333A;
+    /** Odaktaki düğme biraz büyür: uzaktan bakınca odak yalnız renkle değil boyutla da seçilsin. */
+    private static final float FOCUS_SCALE = 1.05f;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private TvView tvView;
-    private WebView webView;
+    private TvPage page;
+    private LinearLayout helpBox;
+    private TextView help;
+    /** Görüntü gelmeyince açılan giriş seçicinin düğmeleri (her HDMI girişi için bir tane). */
+    private LinearLayout choices;
+    private boolean pickerShown;
+    private boolean pickerClosed;
     private String launchParams = "";
+    /** Son açılan HDMI girişi; ekran önden çekilince bırakılır, öne gelince ya da bağlantı kopunca yeniden açılır. */
+    private final HdmiSession session = new HdmiSession();
+    /** Ekran kullanıcının seçimiyle arka plana gidiyor (onUserLeaveHint: Ana ekran, başka uygulama); bkz. onStop. */
+    private boolean userLeaving;
+    private int retuneAttempts;
+    private final FallbackWatch watch = new FallbackWatch();
+    private boolean watching;
+    /** Kullanıcı katman açıkken GameTranslator'ı kumandadan açtı: bu ekran kayıtlı tercih katman olsa da uygulama içinde kalır. */
+    private boolean leftOverlay;
+    /** Bu açılışta TV girişleri vermiyor diye kendiliğinden katmana geçilmez (bkz. onCreate). */
+    private boolean noAutoOverlay;
+    /** Kullanıcı "Diğer uygulamaların üzerinde göster" ayarına gönderildi; dönünce izin denetlenir. */
+    private boolean awaitingPermission;
+    /** Ekran önde mi; arka plandayken görüntü izlenmez. */
+    private boolean resumed;
+    private final Runnable watchTick = this::checkFallback;
+    private final Runnable hideHelpTask = this::hideHelp;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        launchParams = paramsOf(getIntent());
+        Intent intent = getIntent();
+        launchParams = paramsOf(intent);
+        TvPage.storeDisplayMode(this, intent.getStringExtra(EXTRA_DISPLAY_MODE));
 
+        if (OverlayService.running && !intent.getBooleanExtra(EXTRA_FROM_OVERLAY, false)) {
+            if (DisplayMode.whileOverlay(launchParams) == DisplayMode.Relaunch.FORWARD_TO_OVERLAY) {
+                // Bilgisayar uygulamayı yeni adresle açtı: katman sürer, adres ona iletilir.
+                OverlayService.start(this, launchParams);
+                finish();
+                return;
+            }
+            // Kumandadan yeniden açıldı: katman kapanır, GameTranslator ekranı açılır (panel görünsün; eskiden uygulama da
+            // kapanıyordu ve kullanıcı ekrana hiç ulaşamıyordu).
+            OverlayService.stop(this);
+            Toast.makeText(this, R.string.overlay_stopped, Toast.LENGTH_LONG).show();
+            leftOverlay = true;
+        }
+
+        DisplayMode.Start start = DisplayMode.atLaunch(TvPage.storedDisplayMode(this), overlayAllowed(),
+                intent.getStringExtra(EXTRA_OVERLAY_FAILED), leftOverlay);
+        if (start == DisplayMode.Start.OVERLAY) {
+            if (startOverlay()) return;
+            start = DisplayMode.Start.IN_APP_OVERLAY_FAILED;
+        }
+        // Katman az önce kapatıldı ya da açılamadı: bu açılışta kendiliğinden yeniden katmana geçilmez (birbirini açıp
+        // kapatan uygulama ve servis döngüsü olmasın).
+        noAutoOverlay = leftOverlay || start == DisplayMode.Start.IN_APP_OVERLAY_FAILED;
+        showInApp();
+        if (start == DisplayMode.Start.IN_APP_NEEDS_PERMISSION) showPermissionHelp(R.string.overlay_permission_needed);
+        else if (start == DisplayMode.Start.IN_APP_OVERLAY_FAILED) showOverlayFailed();
+    }
+
+    /** Katman açılabilir mi: "Diğer uygulamaların üzerinde göster" izni verilmiş. */
+    private boolean overlayAllowed() {
+        return OverlayService.canDrawOverlays(this);
+    }
+
+    private void showInApp() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         if (getSystemService(TV_INPUT_SERVICE) != null) {
             tvView = new TvView(this);
             tvView.setCallback(new TvView.TvInputCallback() {
-                @Override public void onConnectionFailed(String inputId) { status("inputError"); }
-                @Override public void onDisconnected(String inputId) { status("inputError"); }
-                @Override public void onVideoAvailable(String inputId) { status("playing"); }
-                @Override public void onVideoUnavailable(String inputId, int reason) { status("inputError"); }
+                @Override public void onConnectionFailed(String inputId) { noVideo(); retuneLater(); }
+                @Override public void onDisconnected(String inputId) { noVideo(); retuneLater(); }
+                @Override public void onVideoAvailable(String inputId) {
+                    retuneAttempts = 0;
+                    watch.videoAvailable();
+                    // Görüntü gelen giriş kaydedilir: sonraki açılışta konsol yeniden aranmadan bu açılır (#367).
+                    HdmiInputs.remember(MainActivity.this, inputId);
+                    hideHelp();
+                    keepScreenOn(true);
+                    status("playing");
+                }
+                @Override public void onVideoUnavailable(String inputId, int reason) {
+                    // PS5 oyuna girerken çözünürlük ya da HDR değiştirir; TV bunu kısa bir "ayarlanıyor" olarak bildirir.
+                    // O arada ekran açık kalır, yoksa TV oyunun ortasında boşta sanıp ekran koruyucuya geçer.
+                    if (reason == TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING
+                            || reason == TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING) {
+                        trouble();
+                        return;
+                    }
+                    noVideo();
+                }
             });
+            // HDMI sesi tam sesle açılır. Android'in HDMI ses yolu (TvInputHardwareManager) uygulama ses düzeyi
+            // vermeden 0'da başlar: Sony gibi TV'lerde oyun sesi uygulama açılınca kesiliyordu. TvView bu düzeyi
+            // saklar, her yeni oturuma kendisi uygular.
+            tvView.setStreamVolume(1f);
             root.addView(tvView);
         }
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        WebView.setWebContentsDebuggingEnabled(true);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        // Türkçe dublaj: bilgisayardan gelen ses kumandaya basılmadan çalabilsin.
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        // Sayfanın 1920 piksellik viewport'u kullanılır ve ekrana sığdırılır (bkz. index.html); yoksa yazılar iki kat büyük.
-        settings.setUseWideViewPort(true);
-        settings.setLoadWithOverviewMode(true);
-        settings.setSupportZoom(false);
-        // Ölçek fiziksel piksel başına yüzde: 1920 CSS pikseli ekranın tam genişliğine sığar (1080p'de %100).
-        webView.setInitialScale(fitScalePercent());
-        webView.addJavascriptInterface(new Bridge(), "AndroidTV");
-        webView.setWebChromeClient(new android.webkit.WebChromeClient() {
-            @Override
-            public boolean onConsoleMessage(android.webkit.ConsoleMessage consoleMessage) {
-                android.util.Log.d("TVConsole", consoleMessage.message() + " [" + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber() + "]");
-                return true;
-            }
-        });
-        webView.setWebViewClient(new android.webkit.WebViewClient() {
-            @Override
-            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-                android.util.Log.e("TVConsole", "WebView error " + errorCode + ": " + description + " at " + failingUrl);
-            }
-        });
-        root.addView(webView);
+        page = new TvPage(this, this, launchParams, false);
+        root.addView(page.webView);
+
+        helpBox = new LinearLayout(this);
+        helpBox.setOrientation(LinearLayout.VERTICAL);
+        helpBox.setVisibility(View.GONE);
+        // surface %90 saydam, 16 köşe (tokens radius.card); odaktaki düğme büyüyünce kenarda kırpılmasın.
+        helpBox.setBackground(rounded((SURFACE & 0x00FFFFFF) | 0xE6000000, 16));
+        helpBox.setClipChildren(false);
+        helpBox.setClipToPadding(false);
+        int pad = Math.round(28 * fitScale());
+        helpBox.setPadding(pad, pad, pad, pad);
+        help = new TextView(this);
+        help.setTextColor(TEXT_PRIMARY);
+        help.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * fitScale());
+        helpBox.addView(help);
+        choices = new LinearLayout(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        choices.setVisibility(View.GONE);
+        choices.setClipChildren(false);
+        choices.setClipToPadding(false);
+        LinearLayout.LayoutParams choicesLayout = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        choicesLayout.topMargin = pad;
+        helpBox.addView(choices, choicesLayout);
+        FrameLayout.LayoutParams helpLayout = new FrameLayout.LayoutParams(
+                Math.round(1400 * fitScale()), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        helpLayout.topMargin = Math.round(60 * fitScale());
+        root.addView(helpBox, helpLayout);
+
         setContentView(root);
-        webView.loadUrl("file:///android_asset/tv/index.html");
-        webView.requestFocus();
+        preferLowLatency();
+        page.load();
+        page.webView.requestFocus();
+    }
+
+    /** HDMI görüntüsü kesildi ya da gelmiyor. */
+    private void noVideo() {
+        keepScreenOn(false);
+        trouble();
+        status("inputError");
+    }
+
+    /**
+     * Ekran yalnız HDMI görüntüsü oynarken açık tutulur; görüntü yokken (bekleme ekranı, demo, PS5 kapalı) TV kendi ekran
+     * koruyucusuna geçebilir (Android TV kalite kuralları TV-BU ve TV-BY).
+     */
+    private void keepScreenOn(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /**
+     * PS5 TV'ye doğrudan bağlıyken TV HDMI ALLM ile oyun moduna geçer; görüntü bu uygulamanın içinden gelince TV bunu
+     * bilemez. Android 11+ TV'lerde pencere "en az görüntü işleme" ister: TV bunu destekliyorsa oyun moduna ya da düşük
+     * gecikmeye geçer (Window#setPreferMinimalPostProcessing). Desteklemeyen TV'de hiçbir şey olmaz.
+     */
+    private void preferLowLatency() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        try {
+            getWindow().setPreferMinimalPostProcessing(true);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** 1920 piksellik sayfa ölçüsünü ekran pikseline çevirir (yardım kutusu sayfayla aynı boyda görünsün). */
+    private float fitScale() {
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int height = getResources().getDisplayMetrics().heightPixels;
+        return Math.max(width, height) / 1920f;
+    }
+
+    // --- Katmana geçiş ---
+
+    /** Katman servisini başlatıp bu ekranı kapatır; servis başlatılamadıysa ekran açık kalır ve false döner. */
+    private boolean startOverlay() {
+        if (!OverlayService.start(this, launchParams)) return false;
+        finish();
+        return true;
+    }
+
+    /** Uygulama içinden katmana: TvView girişi bırakır ki TV kendi ekranında açabilsin. */
+    private void switchToOverlay(int message) {
+        stopWatching();
+        String previous = session.input();
+        if (tvView != null) tvView.reset();
+        session.clear();
+        if (!startOverlay()) {
+            // Katman açılamadı: uygulama kapanmaz, nedeni söylenir, bırakılan giriş yeniden açılır.
+            if (previous != null && tvView != null) tune(previous);
+            showOverlayFailed();
+            return;
+        }
+        // GameTranslator ekranı kapanır, katman arka planda sürer. TV girişleri uygulamalara açmıyorsa (#275) TV HDMI'ya
+        // kendiliğinden geçmez: kullanıcı ana ekranda kalır ve uygulama "kapandı" sanılır. Bu yüzden ne yapılacağı söylenir.
+        boolean manualInput = HdmiInputs.list(this).isEmpty();
+        Toast.makeText(this, manualInput ? R.string.overlay_started_manual_input : message, Toast.LENGTH_LONG).show();
+    }
+
+    /** Katman açılamadı (TV pencereye ya da arka plan servisine izin vermedi): uygulama içinde kalınır, neden gösterilir. */
+    private void showOverlayFailed() {
+        if (help == null) return;
+        if (pickerShown) {
+            Toast.makeText(this, R.string.overlay_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        help.setText(R.string.overlay_failed);
+        choices.setVisibility(View.GONE);
+        helpBox.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideHelpTask);
+        handler.postDelayed(hideHelpTask, HELP_VISIBLE_MS);
+    }
+
+    /** Görüntü gelmiyor: izleme başlar (yoksa), saat ilk sorunda başlar. */
+    private void trouble() {
+        if (!resumed) return;
+        watch.trouble(SystemClock.elapsedRealtime());
+        if (!watching && !watch.played()) {
+            watching = true;
+            handler.postDelayed(watchTick, WATCH_EVERY_MS);
+        }
+    }
+
+    private void stopWatching() {
+        watching = false;
+        handler.removeCallbacks(watchTick);
+    }
+
+    private void checkFallback() {
+        watching = false;
+        if (isFinishing() || tvView == null || watch.played()) return;
+        long now = SystemClock.elapsedRealtime();
+        boolean source = HdmiInputs.hasSource(this, session.input());
+        boolean permitted = overlayAllowed();
+        if (watch.shouldSwitch(now, source, permitted)) {
+            switchToOverlay(R.string.overlay_fallback);
+            return;
+        }
+        // Katmana geçilemiyor (izin yok ya da girişte cihaz görünmüyor): ekran siyah kalmasın, giriş seçici ve
+        // ne yapılacağı gösterilir. Eskiden girişte cihaz görünmeyince (PS5 başka HDMI'da) hiçbir şey söylenmiyordu.
+        if (watch.noPicture(now) && !pickerShown && !pickerClosed) {
+            showPicker(source);
+        }
+        watching = true;
+        handler.postDelayed(watchTick, WATCH_EVERY_MS);
+    }
+
+    /**
+     * Katman isteniyor ama izin yok: ne olduğu, iznin nasıl verileceği ve ayarı açan düğme gösterilir. Kutu kendiliğinden
+     * kapanmaz (kullanıcı uzaktan okuyor); Geri ya da Kapat kapatır.
+     */
+    private void showPermissionHelp(int message) {
+        if (help == null || pickerShown) return;
+        pickerShown = true;
+        handler.removeCallbacks(hideHelpTask);
+        choices.removeAllViews();
+        help.setText(getString(message) + "\n\n" + getString(R.string.overlay_permission_how));
+        Button allow = choiceButton(getString(R.string.overlay_permission_open));
+        allow.setOnClickListener(v -> openOverlaySettings());
+        choices.addView(allow);
+        Button close = choiceButton(getString(R.string.picker_close));
+        close.setOnClickListener(v -> closePicker());
+        choices.addView(close);
+        arrangeChoices();
+        choices.setVisibility(View.VISIBLE);
+        helpBox.setVisibility(View.VISIBLE);
+        allow.requestFocus();
+    }
+
+    /**
+     * "Diğer uygulamaların üzerinde göster" ayarını açar (Settings.ACTION_MANAGE_OVERLAY_PERMISSION). Birçok Android TV
+     * ve Google TV bu ekranı gizler: o zaman uygulama ayrıntıları açılır, o da yoksa ne yapılacağı söylenir. Kullanıcı
+     * ayardan dönünce (onResume) izin verildiyse katman isteği yeniden denenir.
+     */
+    private void openOverlaySettings() {
+        Uri self = Uri.parse("package:" + getPackageName());
+        Intent[] tries = {
+                new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, self),
+                new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self),
+        };
+        for (Intent open : tries) {
+            try {
+                startActivity(open);
+                awaitingPermission = true;
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Bu TV'de bu ayar ekranı yok; sıradaki denenir.
+            }
+        }
+        Toast.makeText(this, R.string.overlay_permission_no_settings, Toast.LENGTH_LONG).show();
+    }
+
+    /**
+     * HDMI görüntüsü gelmiyor: nedenini ve TV'nin HDMI girişlerini gösterir, kullanıcı PS5'in girişini kumandayla seçer.
+     * Yanlış giriş en sık neden: PS5'in girişi kendiliğinden bulunamazsa (birden çok bağlı giriş, CEC adı yok) HDMI 1
+     * açılır. Doğru girişte de siyahsa TV görüntüyü uygulamaya vermiyordur ya da HDCP engelliyordur; o zaman TV'nin kendi
+     * girişine geçmek ve altyazıyı telefonda izlemek önerilir. Seçici görüntü gelince ya da Geri/Kapat ile kapanır.
+     */
+    private void showPicker(boolean sourceConnected) {
+        if (helpBox == null) return;
+        pickerShown = true;
+        handler.removeCallbacks(hideHelpTask);
+        List<HdmiInputs.Choice> inputs = HdmiInputs.choices(this);
+        choices.removeAllViews();
+        StringBuilder text = new StringBuilder();
+        Button focus = null;
+        if (inputs.isEmpty()) {
+            text.append(getString(R.string.hdmi_not_offered));
+        } else {
+            int port = tunedPort(inputs);
+            if (port > 0) {
+                text.append(getString(sourceConnected ? R.string.no_picture : R.string.no_picture_empty, port)).append(' ');
+            } else if (session.input() == null) {
+                // Konsolun girişi bulunamadı, hiçbir giriş açılmadı.
+                text.append(getString(R.string.console_not_found)).append(' ');
+            }
+            text.append(getString(R.string.no_picture_choose));
+            text.append("\n\n").append(getString(R.string.no_picture_still_black));
+            for (HdmiInputs.Choice input : inputs) {
+                Button button = choiceButton(choiceLabel(input));
+                button.setOnClickListener(v -> choose(input.port));
+                choices.addView(button);
+                // Önce PS5 adıyla görünen, sonra açık olmayan bağlı giriş seçili gelir.
+                boolean console = HdmiInputs.looksLikeConsole(input.device);
+                if (console || (focus == null && input.connected && input.port != port)) focus = button;
+            }
+        }
+        if (overlayAllowed()) {
+            // Giriş boş göründüğü için kendiliğinden geçilmedi (FallbackWatch.shouldSwitch); PS5 başka girişteyse ya da
+            // TV görüntüyü uygulamaya vermiyorsa kullanıcı katmanı buradan seçer.
+            text.append("\n\n").append(getString(R.string.overlay_offer));
+            Button overlay = choiceButton(getString(R.string.overlay_switch));
+            overlay.setOnClickListener(v -> switchToOverlay(R.string.overlay_selected));
+            choices.addView(overlay);
+        } else {
+            // İzin yok: katman bu TV'de siyah ekranı çözer, izin ayarı buradan açılır.
+            text.append("\n\n").append(getString(R.string.overlay_fallback_needs_permission))
+                    .append(' ').append(getString(R.string.overlay_permission_how));
+            Button allow = choiceButton(getString(R.string.overlay_permission_open));
+            allow.setOnClickListener(v -> openOverlaySettings());
+            choices.addView(allow);
+            if (focus == null) focus = allow;
+        }
+        Button close = choiceButton(getString(R.string.picker_close));
+        close.setOnClickListener(v -> closePicker());
+        choices.addView(close);
+        arrangeChoices();
+        help.setText(text);
+        choices.setVisibility(View.VISIBLE);
+        helpBox.setVisibility(View.VISIBLE);
+        (focus != null ? focus : choices.getChildAt(0)).requestFocus();
+    }
+
+    /** Açık girişin numarası, bilinmiyorsa 0. */
+    private int tunedPort(List<HdmiInputs.Choice> inputs) {
+        for (HdmiInputs.Choice input : inputs) {
+            if (input.id.equals(session.input())) return input.port;
+        }
+        return 0;
+    }
+
+    private String choiceLabel(HdmiInputs.Choice input) {
+        String label = "HDMI " + input.port;
+        if (input.device != null) label += " · " + input.device;
+        else if (input.connected) label += " · " + getString(R.string.picker_connected);
+        return label;
+    }
+
+    /**
+     * Seçici düğmesi (tokens.json; sayfadaki #no-picture düğmeleriyle aynı dil): durgunken surface2 zemin, 3 px border
+     * çerçeve ve ana metin rengi; odakta accent zemin, beyaz çerçeve ve onAccent yazı (basılıyken accentHi), 12 köşe
+     * (radius.control); odakta %5 büyür. Mavi ve gri sistem renkleri kullanılmaz.
+     */
+    private Button choiceButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setTextColor(new ColorStateList(
+                new int[][] {{android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}},
+                new int[] {ON_ACCENT, ON_ACCENT, TEXT_PRIMARY}));
+        button.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * fitScale());
+        StateListDrawable background = new StateListDrawable();
+        int stroke = Math.max(1, Math.round(3 * fitScale()));
+        background.addState(new int[] {android.R.attr.state_pressed}, outlined(rounded(ACCENT_HI, 12), stroke, Color.WHITE));
+        background.addState(new int[] {android.R.attr.state_focused}, outlined(rounded(ACCENT, 12), stroke, Color.WHITE));
+        background.addState(new int[] {}, outlined(rounded(SURFACE2, 12), stroke, BORDER));
+        button.setBackground(background);
+        // Temanın gölge ve yükselme animasyonu düz yüzey kuralına aykırı.
+        button.setStateListAnimator(null);
+        int pad = Math.round(16 * fitScale());
+        button.setPadding(2 * pad, pad, 2 * pad, pad);
+        button.setFocusable(true);
+        button.setOnFocusChangeListener((view, focused) -> {
+            float scale = focused ? FOCUS_SCALE : 1f;
+            view.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+        });
+        return button;
+    }
+
+    /**
+     * Düğmeleri dizer: az düğme yan yana, {@link #CHOICES_IN_ROW}'dan çoksa (çok HDMI girişli TV) alt alta; yan yana
+     * dizilince 1400 piksellik kutudan taşıyordu. Kumandada yan yana sol/sağ, alt alta yukarı/aşağı ile gezilir.
+     */
+    private void arrangeChoices() {
+        int count = choices.getChildCount();
+        boolean stacked = count > CHOICES_IN_ROW;
+        choices.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        int gap = Math.round(16 * fitScale());
+        for (int i = 0; i < count; i++) {
+            LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            boolean last = i == count - 1;
+            if (stacked) layout.bottomMargin = last ? 0 : gap;
+            else layout.rightMargin = last ? 0 : gap;
+            choices.getChildAt(i).setLayoutParams(layout);
+        }
+    }
+
+    /** Düz renkli, köşesi 1920 piksellik sayfa ölçüsünde verilen yuvarlak zemin. */
+    private GradientDrawable rounded(int color, float radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(radius * fitScale());
+        return drawable;
+    }
+
+    private static GradientDrawable outlined(GradientDrawable drawable, int width, int color) {
+        drawable.setStroke(width, color);
+        return drawable;
+    }
+
+    /**
+     * Seçilen girişi açar. 1–4 sayfa üzerinden açılır (sayı tuşuyla aynı yol): seçim kaydedilir, sonraki açılışta da o
+     * giriş gelir. Daha büyük numaralar doğrudan açılır. Yeni giriş için görüntü saati baştan başlar.
+     */
+    private void choose(int port) {
+        hidePicker();
+        pickerClosed = false;
+        watch.pause();
+        // Seçim kalıcı: 4'ten büyük numaralar sayfada kaydedilmez, uygulama da kaydeder (#367).
+        HdmiInputs.remember(this, HdmiInputs.idForPort(this, port));
+        if (port >= 1 && port <= 4 && page != null) page.key(48 + port);
+        else showHdmi(port);
+    }
+
+    /** Kullanıcı seçiciyi kapattı: başka giriş seçilene kadar yeniden açılmaz. */
+    private void closePicker() {
+        pickerClosed = true;
+        hidePicker();
+    }
+
+    private void hidePicker() {
+        pickerShown = false;
+        hideHelp();
+    }
+
+    private void hideHelp() {
+        if (helpBox != null) helpBox.setVisibility(View.GONE);
+        if (choices != null && choices.getVisibility() == View.VISIBLE) {
+            choices.setVisibility(View.GONE);
+            choices.removeAllViews();
+            pickerShown = false;
+            if (page != null) page.webView.requestFocus();
+        }
+    }
+
+    // --- TvPage.Host ---
+
+    @Override
+    public void showHdmi(int port) {
+        String id = HdmiInputs.idForPort(this, port);
+        if (tvView == null || id == null) {
+            status("sourceError");
+            // TV HDMI girişlerini uygulamalara hiç açmıyor (giriş listesi boş ya da TV giriş servisi yok): TvView'da
+            // gösterilecek bir şey yok, hemen söylenir. Eskiden TV giriş servisi olmayan TV'lerde (#275) yalnız
+            // "kaynak desteklenmiyor" yazıyordu; ne yapılacağı ve Katman söylenmiyordu.
+            boolean noInputs = tvView == null || HdmiInputs.list(this).isEmpty();
+            if (!noInputs) return;
+            // TCL, Hisense, Xiaomi ve bazı Philips TV'ler girişleri hiç vermez: uygulamanın içinde görüntü asla gelmez.
+            // İzin varsa beklemeden katmana geçilir (kullanıcı katmanı az önce kendisi kapatmadıysa ya da katman az önce
+            // açılamadıysa); yoksa ne yapılacağı ve izin düğmesi gösterilir.
+            if (DisplayMode.fallbackOnNoInputs(overlayAllowed(), noAutoOverlay)) {
+                switchToOverlay(R.string.overlay_fallback);
+                return;
+            }
+            if (!pickerShown && !pickerClosed) showPicker(false);
+            return;
+        }
+        retuneAttempts = 0;
+        tune(id);
+    }
+
+    @Override
+    public void exit() { finish(); }
+
+    @Override
+    public void displayModeChanged(String mode) {
+        if (!DisplayMode.OVERLAY.equals(mode)) return;
+        if (overlayAllowed()) switchToOverlay(R.string.overlay_selected);
+        else if (pickerShown) Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_LONG).show();
+        else showPermissionHelp(R.string.overlay_permission_needed);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        TvPage.storeDisplayMode(this, intent.getStringExtra(EXTRA_DISPLAY_MODE));
+        if (page == null) return;
+        // Kullanıcı katmanı kapatıp uygulamayı açtıysa kumandadan yeniden açılış (parametresiz) onu katmana geri atmaz.
+        boolean stay = leftOverlay && paramsOf(intent).isEmpty();
+        if (!stay && DisplayMode.OVERLAY.equals(TvPage.storedDisplayMode(this)) && overlayAllowed()) {
+            String params = paramsOf(intent);
+            if (!params.isEmpty()) launchParams = params;
+            switchToOverlay(R.string.overlay_selected);
+            return;
+        }
         String params = paramsOf(intent);
         if (!params.isEmpty()) {
             launchParams = params;
-            evaluate("window.__onRelaunch(" + quoted(params) + ")");
+            page.relaunch(params);
         }
     }
 
-    /** Sayfanın 1920 CSS piksellik genişliğini ekranın fiziksel genişliğine sığdıran WebView ölçeği (yüzde). */
-    private int fitScalePercent() {
-        DisplayMetrics metrics = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
-        int width = Math.max(metrics.widthPixels, metrics.heightPixels);
-        return width > 0 ? Math.max(1, Math.round(width * 100f / 1920f)) : 0;
-    }
-
+    /** Bilgisayarın ya da telefonun açılışta verdiği parametreler; eski sürümler yalnız "server" verir. */
     private static String paramsOf(Intent intent) {
         if (intent == null) return "";
         String params = intent.getStringExtra("params");
         if (params != null && !params.isEmpty()) return params;
         String server = intent.getStringExtra("server");
         if (server != null && !server.isEmpty()) {
-            return "{\"server\":\"" + server + "\"}";
+            return "{\"server\":\"" + server.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
         }
         return "";
     }
@@ -124,9 +610,21 @@ public class MainActivity extends Activity {
     /** Geri ve renk tuşlarını sayfaya bildirir; diğerleri WebView'e kendiliğinden gider. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (pickerShown && pickerKey(event)) return true;
         int code = pageKey(event.getKeyCode());
-        if (code == 0) return super.dispatchKeyEvent(event);
-        if (event.getAction() == KeyEvent.ACTION_DOWN) evaluate("window.__onKey(" + code + ")");
+        if (code == 0 || page == null) return super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN) page.key(code);
+        return true;
+    }
+
+    /** Giriş seçici açıkken: Geri kapatır, 1–4 o girişi açar; ok tuşları ve Tamam düğmelere kendiliğinden gider. */
+    private boolean pickerKey(KeyEvent event) {
+        int key = event.getKeyCode();
+        boolean digit = key >= KeyEvent.KEYCODE_1 && key <= KeyEvent.KEYCODE_4;
+        if (key != KeyEvent.KEYCODE_BACK && !digit) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (digit) choose(key - KeyEvent.KEYCODE_0);
+        else closePicker();
         return true;
     }
 
@@ -140,85 +638,103 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Ekran önden çekilince bırakılan HDMI girişi (bkz. onPause) öne gelince yeniden açılır. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        userLeaving = false;
+        // Kullanıcı izin ayarından döndü: izin verildiyse katmana geçilir (izni katman için açtı).
+        if (awaitingPermission) {
+            awaitingPermission = false;
+            if (overlayAllowed()) {
+                hidePicker();
+                switchToOverlay(R.string.overlay_selected);
+                if (isFinishing()) return;
+            }
+        }
+        String id = session.toForeground();
+        if (tvView != null && id != null) tune(id);
+    }
+
+    /** Uygulamadan çıkılınca (Ana ekran, başka uygulama) Türkçe dublaj susar; altyazı bağlantısı sürer (TV-NP). */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // TV kendi HDMI oynatıcısını öne çekti (bkz. FallbackWatch.TAKEOVER_MS): altyazı onun üstünde, katmanda çizilir.
+        // Görüntü uygulamada gelmişken kullanıcı kendisi çıktıysa (Ana ekran) bu devralma değildir: altyazı seçtiği ekranın
+        // üstüne çizilmez.
+        boolean leftByUser = userLeaving;
+        userLeaving = false;
+        if (!isFinishing() && tvView != null && watch.takenOver(SystemClock.elapsedRealtime(), overlayAllowed(), leftByUser)) {
+            switchToOverlay(R.string.overlay_fallback);
+            // Arka plandan ön plan servisi başlatılamadıysa (Android 12+ kısıtı) ekran açık kalır, normal yoldan devam.
+            if (isFinishing()) return;
+        }
+        if (page != null) page.background(true);
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        userLeaving = true;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (page != null) page.background(false);
+    }
+
+    /**
+     * Arka plandayken katmana geçilmez (kullanıcı başka bir şey izliyor olabilir); öne gelince saat yeniden başlar.
+     * HDMI girişi bırakılır (#453): TV'nin kendi giriş ekranı açılırken GameTranslator girişi tutarsa aynı HDMI'yı tek
+     * oturuma veren TV'lerde (Thomson, Philips) o ekran yeşil ya da siyah kalıyordu. onStop beklenmez: yeni ekran
+     * (TV'nin HDMI oynatıcısı) bu ekranın onStop'undan önce açılır ve girişi o anda ister.
+     */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
+        stopWatching();
+        watch.pause();
+        if (tvView != null && session.toBackground()) {
+            tvView.reset();
+            keepScreenOn(false);
+        }
+    }
+
+    /** Bağlantı koptuysa birkaç kez, gittikçe seyrek yeniden dener. */
+    private void retuneLater() {
+        String id = session.input();
+        if (tvView == null || !session.canRetune(id) || retuneAttempts >= 5) return;
+        retuneAttempts++;
+        // Arka plana düşüldüyse yeniden denenmez: giriş TV'nin kendi ekranındadır.
+        handler.postDelayed(() -> { if (session.canRetune(id)) tune(id); }, 1500L * retuneAttempts);
+    }
+
+    private void tune(String id) {
+        // Ekran arka plandaysa giriş açılmaz, yalnız hatırlanır; öne gelince açılır (onResume).
+        if (!session.want(id)) return;
+        watch.tuned(SystemClock.elapsedRealtime());
+        // PS5 görüntüsü gelirken TV boşta sanmasın: giriş açılır açılmaz ekran açık tutulur; görüntü gerçekten yoksa
+        // (PS5 kapalı, kablo çıktı) noVideo() bırakır.
+        keepScreenOn(true);
+        tvView.setStreamVolume(1f);
+        tvView.tune(id, TvContract.buildChannelUriForPassthroughInput(id));
+        // Görüntü gelene kadar izlenir; hiç gelmezse katmana geçilir.
+        trouble();
+    }
+
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (tvView != null) tvView.reset();
-        webView.destroy();
+        if (page != null) page.destroy();
         super.onDestroy();
     }
 
     private void status(String kind) {
-        evaluate("window.__onHdmiStatus(" + quoted(kind) + ")");
-    }
-
-    private void evaluate(String script) {
-        runOnUiThread(() -> webView.evaluateJavascript(script, null));
-    }
-
-    private static String quoted(String text) {
-        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-    }
-
-    /** TV'nin HDMI girişleri, kimliğe göre sıralı. Girişin numarası sıradaki yeridir. */
-    private List<TvInputInfo> hdmiInputs() {
-        List<TvInputInfo> inputs = new ArrayList<>();
-        TvInputManager manager = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        if (manager == null) return inputs;
-        for (TvInputInfo input : manager.getTvInputList()) {
-            if (input.getType() == TvInputInfo.TYPE_HDMI && input.isPassthroughInput()) inputs.add(input);
-        }
-        Collections.sort(inputs, Comparator.comparing(TvInputInfo::getId));
-        return inputs;
-    }
-
-    private class Bridge {
-        @JavascriptInterface
-        public String launchParams() { return launchParams; }
-
-        @JavascriptInterface
-        public void showHdmi(int port) {
-            runOnUiThread(() -> {
-                List<TvInputInfo> inputs = hdmiInputs();
-                if (tvView == null || port < 1 || port > inputs.size()) {
-                    status("sourceError");
-                    return;
-                }
-                String id = inputs.get(port - 1).getId();
-                tvView.tune(id, TvContract.buildChannelUriForPassthroughInput(id));
-            });
-        }
-
-        /** Tek bağlı HDMI girişi varsa onun numarası, yoksa 0. */
-        @JavascriptInterface
-        public int consolePort() {
-            TvInputManager manager = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-            if (manager == null) return 0;
-            List<TvInputInfo> inputs = hdmiInputs();
-            int found = 0;
-            for (int i = 0; i < inputs.size(); i++) {
-                if (manager.getInputState(inputs.get(i).getId()) != TvInputManager.INPUT_STATE_CONNECTED) continue;
-                if (found != 0) return 0;
-                found = i + 1;
-            }
-            return found;
-        }
-
-        @JavascriptInterface
-        public String localAddress() {
-            try {
-                for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                    if (!face.isUp() || face.isLoopback()) continue;
-                    for (InetAddress address : Collections.list(face.getInetAddresses())) {
-                        if (address instanceof Inet4Address && address.isSiteLocalAddress()) return address.getHostAddress();
-                    }
-                }
-            } catch (Exception ignored) {
-                return "";
-            }
-            return "";
-        }
-
-        @JavascriptInterface
-        public void exit() { runOnUiThread(MainActivity.this::finish); }
+        if (page != null) page.status(kind);
     }
 }

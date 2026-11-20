@@ -43,3 +43,8 @@ tasks.register('copyTvAssets', Copy) {
     from('..') { include 'platform.js' }
 }
 preBuild.dependsOn 'copyTvAssets'
+
+// Görüntü modu kararları (DisplayMode, FallbackWatch, HdmiInputs, HdmiSession) JVM'de denenir: src/test.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
