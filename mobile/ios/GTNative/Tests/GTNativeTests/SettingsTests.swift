@@ -40,6 +40,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.region.right, 1)
     }
 
+    func testButtonLayoutRoundTrip() throws {
+        XCTAssertEqual(Settings.from(["buttonLayout": "Xbox"]).buttonLayout, "xbox")
+        XCTAssertEqual(Settings.from(["buttonLayout": "nintendo"]).buttonLayout, "auto")
+        var settings = Settings()
+        settings.buttonLayout = "playstation"
+        XCTAssertEqual(try XCTUnwrap(Settings.from(text: settings.jsonText)).buttonLayout, "playstation")
+    }
+
     func testPresetNameWins() {
         let settings = Settings.from(["extraAreas": [["preset": "phone", "live": true, "region": ["top": 0.1]]]])
         XCTAssertEqual(settings.extraAreas.region(1), ExtraAreaPreset.phone.region)
