@@ -1,6 +1,6 @@
 {
   "id": "com.gametranslator.tv",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "vendor": "Sefflex",
   "type": "web",
   "main": "index.html",
@@ -9,5 +9,8 @@
   "largeIcon": "largeIcon.png",
   "bgColor": "#000000",
   "resolution": "1920x1080",
-  "disableBackHistoryAPI": true
+  "disableBackHistoryAPI": true,
+  "screenSaverProperties": {
+    "preferredType": 2
+  }
 }
