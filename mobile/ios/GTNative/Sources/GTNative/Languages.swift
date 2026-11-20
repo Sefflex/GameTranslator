@@ -115,8 +115,10 @@ public enum UiText {
     static let fallback = "en"
 
     static let tables: [String: [String: String]] = [
-        "tr": ["test.subtitle": "Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?"],
-        "en": ["test.subtitle": "This is a test subtitle. Can you see it over the game?"],
+        "tr": ["test.subtitle": "Bu bir deneme altyazısıdır. Oyunun üstünde görüyor musunuz?",
+               "screen.reading": "Ekran çevriliyor…", "screen.empty": "Ekranda yazı bulunamadı."],
+        "en": ["test.subtitle": "This is a test subtitle. Can you see it over the game?",
+               "screen.reading": "Translating the screen…", "screen.empty": "No text found on the screen."],
     ]
 
     static func resolve(_ setting: String, system: String) -> String {
