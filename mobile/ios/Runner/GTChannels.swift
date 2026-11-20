@@ -222,6 +222,8 @@ final class GTChannels: NSObject {
                 engine.debugSeedHistory(history.map { ($0["source"] as? String ?? "", $0["translation"] as? String ?? "", $0["fromPack"] as? Bool ?? false) })
             }
             if let phase = json["phase"] as? String { engine.debugPhase(phase) }
+            if let fields = json["state"] as? [String: Any] { engine.debugOverrideState(fields) }
+            if let frame = json["frame"] as? FlutterStandardTypedData { engine.debugSetFrame(frame.data) }
             if let line = json["subtitle"] as? String { engine.debugShowSubtitle(line) }
             result(nil)
         #endif

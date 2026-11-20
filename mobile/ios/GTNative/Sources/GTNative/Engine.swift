@@ -4,6 +4,7 @@ import CoreGraphics
 import Darwin
 import Foundation
 import GameTranslatorCore
+import ImageIO
 import RemotePlay
 
 /// Uygulamanın çekirdeği (Android: Engine.kt): PS5 Remote Play oturumunu açar, gelen karelerde altyazı bölgesini okur,
@@ -133,7 +134,7 @@ public final class Engine: @unchecked Sendable {
 
     public func state() -> [String: Any] {
         let address = Self.localAddress()
-        return stateLock.withLock {
+        var result: [String: Any] = stateLock.withLock {
             [
                 "phase": phase, "message": message, "running": running, "tvClients": server.connectedClients,
                 "otherServer": otherServer ?? NSNull(), "serverPort": serverPort, "localAddress": address ?? NSNull(),
@@ -142,7 +143,28 @@ public final class Engine: @unchecked Sendable {
                 "packHits": packHits, "packGame": packGame, "runningGame": runningGame, "nativeAvailable": true,
             ]
         }
+        #if DEBUG
+        result.merge(stateLock.withLock { debugState }) { _, new in new }
+        #endif
+        return result
     }
+
+    #if DEBUG
+    /// Yalnız hata ayıklama: arayüze giden durumun üstüne yazılan alanlar (mağaza görselleri için).
+    private var debugState: [String: Any] = [:]
+
+    public func debugOverrideState(_ fields: [String: Any]) {
+        stateLock.withLock { debugState.merge(fields) { _, new in new } }
+        notifyChanged()
+    }
+
+    /// Yalnız hata ayıklama: son kare yerine verilen resim (önizleme ve bölge ayarı için).
+    public func debugSetFrame(_ data: Data) {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+        frameLock.withLock { frame = image }
+    }
+    #endif
 
     public func logLines() -> [String] { logLock.withLock { logs } }
 

@@ -2,6 +2,7 @@
 // Arayüz dili: küçük, elle yazılmış metin tabloları (kod üretimi yok). Her dil `l10n/<kod>.dart` içinde tek bir
 // `Map<String, String>`'tir; yeni bir dil eklemek için o dosyayı yazıp aşağıdaki [L10n.tables]'a bir satır eklemek
 // yeter, ekranlara dokunulmaz.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'l10n/en.dart';
@@ -59,7 +60,15 @@ class L10n {
   /// Bir dilin kendi dilindeki adı ("Türkçe", "English"): tablodaki `_name`.
   static String nameOf(String code) => tables[code]?['_name'] ?? code;
 
-  static String? _raw(String key) => tables[lang]?[key] ?? tables[fallback]?[key];
+  /// iPhone'da `anahtar.ios` varsa o kullanılır: arka plan, bildirim gibi Android'e özgü anlatımların iPhone karşılığı.
+  static String? _raw(String key) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final ios = '$key.ios';
+      final own = tables[lang]?[ios] ?? tables[fallback]?[ios];
+      if (own != null) return own;
+    }
+    return tables[lang]?[key] ?? tables[fallback]?[key];
+  }
 
   static String _fill(String text, List<Object?> args) {
     var out = text;
