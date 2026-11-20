@@ -94,6 +94,31 @@ final class MacModel {
         return consoleKind == Store.kindXbox ? (xbox.signedIn && xbox.selectedConsole != nil) : (hasAccount && console != nil)
     }
 
+    /// Sunucuda bekleyen yeni ya da güncellenmiş oyun paketleri (Windows'taki gibi indirmeden önce sorulur).
+    private(set) var pendingPacks: [RemotePack] = []
+    private(set) var installingPacks = false
+    private(set) var packsJustInstalled = 0
+
+    /// Paket sunucusuna bakar (indirmez); paketler kapalıysa bakılmaz.
+    func checkPackUpdates() async {
+        guard settings.packsEnabled, !installingPacks else { return }
+        if let found = await engine.pendingPackUpdates() { pendingPacks = found }
+    }
+
+    func installPackUpdates() async {
+        guard !installingPacks else { return }
+        installingPacks = true
+        let count = pendingPacks.count
+        let ok = await engine.installPackUpdates()
+        installingPacks = false
+        if ok {
+            pendingPacks = []
+            packsJustInstalled = count
+        }
+    }
+
+    func postponePackUpdates() { pendingPacks = [] }
+
     /// Ekranda TV'deki altyazının kopyası (Mac ekranı katmanı ve "bu Mac'te göster" için).
     private(set) var screenSubtitle: String?
     /// Oyundaki altyazının karedeki yeri (kenarlara oranla); katmanın "altyazıyı ört" yerleşimi için. Bilinmiyorsa nil.
@@ -115,6 +140,8 @@ final class MacModel {
     init(engine: Engine = .shared) {
         self.engine = engine
         store = engine.store
+        // Paket güncellemeleri indirmeden önce sorulur (Windows ile aynı).
+        engine.autoRefreshPacks = false
         // DeepL anahtarı Anahtar Zinciri'nde (Windows'taki gibi); ayar dosyasına yazılmaz.
         engine.store.deepLKeyVault = (load: { SecureStore.load(String.self, for: "deepLKey") },
                                       save: { key in key.isEmpty ? SecureStore.remove("deepLKey") : SecureStore.save(key, for: "deepLKey") })

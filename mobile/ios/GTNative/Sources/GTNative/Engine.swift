@@ -674,8 +674,50 @@ public final class Engine: @unchecked Sendable {
 
     /// Haftada bir sunucudaki yeni ve güncellenen paketleri indirir (SHA-256 doğrulanır). Arka planda; değişiklik olduysa
     /// açık paketler yeniden yüklenir.
+    /// Paket güncellemeleri sormadan insin mi (iPhone ve Android: evet). Mac'te Windows'taki gibi önce sorulur:
+    /// `pendingPackUpdates()` ile bakılır, kullanıcı onaylarsa `installPackUpdates()`.
+    public var autoRefreshPacks = true
+
+    /// Sunucudaki yeni ya da güncellenmiş paketler (indirmez). Sunucuya ulaşılamazsa nil.
+    public func pendingPackUpdates() async -> [RemotePack]? {
+        let store = packLock.withLock { remotePacks() }
+        let bundledFolder = bundledPacks
+        return await Task.detached(priority: .utility) { () -> [RemotePack]? in
+            guard let remote = try? HTTPPackServer().list() else { return nil }
+            var bundled: [String: String] = [:]
+            if let folder = bundledFolder {
+                for file in GamePackLibrary.files(in: folder) {
+                    if let data = try? file.read() { bundled[GamePackLibrary.baseName(file.name)] = PackStore.sha256(data) }
+                }
+            }
+            let installed = store.installed()
+            return remote.filter { pack in
+                if bundled[pack.id] == pack.sha256.lowercased() { return false }
+                return !installed.contains { $0.id == pack.id && $0.version == pack.version && $0.sha256.lowercased() == pack.sha256.lowercased() }
+            }
+        }.value
+    }
+
+    /// Bekleyen paketleri indirir, doğrular ve hemen kullanmaya başlar (çeviri durmaz). Başarısızsa false.
+    public func installPackUpdates() async -> Bool {
+        let store = packLock.withLock { remotePacks() }
+        let result = await Task.detached(priority: .utility) { () -> PackStore.Refresh? in try? store.refresh(force: true) }.value
+        guard let result else {
+            log(1, "paket sunucusuna ulaşılamadı")
+            return false
+        }
+        log(2, "paket sunucusu: \(result.downloaded.count) indirildi, \(result.removed.count) kaldırıldı")
+        if !result.downloaded.isEmpty || !result.removed.isEmpty, let library = packLock.withLock({ packs }) {
+            stateLock.withLock { packsReady = false }
+            library.reload()
+            _ = library.infos
+            stateLock.withLock { packsReady = true }
+        }
+        return true
+    }
+
     private func refreshPacks() {
-        guard settings.packsEnabled else { return }
+        guard settings.packsEnabled, autoRefreshPacks else { return }
         let begin = packLock.withLock { () -> Bool in
             if packRefreshing { return false }
             packRefreshing = true

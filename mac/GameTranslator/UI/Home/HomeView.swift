@@ -15,6 +15,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.space("l")) {
                 if let version = updates.availableVersion { updateBanner(version) }
+                if !model.pendingPacks.isEmpty || model.installingPacks { packBanner }
                 header
                 statusRow
                 HStack(alignment: .top, spacing: Theme.space("l")) {
@@ -28,6 +29,13 @@ struct HomeView: View {
                 }
             }
             .padding(Theme.space("xl"))
+        }
+        .task(id: model.settings.packsEnabled) {
+            // Açılışta ve 6 saatte bir paket sunucusuna bakılır; yeni paket varsa şeritte sorulur.
+            while !Task.isCancelled {
+                await model.checkPackUpdates()
+                try? await Task.sleep(for: .seconds(6 * 3600))
+            }
         }
         .task(id: model.settings.sharePool) {
             // Ortak havuz kapalıysa sayım gösterilmez (Windows ile aynı); 10 dakikada bir yenilenir.
@@ -91,6 +99,31 @@ struct HomeView: View {
         }
         .padding(Theme.space("m"))
         .background(Color.csAccentSoft, in: RoundedRectangle(cornerRadius: Theme.radius("card")))
+    }
+
+    private var packBanner: some View {
+        let names = model.pendingPacks.map(\.title).prefix(3).joined(separator: ", ")
+        let more = model.pendingPacks.count > 3 ? " +\(model.pendingPacks.count - 3)" : ""
+        return HStack(spacing: Theme.space("m")) {
+            Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(Color.csAccentText)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.installingPacks ? L("Oyun paketleri güncelleniyor…", "Updating game packs…")
+                     : L("Yeni oyun paketleri var", "New game packs are available"))
+                    .font(.headline).foregroundStyle(Color.csText)
+                if !model.installingPacks {
+                    Text(names + more).font(.caption).foregroundStyle(Color.csSecondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if model.installingPacks {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(L("Sonra", "Later")) { model.postponePackUpdates() }.buttonStyle(CSButtonStyle.secondary)
+                Button(L("Güncelle", "Update")) { Task { await model.installPackUpdates() } }.buttonStyle(CSButtonStyle.primary)
+            }
+        }
+        .padding(Theme.space("m"))
+        .background(Color.csSurface, in: RoundedRectangle(cornerRadius: Theme.radius("card")))
     }
 
     private var footer: some View {
