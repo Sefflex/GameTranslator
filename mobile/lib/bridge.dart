@@ -181,6 +181,10 @@ class AppSettings {
   /// Altyazının yeri kendiliğinden bulunur; elle seçilen bölge yalnız kapalıyken kullanılır.
   bool get autoRegion => json['autoRegion'] as bool? ?? true;
 
+  /// Ek alanlarda tanınan tuş simgelerinin kumandası: 'auto' (Xbox kaynağında Xbox, PS5'te PlayStation),
+  /// 'playstation' ya da 'xbox'.
+  String get buttonLayout => json['buttonLayout'] as String? ?? 'auto';
+
   /// Arayüz dili: 'auto' (telefonun dili) ya da bir tablo kodu.
   String get uiLanguage => json['uiLanguage'] as String? ?? 'auto';
 

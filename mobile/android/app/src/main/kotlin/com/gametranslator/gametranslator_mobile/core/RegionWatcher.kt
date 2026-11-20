@@ -32,6 +32,9 @@ fun interface RegionReader {
  * ("L2") gerekirse aynı tanıyıcıyla küçük bir kesitten okunur.
  */
 class IconReader(private val recognize: (PixelImage) -> List<OcrLine>) : RegionReader {
+    /** Simgelerin hangi kumandadan olduğu kararı (seçilmişse sabit, Otomatik'te karelerden; Windows: ButtonLayout). */
+    val layout = ButtonLayoutVote()
+
     override fun read(image: PixelImage): RegionReading {
         val raw = recognize(image)
         // Renkli yazılmış sözcükler (GTA 6: "Go to the plane" içinde pembe "plane"); çeviride aynı renkte gösterilir.
@@ -40,10 +43,17 @@ class IconReader(private val recognize: (PixelImage) -> List<OcrLine>) : RegionR
         val height = image.height.toDouble()
         val lines = raw.map { line ->
             val box = line.box ?: return@map TextLine(line.text, null)
+            // Düz okunan tuş adları ("Hold LT to aim") Otomatik kararı besler.
+            IconWords.observe(line.text, layout)
             var text = IconWords.withIcons(line.text, line.words, width, height) { place ->
-                ButtonIcons.classify(image, place, ::readPlain, line = box, readWords = ::readWords)
+                ButtonIcons.classify(image, place, ::readPlain, line = box, readWords = ::readWords, layout = layout)
             }
-            text = IconWords.withEdgeIcons(text, box, width, height) { place -> ButtonIcons.classify(image, place, ::readPlain, strict = true) }
+            text = IconWords.withEdgeIcons(text, box, width, height) { place ->
+                ButtonIcons.classify(image, place, ::readPlain, strict = true, line = TextBox(minOf(box.left, place.left), minOf(box.top, place.top), maxOf(box.right, place.right), maxOf(box.bottom, place.bottom)),
+                    readWords = ::readWords, layout = layout)
+            }
+            // Xbox oyununda harf olarak okunan tuşlar ("Press A to jump") işarete çevrilir.
+            text = IconWords.withXboxLetters(text, layout.current)
             TextLine(text.trim(), box)
         }
         return RegionReading(lines, colored)

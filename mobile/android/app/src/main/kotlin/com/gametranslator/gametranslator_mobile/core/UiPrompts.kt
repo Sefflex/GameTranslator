@@ -38,6 +38,9 @@ object UiPrompts {
 
     private val lowerShoulder = Regex("\\b([lr])([123])\\b")
 
+    /** Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez). */
+    fun isCommand(words: String): Boolean = commands.containsKey(words.trim().uppercase(Locale.ROOT))
+
     private fun tokens(text: String) = text.split(' ').filter { it.isNotEmpty() }
 
     /**
@@ -66,7 +69,10 @@ object UiPrompts {
      * (sıralarıyla). Motorun küçülttüğü omuz tuşu ("l1") yeniden büyük harf olur.
      */
     fun keepIcons(source: String, translation: String): String {
-        val fixedCase = lowerShoulder.replace(translation) { match -> match.groupValues[1].uppercase(Locale.ROOT) + match.groupValues[2] }
+        var fixedCase = lowerShoulder.replace(translation) { match -> match.groupValues[1].uppercase(Locale.ROOT) + match.groupValues[2] }
+        // Xbox'ın omuz ve tetik tuşu ("LT") da küçültülebilir ("lt"); yalnız kaynakta geçen ad düzeltilir.
+        for (name in tokens(source).map { it.trim('.', ',', ':') }.filter { it in ButtonTokens.xboxNames }.distinct())
+            fixedCase = Regex("(?<![\\p{L}\\p{N}_])$name(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).replace(fixedCase, name)
         val have = tokens(fixedCase).toMutableList()
         val leading = mutableListOf<String>()
         val trailing = mutableListOf<String>()

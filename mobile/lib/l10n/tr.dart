@@ -100,6 +100,8 @@ const Map<String, String> trStrings = {
   'settings.extra.background': 'Kutunun zemini',
   'settings.extra.size': 'Yazı boyu',
   'settings.extra.color': 'Yazı rengi',
+  'settings.extra.buttons': 'Kumanda tuşları',
+  'settings.extra.buttons.auto': 'Otomatik',
   'settings.extra.color.same': 'Altyazıyla aynı',
   'settings.extra.footer': "Açtığın alanlardaki yazılar altyazıdan ayrı okunur ve TV'de kendi yerlerinde çevrilir; kumanda simgeleri ve renkli sözcükler korunur. Pili biraz daha çok kullanır. TV uygulamasının 1.0.12 ya da daha yeni sürümü gerekir. Telefonda alanlar hazır seçimlerdir; yerini ve boyunu değiştirmek için bilgisayar uygulamasını kullan.",
   'settings.tv.header': 'TV UYGULAMASI',

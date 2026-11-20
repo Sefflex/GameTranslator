@@ -61,7 +61,9 @@ class ButtonIconsTest {
     fun colouredDiscIsAMapMarkerNotAButton() {
         val yellow = icon(Triple(230, 190, 20)) { _, _ -> false }
         assertEquals("◆", ButtonIcons.classify(yellow))
-        assertEquals("Ⓑ", ButtonIcons.classify(yellow, { "B" }))
+        // Sarı dairedeki A/B/X harfi PlayStation'da harita işaretidir (Ⓑ Xbox'ın kırmızı B tuşu olarak çiziliyor).
+        assertEquals("◆", ButtonIcons.classify(yellow, { "B" }))
+        assertEquals("Ⓚ", ButtonIcons.classify(yellow, { "K" }))
     }
 
     /** PlayStation'ın renkli yüz tuşları rengiyle tanınır (GTA 6, God of War): yeşil △, mavi ✕, pembe □, kırmızı ○. */

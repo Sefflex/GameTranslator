@@ -81,6 +81,11 @@ data class Settings(
     val autoRegion: Boolean = true,
     /** Sürekli okunan ek alanların yuvaları ([ExtraAreas.SLOTS] tane; varsayılan hepsi boş ve kapalı). */
     val extraAreas: List<ExtraSlot> = List(ExtraAreas.SLOTS) { ExtraSlot() },
+    /**
+     * Ek alanlarda tanınan tuş simgelerinin kumandası: "auto" (Xbox kaynağında Xbox, PS5'te PlayStation), "playstation"
+     * ya da "xbox" (Windows: UserSettings.ButtonLayout).
+     */
+    val buttonLayout: String = "auto",
 ) {
     /** 1, 2 ya da 3 numaralı ek alanın bölgesi; boşsa null. */
     fun extraRegion(slot: Int): Region? = extraAreas.getOrNull(slot - 1)?.region
@@ -154,6 +159,7 @@ data class Settings(
         .put("uiLanguage", uiLanguage)
         .put("sharePool", sharePool)
         .put("autoRegion", autoRegion)
+        .put("buttonLayout", buttonLayout)
         // Yuva: bölge, sürekli okuma ve (bölge hazır seçimse) seçimin adı; arayüz hazır seçimleri adıyla açıp kapatır.
         .put("extraAreas", JSONArray().also { list ->
             for (slot in 1..ExtraAreas.SLOTS) {
@@ -202,6 +208,7 @@ data class Settings(
                 sharePool = json.optBoolean("sharePool", true),
                 // Kayıtlı ayarlarda alan yoksa kullanıcı bölgeyi elle seçmişti: bölgesi değişmesin.
                 autoRegion = json.optBoolean("autoRegion", false),
+                buttonLayout = com.gametranslator.gametranslator_mobile.core.ButtonLayout.parse(json.optString("buttonLayout", "auto")).key,
                 style = SubtitleStyle(
                     fontSize = s?.optInt("fontSize", d.fontSize) ?: d.fontSize,
                     bottomPercent = s?.optInt("bottomPercent", d.bottomPercent) ?: d.bottomPercent,

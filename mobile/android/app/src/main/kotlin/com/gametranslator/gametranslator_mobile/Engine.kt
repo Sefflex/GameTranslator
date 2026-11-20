@@ -10,6 +10,8 @@ import android.util.Log
 import com.gametranslator.gametranslator_mobile.core.ContinuationTranslator
 import com.gametranslator.gametranslator_mobile.core.EnglishWords
 import com.gametranslator.gametranslator_mobile.core.ExtraAreas
+import com.gametranslator.gametranslator_mobile.core.ButtonLayout
+import com.gametranslator.gametranslator_mobile.core.ButtonLayoutVote
 import com.gametranslator.gametranslator_mobile.core.IconReader
 import com.gametranslator.gametranslator_mobile.core.OcrLine
 import com.gametranslator.gametranslator_mobile.core.OcrWord
@@ -443,6 +445,8 @@ object Engine : Native.SessionListener {
                 scheduler.reset()
                 updateRegionWatcher()
             }
+            // Tuş simgelerinin kumandası değişti: ek alanın okuyucusu yeni seçimle (Otomatik karar sıfırlanarak) okur.
+            if (now.buttonLayout != before.buttonLayout) updateRegionWatcher()
         }
     }
 
@@ -1193,6 +1197,9 @@ object Engine : Native.SessionListener {
         }
     }
 
+    /** Ek alanın simge tanıyan okuyucusu (tuş simgelerinin kumandası ayarlanır). */
+    private var regionIconReader: IconReader? = null
+
     /** Denetim iş parçacığında: ek alan okuyucusu gerekiyorsa kurulur ya da güncellenir, gerekmiyorsa kaldırılır. */
     private fun updateRegionWatcher() {
         val translator = regionTranslator
@@ -1204,7 +1211,7 @@ object Engine : Native.SessionListener {
             regionWatcher = null
             return
         }
-        val watcher = regionWatcher ?: RegionWatcher(IconReader(::recognizeRegion), translator, regionSender,
+        val watcher = regionWatcher ?: RegionWatcher(IconReader(::recognizeRegion).also { regionIconReader = it }, translator, regionSender,
             RegionWatcher.PHONE_INTERVAL_MS, regionThread, regionPrefetch).also { created ->
             // Okuyucu kumanda simgelerini görüntüden tanır: tuş ipuçları atılmaz, simgesiyle çevrilir ("Hold ✕ to climb").
             created.keepsPrompts = true
@@ -1214,6 +1221,9 @@ object Engine : Native.SessionListener {
             log(2, "ek alanlar açık: ${settings.watchedAreas().size}")
         }
         watcher.translator = translator
+        // Tuş simgelerinin kumandası: Otomatik'te kaynağa göre (Xbox kaynağı Xbox, PS5 Remote Play PlayStation).
+        regionIconReader?.layout?.setting = ButtonLayoutVote.resolve(ButtonLayout.parse(settings.buttonLayout),
+            store?.consoleKind == Store.KIND_XBOX)
         watcher.packLookup = regionPackLookup
         watcher.wordCheck = if (settings.sourceLanguage == "en") englishWords?.let { words -> words::isWord } else null
         regionWatcher = watcher

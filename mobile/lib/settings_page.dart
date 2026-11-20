@@ -605,6 +605,16 @@ class _SettingsTabState extends State<SettingsTab> {
                 onChanged: (value) => setStyle('regionColor', value),
               ),
             ),
+            // Ek alanlarda tanınan tuş simgelerinin kumandası (Otomatik: konsol türüne göre).
+            _ControlRow(
+              key: const ValueKey('extra-buttons'),
+              title: t('settings.extra.buttons'),
+              child: Segmented<String>(
+                value: s.buttonLayout,
+                items: {'auto': t('settings.extra.buttons.auto'), 'playstation': 'PlayStation', 'xbox': 'Xbox'},
+                onChanged: (value) => change((s) => s.json['buttonLayout'] = value),
+              ),
+            ),
           ],
         ),
         GroupFooter(t('settings.extra.footer')),

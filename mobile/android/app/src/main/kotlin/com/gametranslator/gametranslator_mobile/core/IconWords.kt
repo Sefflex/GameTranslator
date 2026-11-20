@@ -114,9 +114,15 @@ object IconWords {
         // cümlenin ardındaki renkli ad (GTA 6: "Find" + pembe "Donnie", ad okunmamış) pembe □ sanılıyordu.
         val letters = tokens.filter { it.length > 1 }.joinToString("")
         val bar = letters.any { it.isLetter() } && letters == upper(letters)
+        // Büyük rozet (GTA 6 Xbox'ta büyük harfli adın yanındaki "LT" dairesi satırın ~1,8 katı, Starfield'ın "TALK  Ⓐ"
+        // dairesi ~2,5 katı ve biraz açıkta) dar alana sığmıyor: bulunamazsa üç kat yüksek, daha geniş alana bakılır.
         if (tokens.isNotEmpty() && !ButtonPrompts.isIcon(tokens.last()) && line.right + span < 1 &&
             (bar || isVerb(tokens.last().trim('.', ',', ':')))) {
-            classifyStrict(TextBox(line.right + span * 0.1, line.top, line.right + span, line.bottom))?.let { after -> result = "$result $after" }
+            val grow = line.bottom - line.top
+            val after = classifyStrict(TextBox(line.right + span * 0.1, line.top, line.right + span, line.bottom))
+                ?: (if (line.right + span * 1.6 < 1) classifyStrict(TextBox(line.right + span * 0.1, line.top - grow, line.right + span * 1.6, line.bottom + grow)) else null)
+                ?: (if (line.right + span * 2.2 < 1) classifyStrict(TextBox(line.right + span * 0.5, line.top - grow, line.right + span * 2.2, line.bottom + grow)) else null)
+            if (after != null) result = "$result $after"
         }
         return if (result == text) text else normalizedIcons(result)
     }
@@ -138,7 +144,7 @@ object IconWords {
         if (core.isEmpty()) return word.length <= 3
         if (core.length <= 2 && core.none { it.isLetterOrDigit() }) return true
         if (core.length == 1 && core[0].isUpperCase() && core[0] != 'I' && core[0] != 'A') return true
-        return ButtonPrompts.isIcon(core) && core.length <= 2 && core !in shoulders
+        return ButtonPrompts.isIcon(core) && core.length <= 2 && core !in shoulders && core !in ButtonTokens.xboxNames
     }
 
     private val normalizers = listOf(
@@ -147,8 +153,10 @@ object IconWords {
         Regex("(?<![\\p{L}\\p{N}_])[\\(\\[]?([LR])([123])[\\)\\]](?=\\s|$)") to "$1$2",
         Regex("(?<![\\p{L}\\p{N}_])[\\(\\[]([LR])([123])(?=\\s|$)") to "$1$2",
         Regex("(?<![\\p{L}\\p{N}_])[\\(\\[]C([12])[\\)\\]]?(?=\\s|$)") to "L$1",
-        Regex("([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ])(?:\\s+\\1)+") to "$1",
-        Regex("(?<![\\p{L}\\p{N}_])([LR][123]|OPTIONS|TOUCHPAD)(?:\\s+\\1)+(?![\\p{L}\\p{N}_])") to "$1",
+        // Xbox'ın omuz ve tetik tuşları köşeli parantezle okunabilir ("[LT]", "(RB)").
+        Regex("(?<![\\p{L}\\p{N}_])[\\(\\[]([LR][BTS])[\\)\\]](?=\\s|$|[.,:])") to "$1",
+        Regex("([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ⧉☰])(?:\\s+\\1)+") to "$1",
+        Regex("(?<![\\p{L}\\p{N}_])([LR][123]|[LR][BTS]|OPTIONS|TOUCHPAD)(?:\\s+\\1)+(?![\\p{L}\\p{N}_])") to "$1",
     )
 
     /**
@@ -156,4 +164,57 @@ object IconWords {
      * teke indirir ("Hold ✕ ✕ to …": simge hem yazı içinden hem kenardan bulunabiliyor).
      */
     fun normalizedIcons(line: String): String = normalizers.fold(line) { s, (pattern, replacement) -> pattern.replace(s, replacement) }
+
+    private val xboxLetter = Regex("^(?:[\\(\\[\\{<]([ABXY])[\\)\\]\\}>]|([ABXY]))([.,:]?)$")
+
+    /**
+     * Xbox oyununda yazı tanımanın harf olarak okuduğu yüz tuşları işarete çevrilir: "Press A to jump" → "Press Ⓐ to
+     * jump", "(B) Back" → "Ⓑ Back", "Hold [X]" → "Hold Ⓧ". Yalnız tuşun yerinde: fiilden sonra ve ardından "to / or /
+     * and" ya da satır sonu geliyorsa, parantezli harf tuş bağlamındaysa ya da satır harf ve bilinen bir komuttan
+     * ibaretse ("A Talk", "TALK A"). Cümledeki "A" tanımlığı ("Use A Medkit", "A new day") değişmez. PlayStation'da
+     * metne dokunulmaz (Windows: IconWords.WithXboxLetters).
+     */
+    fun withXboxLetters(line: String, family: ButtonFamily): String {
+        if (family != ButtonFamily.XBOX || line.isEmpty()) return line
+        val tokens = line.split(' ').filter { it.isNotEmpty() }.toMutableList()
+        val letters = tokens.filter { it.length > 1 }.joinToString("")
+        val shouting = letters.any { it.isLetter() } && letters == upper(letters)
+        var changed = false
+        fun word(text: String?) = (text ?: "").trim('.', ',', '!', '?', ':', ';').lowercase(Locale.ROOT)
+        for (i in tokens.indices) {
+            val match = xboxLetter.matchEntire(tokens[i]) ?: continue
+            val bracketed = match.groupValues[1].isNotEmpty()
+            val face = ButtonTokens.xboxFace((match.groupValues[1] + match.groupValues[2])[0])!!
+            val previous = tokens.getOrNull(i - 1)
+            val next = tokens.getOrNull(i + 1)
+            val afterVerb = isVerb(word(previous)) &&
+                (next == null || word(next) in setOf("to", "or", "and", "+", "/") || ButtonPrompts.isIcon(next) || shouting)
+            // "A Talk", "B Back", "TALK A": harf ve bir komut (UiPrompts sözlüğü).
+            val rest = tokens.filterIndexed { k, _ -> k != i }.joinToString(" ").trim('.', ',', ':')
+            val command = (i == 0 || i == tokens.size - 1) && tokens.size in 2..4 && UiPrompts.isCommand(rest)
+            val chained = previous != null && word(previous) in setOf("or", "and", "+", "/") && i >= 2 && isXboxGlyph(tokens[i - 2])
+            if (if (bracketed) buttonContext(previous, next, shouting) || command else afterVerb || command || chained) {
+                tokens[i] = face + match.groupValues[3]
+                changed = true
+            }
+        }
+        // Parantezli omuz tuşu ("(LT)") her durumda düzeltilir.
+        return normalizedIcons(if (changed) tokens.joinToString(" ") else line)
+    }
+
+    private fun isXboxGlyph(token: String) = ButtonTokens.familyOf(token.trimEnd('.', ',', ':')) == ButtonFamily.XBOX
+
+    /**
+     * Yazı tanımanın düz okuduğu tuş adları da kararı besler: ipucu satırındaki "LT", "RB" Xbox'ı, "R2", "L1", "OPTIONS"
+     * PlayStation'ı gösterir. Yalnız tuş çubuğu ya da "Hold LT to aim" gibi ipucu satırına bakılır.
+     */
+    fun observe(line: String, vote: ButtonLayoutVote) {
+        if (vote.setting != ButtonLayout.AUTO || !ButtonPrompts.isPrompt(line)) return
+        for (raw in line.split(' ')) {
+            when (raw.trim('(', ')', '[', ']', '.', ',', ':')) {
+                "LT", "RT", "LB", "RB", "LS", "RS" -> vote.add(ButtonFamily.XBOX)
+                "L1", "L2", "R1", "R2", "OPTIONS", "TOUCHPAD" -> vote.add(ButtonFamily.PLAYSTATION)
+            }
+        }
+    }
 }

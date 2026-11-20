@@ -101,6 +101,8 @@ const Map<String, String> enStrings = {
   'settings.extra.background': 'Box background',
   'settings.extra.size': 'Text size',
   'settings.extra.color': 'Text color',
+  'settings.extra.buttons': 'Controller buttons',
+  'settings.extra.buttons.auto': 'Automatic',
   'settings.extra.color.same': 'Same as subtitles',
   'settings.extra.footer': "Text in the areas you turn on is read separately from the subtitles and translated in its own place on the TV; button icons and colored words are kept. Uses a little more battery. Needs TV app 1.0.12 or newer. On the phone the areas are fixed presets; use the PC app to change their position and size.",
   'settings.tv.header': 'TV APP',

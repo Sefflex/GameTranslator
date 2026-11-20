@@ -306,6 +306,8 @@ object ButtonPrompts {
         "R1", "R2", "R3", "L1", "L2", "L3", "OPTIONS", "TOUCHPAD",
         "✕", "×", "⨯", "✖", "○", "◯", "●", "□", "▢", "◻", "■", "△", "▲", "⨂",
         "↑", "↓", "←", "→", "✜", "▦", "◆",
+        // Xbox: yüz tuşları, omuz / tetik / çubuk tuşları, View ve Menu.
+        "Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "LS", "RS", "⧉", "☰",
     )
 
     private fun isButton(token: String) = token.uppercase(java.util.Locale.ROOT) in buttons

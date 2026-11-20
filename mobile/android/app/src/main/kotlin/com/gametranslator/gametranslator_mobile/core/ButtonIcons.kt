@@ -37,14 +37,14 @@ object ButtonIcons {
      * satırın siyah-beyaz okumasında aranır: simgenin çerçevesi silinir, satır okunur, simgenin yerine düşen sözcük alınır.
      */
     fun classify(image: PixelImage, box: TextBox, readText: ((PixelImage) -> String?)? = null, strict: Boolean = false,
-                 line: TextBox? = null, readWords: ((PixelImage) -> List<OcrWord>)? = null): String? {
+                 line: TextBox? = null, readWords: ((PixelImage) -> List<OcrWord>)? = null, layout: ButtonLayoutVote? = null): String? {
         val at = around(image, box) ?: return null
         var readLine: ((Int, Int, Int, Int) -> String?)? = null
         if (readWords != null && line != null) {
             val lineAt = around(image, line)
             if (lineAt != null) readLine = { x0, y0, x1, y1 -> wordAt(lineAt, at.x + x0, at.y + y0, at.x + x1, at.y + y1, readWords) }
         }
-        return classify(at.crop, readText, strict, readLine)
+        return classify(at.crop, readText, strict, readLine, layout)
     }
 
     private class Placed(val crop: PixelImage, val x: Int, val y: Int)
@@ -99,14 +99,33 @@ object ButtonIcons {
         }?.text
     }
 
-    /** [readLine]: simgenin (kesitte x0, y0, x1, y1) yerindeki sözcüğü satırın okumasından verir. */
+    /**
+     * [readLine]: simgenin (kesitte x0, y0, x1, y1) yerindeki sözcüğü satırın okumasından verir.
+     * [layout]: beklenen kumanda (PlayStation / Xbox / Otomatik). Otomatik'te kesin biçimli simgeler (dairede okunan "A",
+     * üçgen) kararı besler; belirsiz olanlar (dairede X: ✕ mı Ⓧ mi) o ana kadarki karara göre okunur.
+     */
     fun classify(crop: PixelImage, readText: ((PixelImage) -> String?)? = null, strict: Boolean = false,
-                 readLine: ((Int, Int, Int, Int) -> String?)? = null): String? {
+                 readLine: ((Int, Int, Int, Int) -> String?)? = null, layout: ButtonLayoutVote? = null): String? {
+        val vote = layout ?: ButtonLayoutVote()
+        val (token, sure) = decide(crop, readText, strict, readLine, vote)
+        // Yalnız kesin biçimli simge kararı besler: dairedeki X ya da yön tuşu iki ailede de olabilir.
+        if (token != null && sure) ButtonTokens.familyOf(token)?.let { vote.add(it) }
+        if (token != null) trace?.invoke("sonuç $token${if (sure) " (kesin)" else ""} aile ${vote.current}")
+        return token
+    }
+
+    private fun isXboxFace(token: String?) = token == ButtonTokens.A || token == ButtonTokens.B || token == ButtonTokens.X || token == ButtonTokens.Y
+
+    private fun circled(c: Char) = (0x24B6 + (c - 'A')).toChar().toString()
+
+    private fun decide(crop: PixelImage, readText: ((PixelImage) -> String?)?, strict: Boolean,
+                       readLine: ((Int, Int, Int, Int) -> String?)?, vote: ButtonLayoutVote): Pair<String?, Boolean> {
+        val none = null to false
         val gray = Gray.from(crop, 48)
-        val blob = gray?.iconBlob()
+        val blob = gray?.iconBlob() ?: gray?.iconBlob(grow = true)
         if (gray == null || blob == null) {
             trace?.invoke("leke yok (${crop.width}x${crop.height})")
-            return null
+            return none
         }
         val w = blob.maxX - blob.minX + 1
         val h = blob.maxY - blob.minY + 1
@@ -116,34 +135,75 @@ object ButtonIcons {
             // Kesit satırın iki katı yüksekliğinde: rozet satır boyunda (kesitin %27–65'i), kareye yakın, kenara değmiyor.
             val relative = h.toDouble() / gray.height
             if (relative <= 0.27 || relative >= 0.65 || aspect <= 0.78 || aspect >= 1.28 ||
-                blob.minX <= 0 || blob.minY <= 0 || blob.maxX >= gray.width - 1 || blob.maxY >= gray.height - 1) return null
+                blob.minX <= 0 || blob.minY <= 0 || blob.maxX >= gray.width - 1 || blob.maxY >= gray.height - 1) return none
         }
-        // Yazılı simge (L2, R1, sol çubuk "L"): önce satırın siyah-beyaz okumasında, simgenin yerine düşen sözcüğe bakılır.
+        val family = vote.current
+        val forced = vote.setting != ButtonLayout.AUTO
+        // Otomatik'te iki ailenin şablonları da denenir; seçilen ailede öteki ailenin şekilleri aranmaz.
+        val letters = !(forced && family == ButtonFamily.PLAYSTATION)
+        val symbols = family != ButtonFamily.XBOX
+        val shapeOf by lazy { gray.symbol(blob, letters, symbols) }
+        // Yazılı simge (L2, R1, LT, sol çubuk "L"): önce satırın siyah-beyaz okumasında, simgenin yerine düşen sözcüğe bakılır.
         // Renkli yazılmış ad (GTA 6'da pembe "Donnie") renk denetiminde pembe □ sanılıyordu; önce sözcüğe bakılır.
         if (aspect >= 0.62 && readLine != null) {
             val scale = crop.height.toDouble() / gray.height
             val word = readLine((blob.minX * scale).toInt(), (blob.minY * scale).toInt(), ((blob.maxX + 1) * scale).toInt(), ((blob.maxY + 1) * scale).toInt())
             trace?.invoke("simgenin yerindeki sözcük: '$word'")
-            label(word, stick = true)?.let { return it }
-            // Dolu dairedeki çarpı satır okumasında "X" okunur (GTA 6). "O" okunan ise □ de olabildiği için şekilden bakılır.
+            label(word, stick = true, family = family, leanXbox = vote.leansXbox)?.let { return it to sureName(it, word) }
             val trimmed = word?.trim()
-            if (trimmed == "X" || trimmed == "x" || trimmed == "×") return "✕"
+            val letter = if (trimmed == "x" || trimmed == "×") 'X' else letter(word)
+            // Dolu dairedeki çarpı satır okumasında "X" okunur (GTA 6). Xbox'ta aynı daire X tuşudur.
+            if (letter == 'X') return (if (family == ButtonFamily.XBOX) ButtonTokens.X else "✕") to false
+            // Dairedeki "A" / "B" / "Y": Xbox yüz tuşu. PlayStation'ın △'ı da "A" okunabildiği için Otomatik'te harf şekli
+            // ya da Xbox rengi doğrulamalı.
+            val face = if (letter == 'A' || letter == 'B' || letter == 'Y') ButtonTokens.xboxFace(letter) else null
+            if (face != null) {
+                if (family == ButtonFamily.XBOX) return face to (shapeOf?.name == face)
+                if (!forced && (shapeOf?.name == face ||
+                        (blob.saturation > 0.28 && ButtonTokens.xboxFaceByHue(blob.hue) == face && shapeOf?.name !in setOf("△", "○", "□"))))
+                    return face to true
+            }
             // Simgenin yerinde gerçek bir sözcük var: renkli yazılmış ad ("Follow Brian") simge değildir.
-            if (word != null && word.count { it.isLetter() } >= 2) return null
-            // Yazı tanıma daire içindeki harfi ("L3", sol çubuk "L") "@" okuyor: yüz tuşu sembolü değildir.
-            if (word?.contains('@') == true && blob.saturation <= 0.28) return null
+            if (word != null && word.count { it.isLetter() } >= 2) return none
+            // Simgede rakam okundu ("2"): yarısı okunmuş "R2" rozeti; yüz tuşu sembolü değildir.
+            if (word != null && word.any { it.isDigit() }) return none
+            // Yazı tanıma daire içindeki harfi ("L3") "@" okuyor: yüz tuşu sembolü değildir. Xbox'ın "A" dairesi de "@"
+            // okunabilir: harf şekli bakılır.
+            if (word?.contains('@') == true && blob.saturation <= 0.28 && !(letters && shapeOf?.name == ButtonTokens.A)) return none
         }
-        if (blob.saturation > 0.28) {
+        // Xbox'ta koyu dairedeki renkli harf (GTA V: yeşil "A") lekenin küçük bir parçasıdır, ortalama doygunluk düşük kalır.
+        if (blob.saturation > (if (family == ButtonFamily.XBOX) 0.18 else 0.28)) {
             trace?.invoke("renk tonu ${blob.hue}")
+            val round = aspect > 0.7 && aspect < 1.4
+            if (family == ButtonFamily.XBOX) {
+                // Xbox'ın yüz tuşları: yeşil A, kırmızı B, mavi X, sarı Y.
+                if (round && isXboxFace(shapeOf?.name)) return shapeOf!!.name to false
+                if (round) ButtonTokens.xboxFaceByHue(blob.hue)?.let { return it to false }
+                letter(readText?.invoke(padded(crop)))?.let { return (ButtonTokens.xboxFace(it) ?: circled(it)) to false }
+                return "◆" to false
+            }
             // PlayStation'ın yüz tuşları renklidir: △ yeşil, ○ kırmızı, ✕ mavi, □ pembe. Sarı/turuncu daire düğme değil,
-            // haritadaki görev işaretidir.
-            if (aspect > 0.7 && aspect < 1.4) faceButtonByHue(blob.hue)?.let { return it }
-            val letter = readText?.invoke(padded(crop))?.trim()
-            if (letter != null && letter.length == 1 && letter[0] in 'A'..'Z') return (0x24B6 + (letter[0] - 'A')).toChar().toString()
-            return "◆"
+            // haritadaki görev işaretidir. Otomatik'te önce harf şekline bakılır (dairedeki harf de okunmalı).
+            val letterShape = shapeOf
+            if (!forced && round && letterShape != null && letterShape.sure && isXboxFace(letterShape.name) &&
+                ButtonTokens.xboxFaceByHue(blob.hue) == letterShape.name) {
+                val confirm = letter(readText?.invoke(padded(crop)))
+                if (confirm != null && ButtonTokens.xboxFace(confirm) == letterShape.name) return letterShape.name to true
+            }
+            if (round) faceButtonByHue(blob.hue)?.let { return it to (shapeOf?.name == it) }
+            val one = letter(readText?.invoke(padded(crop)))
+            if (one != null) {
+                // Sarı dairede "Y": Xbox'ın Y tuşu. PlayStation'da dairedeki A/B/X/Y harfi harita işaretidir.
+                val xbox = ButtonTokens.xboxFace(one)
+                if (!forced && xbox != null && ButtonTokens.xboxFaceByHue(blob.hue) == xbox) return xbox to true
+                if (xbox != null) return "◆" to false
+                return circled(one) to false
+            }
+            return "◆" to false
         }
-        if (aspect < 0.62) return null
-        gray.dpad(blob)?.let { return it }
+        if (aspect < 0.62) return none
+        gray.dpad(blob)?.let { return it to false }
+        val readLetters = ArrayList<Char>()
         // Yazı simgenin kendisinden okunur (sıkı kesit; koyu yazı beyaz kutuda olabilir, ters renkle de denenir).
         if (readText != null) {
             val scale = crop.height.toDouble() / gray.height
@@ -154,14 +214,55 @@ object ButtonIcons {
             val x1 = min(crop.width.toDouble(), (blob.maxX + 1 + padX) * scale).toInt()
             val y1 = min(crop.height.toDouble(), (blob.maxY + 1 + padY) * scale).toInt()
             val icon = if (x1 - x0 >= 4 && y1 - y0 >= 4) crop.crop(x0, y0, x1 - x0, y1 - y0) else crop
-            val found = label(readText(padded(icon))) ?: label(readText(padded(inverted(icon)))) ?: label(readText(padded(crop)))
-            if (found != null) return found
+            var read: String? = null
+            fun named(text: String?): String? {
+                read = text
+                trace?.invoke("simge okuması: '${text?.trim()}'")
+                letter(text)?.let { readLetters.add(it) }
+                return label(text, family = family, leanXbox = vote.leansXbox)
+            }
+            // Son çare: yalnız simgenin içi siyah-beyaz okunur (ince çerçeveli kapsüldeki "RT").
+            val found = named(readText(padded(icon))) ?: named(readText(padded(inverted(icon)))) ?: named(readText(padded(crop)))
+                ?: named(readText(padded(interior(icon))))
+            if (found != null) return found to sureName(found, read)
         }
-        // Dokunmatik yüzey: yazısız, en boyunun ~1,6 katı, içi dikey çizgili.
-        if (aspect > 1.45 && gray.stripes(blob) >= 4) return "▦"
+        // Dokunmatik yüzey: yazısız, en boyunun ~1,6 katı, içi dikey çizgili (Xbox'ta yoktur).
+        if (symbols && aspect > 1.45 && gray.stripes(blob) >= 4) return "▦" to true
         // Yazılı kutu ama yazı okunamadı: daire/kare sembol sanılmasın.
-        if (aspect > 1.15) return null
-        return gray.symbol(blob, if (strict) 0.5 else 0.45)
+        if (aspect > 1.15) return none
+        val found = shapeOf ?: return none
+        if (found.score <= (if (strict) 0.5 else 0.45)) return none
+        return when (found.name) {
+            // Çarpı ile X harfi aynı biçimdedir: aileye göre okunur.
+            "✕" -> (if (family == ButtonFamily.XBOX) ButtonTokens.X else "✕") to false
+            // Harf şekli tek başına yetmez (sol çubuk simgesi ve yarısı dolu "LT" dairesi "B"ye benziyor): dairedeki harf
+            // de okunmuş olmalı.
+            ButtonTokens.A, ButtonTokens.B, ButtonTokens.Y ->
+                if (readLetters.any { ButtonTokens.xboxFace(it) == found.name }) found.name to (family != ButtonFamily.XBOX) else none
+            // View ve Menu yalnız Xbox beklenirken ve satırın içinde aranır.
+            ButtonTokens.VIEW, ButtonTokens.MENU -> if (family == ButtonFamily.XBOX && !strict) found.name to false else none
+            else -> found.name to found.sure
+        }
+    }
+
+    /** Okunan yazı tek bir büyük harf mi ("A", "(B)", "[Y]"); değilse null. */
+    internal fun letter(read: String?): Char? {
+        if (read == null) return null
+        val core = read.trim().trim('(', ')', '[', ']', '{', '}', '<', '>', '.', ',', ':')
+        return if (core.length == 1 && core[0] in 'A'..'Z') core[0] else null
+    }
+
+    /**
+     * Ad kendi ailesini kesin gösteriyor mu: okunan yazıda gerçekten "LT" / "RS" (Xbox) ya da "L2" / "R1" / OPTIONS
+     * (PlayStation) yazıyor. Benzer harflerden düzeltilen ad ("RI" → R1, "LB" → L3) kesin sayılmaz.
+     */
+    private fun sureName(named: String, read: String?): Boolean {
+        val text = (read ?: "").uppercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        return when (named) {
+            "LT", "RT", "LS", "RS", "L1", "L2", "R1", "R2" -> text.contains(named)
+            "OPTIONS" -> true
+            else -> false
+        }
     }
 
     /** Renk tonundan (0–360) PlayStation yüz tuşu: yeşil △, mavi ✕, pembe □, kırmızı ○; sarı/turuncu düğme değildir. */
@@ -174,20 +275,40 @@ object ButtonIcons {
     }
 
     private val shoulderInside = Regex("[LR][123IZ7]")
+    private val xboxShoulderInside = Regex("[LR][TBS8]")
 
     /**
-     * Simgenin içindeki "L2", "R1", "L3", "OPTIONS" gibi yazı; düğme adı değilse null.
-     * [stick]: yazı simgenin tam yerinden okundu; tek "L" / "R" sol / sağ çubuktur.
+     * Simgenin içindeki "L2", "R1", "L3", "OPTIONS" (PlayStation) ya da "LB", "RT", "LS" (Xbox) gibi yazı; düğme adı
+     * değilse null. Benzer harfler aileye göre düzeltilir: PlayStation'da "RI" → R1, "LB" → L3; Xbox'ta "RI" → RT,
+     * "L8" → LB. "LT" / "RT" / "LS" / "RS" her ailede Xbox'tır.
+     * [stick]: yazı simgenin tam yerinden okundu; tek "L" / "R" sol / sağ çubuktur (Xbox oyunları "LS" / "RS" yazar).
+     * [leanXbox]: Otomatik'te karar Xbox'a yatıyor; okunan "LB" / "RB" L3 / R3'e çevrilmez.
      */
-    internal fun label(read: String?, stick: Boolean = false): String? {
+    internal fun label(read: String?, stick: Boolean = false, family: ButtonFamily = ButtonFamily.PLAYSTATION, leanXbox: Boolean = false): String? {
         if (read == null) return null
+        val xbox = family == ButtonFamily.XBOX
         var text = read.uppercase(Locale.ROOT).filter { it.isLetterOrDigit() }
-        if (stick && (text == "L" || text == "R")) return text
+        if (stick && (text == "L" || text == "R")) return if (xbox) null else text
         if (text.startsWith("OPTION")) return "OPTIONS"
+        if (xbox && stick && text == "VIEW") return ButtonTokens.VIEW
+        if (xbox && stick && text == "MENU") return ButtonTokens.MENU
         if (text.length == 3 && (text[0] == 'C' || text[0] == 'I')) text = text.substring(1)
-        // Kesite komşu harf karışabilir ("DL2T"): kısa yazının içinde L/R + rakam aranır.
-        if (text.length in 3..5) shoulderInside.find(text)?.let { text = it.value }
+        // Kesite komşu harf karışabilir ("DL2T"): kısa yazının içinde L/R + rakam (Xbox'ta harf) aranır.
+        if (text.length in 3..5) (if (xbox) xboxShoulderInside else shoulderInside).find(text)?.let { text = it.value }
         if (text.length != 2 || (text[0] != 'L' && text[0] != 'R')) return null
+        // Xbox'ın tetik ve çubuk tuşu adları PlayStation'da yoktur.
+        if (text[1] == 'T' || text[1] == 'S') return text
+        if (xbox) {
+            val second = when (text[1]) {
+                'I', '1', '7', 'L' -> 'T'
+                'B', '8', '3' -> 'B'
+                '5' -> 'S'
+                else -> text[1]
+            }
+            val named = "${text[0]}$second"
+            if (named in ButtonTokens.xboxNames) return named
+        }
+        if (leanXbox && (text[1] == 'B' || text[1] == '8')) return "${text[0]}B"
         val digit = when (text[1]) {
             'I', '7' -> '1'
             'Z' -> '2'
@@ -233,6 +354,35 @@ object ButtonIcons {
             result.pixels[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
         }
         return result
+    }
+
+    /**
+     * Simgenin yalnız içi: siyah-beyaza çevrilir (parlak yazı siyah), kenardaki çerçeve (daire, kapsül) silinir; içi
+     * çoğunlukla siyahsa (dolu daire) ters çevrilir.
+     */
+    private fun interior(icon: PixelImage): PixelImage {
+        val bin = binarized(icon)
+        val cx = bin.width / 2.0
+        val cy = bin.height / 2.0
+        val rx = bin.width * 0.5 * 0.7
+        val ry = bin.height * 0.5 * 0.7
+        var inside = 0
+        var dark = 0
+        for (y in 0 until bin.height) for (x in 0 until bin.width) {
+            val dx = (x - cx) / rx
+            val dy = (y - cy) / ry
+            if (dx * dx + dy * dy > 1) continue
+            inside++
+            if (bin.blue(x, y) == 0) dark++
+        }
+        val filled = inside > 0 && dark * 2 > inside
+        for (y in 0 until bin.height) for (x in 0 until bin.width) {
+            val dx = (x - cx) / rx
+            val dy = (y - cy) / ry
+            val v = if (dx * dx + dy * dy > 1) 255 else if (filled) 255 - bin.blue(x, y) else bin.blue(x, y)
+            bin.set(x, y, v, v, v)
+        }
+        return bin
     }
 
     /** Renkleri ters çevrilmiş kopya (beyaz kutudaki koyu yazı için). */
@@ -352,10 +502,25 @@ object ButtonIcons {
             }
         }
 
-        /** Kesitteki simge: yüksekliği kesitin üçte birinden büyük, kareye yakın, ortaya yakın en büyük parlak leke. */
-        fun iconBlob(): Blob? {
+        /**
+         * Kesitteki simge: yüksekliği kesitin üçte birinden büyük, kareye yakın, ortaya yakın en büyük parlak leke.
+         * [grow]: parlak alan bir piksel büyütülür; ince çizgili çerçeve (Starfield'ın "RT" kapsülü) küçültmede kopuk kalıyor.
+         */
+        fun iconBlob(grow: Boolean = false): Blob? {
             val t = otsu(luma)
-            val mask = BooleanArray(luma.size) { luma[it] > t }
+            var mask = BooleanArray(luma.size) { luma[it] > t }
+            if (grow) {
+                val grown = mask.copyOf()
+                for (y in 0 until height) for (x in 0 until width) {
+                    if (!mask[y * width + x]) continue
+                    for (dy in -1..1) for (dx in -1..1) {
+                        val nx = x + dx
+                        val ny = y + dy
+                        if (nx in 0 until width && ny in 0 until height) grown[ny * width + nx] = true
+                    }
+                }
+                mask = grown
+            }
             var best: Blob? = null
             var bestScore = 0.0
             val stack = ArrayDeque<Int>()
@@ -445,21 +610,22 @@ object ButtonIcons {
         }
 
         /**
-         * Simgenin içindeki sembol: iç dairede azınlıkta kalan renk (beyaz daire üstünde koyu çarpı ya da koyu zeminde
-         * beyaz çarpı) ✕ ○ △ □ şablonlarıyla karşılaştırılır. Simgeler iç içe halkalı olabilir: birkaç iç yarıçapta aranır.
+         * Simgenin içindeki sembol: iç dairede azınlıkta kalan renk ✕ ○ △ □ ([symbols]) ve Xbox'ın A B Y harfleri, View ⧉
+         * ve Menu ☰ ([letters]) şablonlarıyla karşılaştırılır. Simgeler iç içe halkalı olabilir: birkaç iç yarıçapta
+         * aranır. Eşik uygulanmaz; çağıran puana bakar.
          */
-        fun symbol(b: Blob, minimum: Double): String? {
-            var best: Pair<String, Double>? = null
+        fun symbol(b: Blob, letters: Boolean = false, symbols: Boolean = true): Shape? {
+            var best: Shape? = null
             for (factor in doubleArrayOf(0.74, 0.6, 0.48)) {
-                val found = symbolAt(b, factor) ?: continue
-                if (best == null || found.second > best.second) best = found
+                val found = symbolAt(b, factor, letters, symbols) ?: continue
+                if (best == null || found.score > best.score) best = found
             }
-            return best?.takeIf { it.second > minimum }?.first
+            return best
         }
 
         private class Mark(val x: Double, val y: Double, val v: Double)
 
-        private fun symbolAt(b: Blob, factor: Double): Pair<String, Double>? {
+        private fun symbolAt(b: Blob, factor: Double, letters: Boolean, symbols: Boolean): Shape? {
             val w = b.maxX - b.minX + 1
             val h = b.maxY - b.minY + 1
             val cx = (b.minX + b.maxX) / 2.0
@@ -497,7 +663,12 @@ object ButtonIcons {
             }
             // İçinde yan yana iki parça olan işaret ("R3", "L3") yazıdır, sembol değildir: şablonla karşılaştırılmaz.
             // Örnekleme ızgarada tek hücrelik boşluklar bırakır: parçalar bir hücre büyütülüp sayılır.
-            if (components(Templates.grown(grid), n) >= 2) {
+            // Alt alta üç yatay çizgi ise Xbox'ın Menu tuşudur (☰); çizgiler yakın olduğu için yalnız yatayda büyütülmüş
+            // ızgarada da bakılır.
+            val parts = componentBoxes(Templates.grown(grid), n)
+            if (letters && parts.size < 3 && isMenu(componentBoxes(Templates.grownSideways(grid), n), n)) return Shape(ButtonTokens.MENU, 0.9, true)
+            if (parts.size >= 2) {
+                if (letters && isMenu(parts, n)) return Shape(ButtonTokens.MENU, 0.9, true)
                 trace?.invoke("sembol $factor: birden çok parça (yazı)")
                 return null
             }
@@ -515,16 +686,45 @@ object ButtonIcons {
             // Kare ile daire, şeklin merkezden uzaklığıyla ayrılır: karede çapraz yönler kenar yönlerinden ~1,4 kat uzaktır.
             val corneriness = corneriness(marks.map { (it.x - (mx0 + mx1) / 2) to (it.y - (my0 + my1) / 2) })
             trace?.invoke("köşelilik $corneriness")
-            var best: Pair<String, Double>? = null
+            var bestName: String? = null
+            var bestScore = 0.0
+            var bestSymbol = 0.0
+            var bestLetter = 0.0
             for ((name, template) in Templates.all) {
+                val letter = Templates.isLetter(name)
+                // Çarpı X harfiyle aynıdır: iki ailede de aranır.
+                if (if (letter) !letters else !symbols && name != "✕") continue
                 if (name == "□" && corners < 4) continue
+                // Harfin içi boşluklu: dolu leke (yarısı dolu "LT" dairesi) B sanılmasın diye doluluk da uymalı.
+                if (letter && abs(Templates.fill(grid) - Templates.fill(template)) > 0.25) continue
                 val score = Templates.similarity(grid, template)
                 trace?.invoke("sembol $factor $name $score köşe $corners")
-                if (best == null || score > best.second) best = name to score
+                if (letter) bestLetter = max(bestLetter, score) else bestSymbol = max(bestSymbol, score)
+                if (bestName == null || score > bestScore) { bestName = name; bestScore = score }
             }
-            if (best != null && best.first == "○" && corneriness > 1.10) return "□" to best.second
-            if (best != null && best.first == "□" && corneriness < 1.06) return "○" to best.second
-            return best
+            var name = bestName ?: return null
+            if (name == "○" && corneriness > 1.10) name = "□"
+            else if (name == "□" && corneriness < 1.06) name = "○"
+            // Kesin karar: harf, PlayStation şekillerinden belirgin biçimde iyi uyuyor (ya da tersi). Çarpı iki ailede de var.
+            val margin = 0.06
+            val sure = name != "✕" && if (Templates.isLetter(name)) bestScore - bestSymbol >= margin else bestScore - bestLetter >= margin
+            return Shape(name, bestScore, sure)
+        }
+
+        /** Alt alta, eşit aralıklı, en az ızgaranın yarısı genişliğinde üç yatay çizgi: Xbox'ın Menu tuşu (☰). */
+        private fun isMenu(found: List<IntArray>, n: Int): Boolean {
+            // Örnekleme çizgi kenarında tek satırlık kırıntı bırakabilir: en çok bir ince parça atlanır.
+            val parts = if (found.size == 4) found.sortedByDescending { (it[2] - it[0] + 1) * (it[3] - it[1] + 1) }.take(3) else found
+            if (parts.size != 3) return false
+            val sorted = parts.sortedBy { it[1] }
+            if (sorted.any { it[2] - it[0] + 1 < n * 0.6 || it[3] - it[1] + 1 > n * 0.4 }) return false
+            // Üç çizgi aynı boyda ve hizada.
+            if (sorted.maxOf { it[2] - it[0] } - sorted.minOf { it[2] - it[0] } > n * 0.2 ||
+                sorted.maxOf { it[0] } - sorted.minOf { it[0] } > n * 0.15) return false
+            val c0 = (sorted[0][1] + sorted[0][3]) / 2.0
+            val c1 = (sorted[1][1] + sorted[1][3]) / 2.0
+            val c2 = (sorted[2][1] + sorted[2][3]) / 2.0
+            return abs((c1 - c0) - (c2 - c1)) <= n * 0.15
         }
     }
 
@@ -544,14 +744,21 @@ object ButtonIcons {
         return if (axis <= 0) 1.0 else diagonal / axis
     }
 
-    /** Izgaradaki sekiz yönlü bağlı parça sayısı (tek hücrelik kırıntılar sayılmaz). */
-    private fun components(grid: BooleanArray, n: Int): Int {
+    /** Şablonla eşleşen şekil: ad, benzerlik (0–1) ve öteki ailenin şekillerinden belirgin biçimde iyi mi. */
+    private class Shape(val name: String, val score: Double, val sure: Boolean)
+
+    /** Izgaradaki sekiz yönlü bağlı parçaların kutuları [minX, minY, maxX, maxY] (tek hücrelik kırıntılar sayılmaz). */
+    private fun componentBoxes(grid: BooleanArray, n: Int): List<IntArray> {
         val seen = BooleanArray(grid.size)
-        var count = 0
+        val boxes = ArrayList<IntArray>()
         val stack = ArrayDeque<Int>()
         for (start in grid.indices) {
             if (!grid[start] || seen[start]) continue
             var size = 0
+            var minX = n
+            var minY = n
+            var maxX = 0
+            var maxY = 0
             seen[start] = true
             stack.addLast(start)
             while (stack.isNotEmpty()) {
@@ -559,6 +766,7 @@ object ButtonIcons {
                 size++
                 val x = p % n
                 val y = p / n
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
                 for (dy in -1..1) for (dx in -1..1) {
                     val nx = x + dx
                     val ny = y + dy
@@ -567,12 +775,12 @@ object ButtonIcons {
                     if (grid[q] && !seen[q]) { seen[q] = true; stack.addLast(q) }
                 }
             }
-            if (size > 2) count++
+            if (size > 2) boxes.add(intArrayOf(minX, minY, maxX, maxY))
         }
-        return count
+        return boxes
     }
 
-    /** ✕ ○ △ □ şablonları (16x16, sembolün kendi kutusuna oranlı çizgi). */
+    /** ✕ ○ △ □ ve Xbox'ın A B Y harfleri ile View ⧉ şablonları (16x16, sembolün kendi kutusuna oranlı çizgi). */
     private object Templates {
         const val N = 16
 
@@ -582,7 +790,47 @@ object ButtonIcons {
             "□" to draw { x, y -> x < 0.18 || x > 0.82 || y < 0.18 || y > 0.82 },
             // Tepe üstte; iki yan kenar ve taban.
             "△" to draw { x, y -> y > 0.82 || abs(x - (0.5 - y / 2)) < 0.12 || abs(x - (0.5 + y / 2)) < 0.12 },
+            // A: üçgenin iki kenarı gibi iki bacak, tabanı yok; ortanın altında yatay çizgi.
+            ButtonTokens.A to draw { x, y -> abs(x - (0.5 - y / 2)) < 0.13 || abs(x - (0.5 + y / 2)) < 0.13 ||
+                (abs(y - 0.63) < 0.08 && x > 0.5 - y / 2 && x < 0.5 + y / 2) },
+            // B: solda dikey gövde, üstte, ortada ve altta yatay çizgi, sağda iki göbek.
+            ButtonTokens.B to draw { x, y -> x < 0.2 || (x < 0.7 && (y < 0.14 || abs(y - 0.5) < 0.08 || y > 0.86)) ||
+                (x >= 0.6 && (bowl(x, y, 0.25) || bowl(x, y, 0.75))) },
+            // Y: üstten ortaya inen iki kol ve alta inen gövde.
+            ButtonTokens.Y to draw { x, y -> (y < 0.58 && (abs(x - y * 0.9) < 0.13 || abs(x - (1 - y * 0.9)) < 0.13)) ||
+                (y >= 0.45 && abs(x - 0.5) < 0.11) },
+            // View: üst üste binen iki kare çerçeve.
+            ButtonTokens.VIEW to draw { x, y -> frame(x, y, 0.0, 0.0, 0.66, 0.66) || frame(x, y, 0.34, 0.34, 1.0, 1.0) },
         )
+
+        /** Izgaranın dolu hücre oranı. */
+        fun fill(g: BooleanArray): Double = g.count { it }.toDouble() / g.size
+
+        /** Xbox şablonu mu (harf ya da View; PlayStation şekilleriyle yarışır). */
+        fun isLetter(name: String) = name == ButtonTokens.A || name == ButtonTokens.B || name == ButtonTokens.Y ||
+            name == ButtonTokens.VIEW || name == ButtonTokens.MENU
+
+        private fun bowl(x: Double, y: Double, cy: Double): Boolean {
+            val d = sqrt(((x - 0.6) / 0.38) * ((x - 0.6) / 0.38) + ((y - cy) / 0.25) * ((y - cy) / 0.25))
+            return abs(d - 0.82) < 0.2
+        }
+
+        private fun frame(x: Double, y: Double, x0: Double, y0: Double, x1: Double, y1: Double): Boolean {
+            val s = 0.12
+            val inside = x >= x0 && x <= x1 && y >= y0 && y <= y1
+            return inside && (x - x0 < s || x1 - x < s || y - y0 < s || y1 - y < s)
+        }
+
+        /** Yalnız sağa ve sola bir hücre büyütülmüş ızgara (yatay çizgilerdeki örnekleme boşlukları kapanır). */
+        fun grownSideways(g: BooleanArray): BooleanArray {
+            val output = g.copyOf()
+            for (y in 0 until N) for (x in 0 until N) {
+                if (!g[y * N + x]) continue
+                if (x + 1 < N) output[y * N + x + 1] = true
+                if (x > 0) output[y * N + x - 1] = true
+            }
+            return output
+        }
 
         private fun draw(f: (Double, Double) -> Boolean): BooleanArray {
             val g = BooleanArray(N * N)
