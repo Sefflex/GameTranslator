@@ -271,6 +271,23 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    /// Uygulama yeniden öne geldi. iPhone arka plandaki uygulamayı askıya alır (Android'deki ön plan hizmeti yok); dönüşte
+    /// kopmuş oturum beklemeden yeniden kurulur, altyazı sunucusu TV'lere stili yeniden gönderir.
+    public func resumed() {
+        control.async { [self] in
+            guard isRunning(), let session else { return }
+            log(2, "uygulama öne geldi: PS5 oturumu yenileniyor")
+            session.reconnectNow()
+            server.sendStyle(settings.style.subtitleStyle)
+        }
+    }
+
+    /// Uygulama arka plana gitti (çeviri birkaç saniye içinde askıya alınır).
+    public func suspended() {
+        guard isRunning() else { return }
+        log(1, "uygulama arka planda: iPhone çeviriyi askıya alır; GameTranslator'ı açık tutun")
+    }
+
     /// Ayarlar değişti: görünüm hemen TV'ye gider; dil ya da çeviri motoru değiştiyse hat yeniden kurulur.
     public func applySettings() {
         control.async { [self] in
