@@ -64,6 +64,8 @@ final class MacModel {
     let store: Store
     let tv: TvInstall
     let xbox = XboxAccount.shared
+    /// Mac'e özgü tercihler (görüntü kaynağı, ekran katmanı, OBS görünümü, dublaj).
+    let preferences = MacPreferences()
 
     private(set) var state = EngineState()
     /// Ayarlar (Android ve iPhone ile aynı JSON). Değiştirilince kaydedilir ve motora uygulanır.
