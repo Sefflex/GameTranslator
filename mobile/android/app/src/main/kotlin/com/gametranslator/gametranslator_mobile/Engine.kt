@@ -520,15 +520,18 @@ object Engine : Native.SessionListener {
         val regionLibrary = if (app != null && s.packsEnabled && turkishExtras) packLibrary(app) else null
         regionPackLookup = if (!turkishExtras) null else { text ->
             UiPrompts.translate(text)?.let { PackMatch(it) }
-                ?: regionLibrary?.takeIf { it.gameKnown }?.let { library -> PackTranslation.match(library, text) }
+                ?: regionLibrary?.takeIf { packsReady.get() && it.gameKnown }?.let { library -> PackTranslation.match(library, text) }
         }
         if (app != null && s.packsEnabled && PackTranslation.applies(s.sourceLanguage, s.targetLanguage)) {
             val library = packLibrary(app)
-            // Paketler çeviri iş parçacığında ilk istekten önce açılır (birkaç saniye; arayüz ve okuma beklemez).
-            translating.execute {
+            // Paketler ayrı iş parçacığında açılır (14 paket, orta telefonda 5–10 sn): çeviri iş parçacığında açılınca
+            // ilk satırların hepsi paketlerin bitmesini bekliyor, altyazı geç geliyordu. Paketler hazır olana kadar
+            // satırlar çeviri motoruna gider.
+            if (!packsReady.get()) packLoader.execute {
                 val started = SystemClock.elapsedRealtime()
                 try {
                     val infos = library.infos
+                    packsReady.set(true)
                     log(2, "oyun paketleri: ${infos.size} paket, ${infos.sumOf { it.entries }} satır (${SystemClock.elapsedRealtime() - started} ms)")
                     // PS5 oyunu paketler açılmadan bildirdiyse paketi şimdi seçilir.
                     applyDetectedGame(library)
@@ -541,7 +544,8 @@ object Engine : Native.SessionListener {
             // oyunu bildirdiyse ve paketi varsa paket ilk satırdan kullanılır (yalnız o oyunun paketi aranır).
             val gate = PackGate()
             built.packLookup = { text ->
-                val match = PackTranslation.match(library, text)
+                // Paketler henüz açılmadıysa (ya da yeniden yükleniyorsa) beklenmez, satır çeviri motoruna gider.
+                val match = if (!packsReady.get()) null else PackTranslation.match(library, text)
                 if (library.gameKnown) match else gate.filter(text, match)
             }
             built.onPackHit = { source, match ->
@@ -647,6 +651,10 @@ object Engine : Native.SessionListener {
     // --- Oyun paketleri ---
 
     private val packLock = Any()
+    /** Paketler açılıp hazır mı; değilse paket araması atlanır. */
+    private val packsReady = AtomicBoolean(false)
+    /** Paketleri açan / yeniden yükleyen iş parçacığı (çeviriyi bekletmez). */
+    private val packLoader = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-pack-load").apply { isDaemon = true } }
     private var packs: GamePackLibrary? = null
     private var packStore: PackStore? = null
     private val packRefreshing = AtomicBoolean(false)
@@ -680,7 +688,12 @@ object Engine : Native.SessionListener {
                 if (!result.skipped) log(2, "paket sunucusu: ${result.downloaded.size} indirildi, ${result.removed.size} kaldırıldı")
                 if (result.downloaded.isNotEmpty() || result.removed.isNotEmpty()) {
                     val library = synchronized(packLock) { packs }
-                    if (library != null) translating.execute { runCatching { library.reload() } }
+                    if (library != null) packLoader.execute {
+                        // Yeniden yükleme sürerken satırlar motora gider (çeviri iş parçacığı beklemez).
+                        packsReady.set(false)
+                        runCatching { library.reload(); library.infos }
+                        packsReady.set(true)
+                    }
                 }
             } catch (error: Throwable) {
                 log(1, "paket sunucusuna ulaşılamadı: ${error.javaClass.simpleName}")
@@ -1041,7 +1054,9 @@ object Engine : Native.SessionListener {
     // saniyede bir; Windows'taki TryFindSubtitles ile aynı). Öğrenilen şerit, ayarlarda "otomatik" açıkken okunan alan
     // olur; hızlı okuma yalnız o şeritte yapılır. Yalnız otomatik açıkken çalışır.
 
-    private const val FIND_EVERY_MS = 2000L
+    // Şerit öğrenildikten sonra tam kare okuması seyrek: her okuma ikinci bir ML Kit işi, zayıf telefonda ana okumayı
+    // yavaşlatıyordu. Altyazı şeridi oyun boyunca nadiren yer değiştirir.
+    private const val FIND_EVERY_MS = 5000L
     private const val LEARN_EVERY_MS = 1000L
     /** Tam kare okuması bu genişlikten büyükse küçültülür (720p'de altyazı harfleri ML Kit için yeterince büyük kalır). */
     private const val FIND_MAX_WIDTH = 1280
