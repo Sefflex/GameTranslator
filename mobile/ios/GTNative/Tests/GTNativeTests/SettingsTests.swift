@@ -2,6 +2,7 @@
 
 import XCTest
 @testable import GTNative
+import GameTranslatorCore
 
 final class SettingsTests: XCTestCase {
     func testDefaultsWhenEmpty() {
@@ -18,7 +19,7 @@ final class SettingsTests: XCTestCase {
         settings.deepLKey = "k:fx"
         settings.style.regionScale = 120
         settings.style.regionColor = "yellow"
-        settings.extraAreas[0] = ExtraSlot(region: Region.of(ExtraAreaPreset.quest.region), live: true)
+        settings.extraAreas = settings.extraAreas.with(.quest, on: true)
         let json = settings.json
         let style = try XCTUnwrap(json["style"] as? [String: Any])
         XCTAssertEqual(style["regionScale"] as? Int, 120)
@@ -41,8 +42,8 @@ final class SettingsTests: XCTestCase {
 
     func testPresetNameWins() {
         let settings = Settings.from(["extraAreas": [["preset": "phone", "live": true, "region": ["top": 0.1]]]])
-        XCTAssertEqual(settings.extraRegion(1), Region.of(ExtraAreaPreset.phone.region))
-        XCTAssertTrue(settings.extraLive(1))
+        XCTAssertEqual(settings.extraAreas.region(1), ExtraAreaPreset.phone.region)
+        XCTAssertTrue(settings.extraAreas.live(1))
     }
 
     func testStyleMapsToCoreStyle() {
