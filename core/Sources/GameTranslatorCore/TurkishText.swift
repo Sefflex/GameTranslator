@@ -275,6 +275,11 @@ public enum UiPrompts {
 
     private static func tokens(_ text: String) -> [String] { text.split(separator: " ").map(String.init) }
 
+    /// Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez).
+    public static func isCommand(_ words: String) -> Bool {
+        commands[words.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] != nil
+    }
+
     /// Tuş çubuğundaki komutun Türkçesi: büyük harfli, simgesi bir yanında duran ("OPEN ✕", "✕ OPEN") ya da tek başına
     /// büyük harfli komut ("REFUEL"). Sözlükte yoksa nil.
     public static func translate(_ paragraph: String) -> String? {
@@ -295,8 +300,17 @@ public enum UiPrompts {
     /// Çeviri motorunun düşürdüğü tuş simgelerini geri koyar: aslında başta duran simge başa, öteki simgeler sona
     /// (sıralarıyla). Motorun küçülttüğü omuz tuşu ("l1") yeniden büyük harf olur.
     public static func keepIcons(source: String, translation: String) -> String {
-        let fixedCase = Regexes.replace(lowerShoulder, in: translation) { match, ns in
+        var fixedCase = Regexes.replace(lowerShoulder, in: translation) { match, ns in
             Regexes.group(match, 1, in: ns).uppercased() + Regexes.group(match, 2, in: ns)
+        }
+        // Xbox'ın omuz ve tetik tuşu ("LT") da küçültülebilir ("lt"); yalnız kaynakta geçen ad düzeltilir.
+        var names: [String] = []
+        for name in tokens(source).map({ $0.trimBoth(".,:") }) where ButtonTokens.xboxNames.contains(name) && !names.contains(name) {
+            names.append(name)
+        }
+        for name in names {
+            let pattern = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_])\(name)(?![\\p{L}\\p{N}_])", options: .caseInsensitive)
+            fixedCase = Regexes.replace(pattern, in: fixedCase, with: name)
         }
         var have = tokens(fixedCase)
         var leading: [String] = []

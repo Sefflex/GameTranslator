@@ -35,11 +35,26 @@ public protocol RegionReader {
 /// Android: IconReader). `recognize` görüntüdeki satırları ve sözcükleri yerleriyle verir (görüntüye oranla, 0–1, üstten);
 /// telefonda ML Kit, iOS'ta Apple Vision'dır. Yazı tanımanın atladığı ya da yanlış okuduğu düğme simgesi satıra eklenir
 /// ("Hold ✕ to climb"); simgenin içindeki yazı ("L2") gerekirse aynı tanıyıcıyla küçük bir kesitten okunur.
+///
+/// Simgelerin hangi kumandadan olduğu `layout`'ta tutulur (Otomatik'te karelerdeki simgelerden ve düz okunan tuş
+/// adlarından karar verilir); uygulama ayarı ve kaynağı `setButtonLayout(_:xboxSource:)` ile verir. `IconReader` bir
+/// yapıdır ama karar paylaşılan bir nesnededir: kopyası (örneğin `RegionWatcher`'a verilen) aynı kararı kullanır.
 public struct IconReader: RegionReader {
     private let recognize: (PixelImage) throws -> [OcrLine]
 
-    public init(recognize: @escaping (PixelImage) throws -> [OcrLine]) {
+    /// Simgelerin hangi kumandadan olduğu kararı (seçilmişse sabit, Otomatik'te karelerden; Windows: ButtonLayout).
+    public let layout: ButtonLayoutVote
+
+    public init(recognize: @escaping (PixelImage) throws -> [OcrLine], layout: ButtonLayoutVote = ButtonLayoutVote()) {
         self.recognize = recognize
+        self.layout = layout
+    }
+
+    /// Tuş simgelerinin kumandası: ayardaki seçim (`ButtonLayout.parse("auto" / "playstation" / "xbox")`) ve görüntü
+    /// kaynağı Xbox mu (true: Xbox, false: PS5 Remote Play, nil: bilinmiyor). Otomatik'te kaynağa göre çözülür; seçim
+    /// değişince Otomatik karar sıfırlanır.
+    public func setButtonLayout(_ setting: ButtonLayout, xboxSource: Bool?) {
+        layout.setting = ButtonLayoutVote.resolve(setting, xboxSource: xboxSource)
     }
 
     public func read(_ image: PixelImage) throws -> RegionReading {
@@ -47,14 +62,23 @@ public struct IconReader: RegionReader {
         // Renkli yazılmış sözcükler (GTA 6: "Go to the plane" içinde pembe "plane"); çeviride aynı renkte gösterilir.
         let colored = raw.flatMap { ColoredWords.phrases($0.words, image: image) }
         let width = Double(image.width), height = Double(image.height)
+        let layout = self.layout
         let lines = raw.map { line -> TextLine in
             guard let box = line.box else { return TextLine(line.text, box: nil) }
+            // Düz okunan tuş adları ("Hold LT to aim") Otomatik kararı besler.
+            IconWords.observe(line.text, vote: layout)
             var text = IconWords.withIcons(line.text, words: line.words, width: width, height: height) { place in
-                ButtonIcons.classify(image, box: place, readText: readPlain, line: box, readWords: readWords)
+                ButtonIcons.classify(image, box: place, readText: readPlain, line: box, readWords: readWords, layout: layout)
             }
             text = IconWords.withEdgeIcons(text, line: box, width: width, height: height) { place in
-                ButtonIcons.classify(image, box: place, readText: readPlain, strict: true)
+                // Kenardaki simge satırla birlikte okunur (satır kutusu ∪ kenar kutusu): yazılı rozet ("LT") yerinde aranır.
+                let joined = TextBox(left: min(box.left, place.left), top: min(box.top, place.top),
+                                     right: max(box.right, place.right), bottom: max(box.bottom, place.bottom))
+                return ButtonIcons.classify(image, box: place, readText: readPlain, strict: true, line: joined,
+                                            readWords: readWords, layout: layout)
             }
+            // Xbox oyununda harf olarak okunan tuşlar ("Press A to jump") işarete çevrilir.
+            text = IconWords.withXboxLetters(text, family: layout.current)
             return TextLine(text.trimmingCharacters(in: .whitespacesAndNewlines), box: box)
         }
         return RegionReading(lines: lines, colored: colored)
@@ -234,6 +258,15 @@ public final class RegionWatcher: @unchecked Sendable {
     public var wordCheck: ((String) -> Bool)? {
         get { locked { words } }
         set { locked { words = newValue } }
+    }
+
+    /// Okuyucu simgeleri tanıyorsa (`IconReader`) tuş simgelerinin kumanda kararı; değilse nil.
+    public var buttonLayout: ButtonLayoutVote? { (reader as? IconReader)?.layout }
+
+    /// Tuş simgelerinin kumandası (ayar ve kaynak Xbox mu; bkz. `IconReader.setButtonLayout`). Okuyucu simge tanımıyorsa
+    /// etkisizdir. Yalnız seçim değişince Otomatik karar sıfırlanır; her hat güncellemesinde çağrılabilir.
+    public func setButtonLayout(_ setting: ButtonLayout, xboxSource: Bool?) {
+        (reader as? IconReader)?.setButtonLayout(setting, xboxSource: xboxSource)
     }
 
     public var passes: Int { locked { passCount } }
