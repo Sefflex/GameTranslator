@@ -459,6 +459,7 @@ object Engine : Native.SessionListener {
         // Seçilen motor bu dile çeviremiyorsa Google kullanılır (Ayarlar bunu kullanıcıya söyler).
         val chosen = Languages.effectiveEngine(s.engine, s.targetLanguage)
         if (chosen != s.engine) log(1, "${s.engine} ${s.targetLanguage} diline çeviremiyor; Google kullanılıyor")
+        log(2, "çeviri motoru: $chosen${if (chosen == "deepl" && s.deepLKey.isBlank()) " (anahtar yok: Google)" else ""}, ${s.sourceLanguage}→${s.targetLanguage}")
         val deepLTarget = Languages.deepLTarget(s.targetLanguage, java.util.Locale.getDefault().country)
         val online: TextTranslator? = when (chosen) {
             "deepl" -> if (s.deepLKey.isNotBlank() && deepLTarget != null) FallbackTranslator(DeepLTranslator(s.deepLKey, s.sourceLanguage, deepLTarget),
