@@ -128,6 +128,7 @@ final class MacModel {
     /// Pencere ya da ekran kaynağında okunan alanın ekrandaki yeri (Cocoa koordinatları); katman "altyazıyı ört"
     /// yerleşiminde kendini buraya koyar. Yakalama kartı ve konsolda nil (katman seçilen ekranı kaplar).
     private(set) var coverFrame: CGRect?
+    @ObservationIgnored private var windowWatch: Task<Void, Never>?
     /// Dublajın son hatası (ayarlar ekranı gösterir).
     var dubbingError: String?
 
@@ -184,6 +185,27 @@ final class MacModel {
             coverFrame = (source as? ScreenCaptureSource)?.contentFrame
         }
         if !new.active && old.active { regionEvent(.clearAll) }
+        followWindow(new.active)
+    }
+
+    /// Pencere kaynağında "altyazıyı ört" yerleşiminde katman pencereyi izler: pencere taşınır ya da boyutu değişirse
+    /// katmanın yeri saniyede bir güncellenir.
+    private func followWindow(_ active: Bool) {
+        guard active, source is ScreenCaptureSource else {
+            windowWatch?.cancel()
+            windowWatch = nil
+            return
+        }
+        guard windowWatch == nil else { return }
+        windowWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, let capture = self.source as? ScreenCaptureSource,
+                      self.preferences.overlayPlacement == .cover else { continue }
+                let frame = capture.currentContentFrame()
+                if frame != self.coverFrame { self.coverFrame = frame }
+            }
+        }
     }
 
     func subtitleEvent(_ event: [String: Any]) {

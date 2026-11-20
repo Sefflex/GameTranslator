@@ -45,6 +45,21 @@ final class ScreenCaptureSource: NSObject, FrameSource, SCStreamOutput, SCStream
     /// Mac ekranındaki katman "altyazıyı ört" yerleşiminde kutuları buna göre koyar. Başlarken bir kez ölçülür.
     var contentFrame: CGRect? { lock.withLock { _contentFrame } }
 
+    /// Okunan pencerenin kimliği (pencere kaynağında); pencere taşınınca yeri buradan yeniden ölçülür.
+    private var windowID: CGWindowID?
+
+    /// Pencerenin şimdiki yeri (Cocoa koordinatları); pencere kaynağı değilse ya da pencere kapandıysa son bilinen yer.
+    /// Mac ekranındaki katman pencere taşındıkça bununla yerini günceller.
+    func currentContentFrame() -> CGRect? {
+        guard let id = lock.withLock({ windowID }) else { return contentFrame }
+        guard let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first,
+              let bounds = info[kCGWindowBounds as String] as? [String: Any],
+              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return contentFrame }
+        let frame = Self.cocoaRect(rect)
+        lock.withLock { _contentFrame = frame }
+        return frame
+    }
+
     @MainActor init(target: Target) {
         self.target = target
         switch target {
@@ -75,6 +90,7 @@ final class ScreenCaptureSource: NSObject, FrameSource, SCStreamOutput, SCStream
                 guard let window = Self.find(content.windows, bundleID: bundleID, title: title) else { return engine.sourceFailed(text.noWindow) }
                 filter = SCContentFilter(desktopIndependentWindow: window)
                 frame = window.frame
+                lock.withLock { windowID = window.windowID }
             case .display(let id):
                 let wanted = id == 0 ? CGMainDisplayID() : id
                 guard let display = content.displays.first(where: { $0.displayID == wanted }) ?? (id == 0 ? content.displays.first : nil) else {
