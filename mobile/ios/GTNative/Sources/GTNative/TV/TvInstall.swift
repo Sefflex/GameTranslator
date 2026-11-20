@@ -189,7 +189,7 @@ public final class TvInstall: @unchecked Sendable {
         case .android:
             outcome = try await tvBackground {
                 let installer = AndroidTvInstaller(host: host, key: { try self.store.deviceKey("adbkey") })
-                installer.onProgress = { [weak self] in self?.emit($0) }
+                installer.onProgress = { self.emit($0) }
                 let done = try installer.ensureInstalled(bytes, version: app.version, cancel: cancel, server: server, force: force)
                 return ["ok": true, "version": done.version, "installed": done.installed, "launched": true]
             }
@@ -199,8 +199,8 @@ public final class TvInstall: @unchecked Sendable {
             outcome = try await tvBackground {
                 self.emit("connecting")
                 let installer = try self.samsungInstaller(host, cancel)
-                installer.onProgress = { [weak self] in self?.emit($0) }
-                installer.account = { [weak self] in self?.samsungAccount.get }
+                installer.onProgress = { self.emit($0) }
+                installer.account = { self.samsungAccount.get }
                 let launched: Bool
                 do {
                     launched = try installer.install(bytes)
