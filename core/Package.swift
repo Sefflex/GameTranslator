@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "GameTranslatorCore",
-    platforms: [.macOS(.v26), .iOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v16)],
     products: [
         .library(name: "GameTranslatorCore", targets: ["GameTranslatorCore"]),
         .executable(name: "tv-smoke", targets: ["tv-smoke"]),

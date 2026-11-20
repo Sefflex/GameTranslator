@@ -5,8 +5,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// pocket-tts yalnız Mac'te çalışır (proc_pidpath, Darwin soketleri).
-#if canImport(Darwin)
+// pocket-tts yalnız Mac'te çalışır (proc_pidpath, Darwin soketleri, Process); iOS'ta derlenmez.
+#if os(macOS)
 
 /// Kyutai'nin pocket-tts programını (MIT) yerel sunucu olarak çalıştırır: model bir kez yüklenir, her cümle
 /// `POST /tts` ile seslendirilir. Sunucu yalnız bu bilgisayardan (127.0.0.1) erişilebilir.
