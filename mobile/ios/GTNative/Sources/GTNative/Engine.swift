@@ -61,10 +61,30 @@ public final class Engine: @unchecked Sendable {
     }
     private var subtitleListener: (([String: Any]) -> Void)?
 
+    /// Her yeni çeviri (kaynak satır, çevirisi); ana iş parçacığında. Mac'te dublaj bunu seslendirir.
+    public var onPair: ((_ source: String, _ translation: String) -> Void)? {
+        get { stateLock.withLock { pairListener } }
+        set { stateLock.withLock { pairListener = newValue } }
+    }
+    private var pairListener: ((String, String) -> Void)?
+
+    /// Ek alan kutuları (TV'ye giden `region` çerçevelerinin aynısı); ana iş parçacığında. Mac ekranındaki katman için.
+    public var onRegion: ((RegionEvent) -> Void)? {
+        get { stateLock.withLock { regionListener } }
+        set { stateLock.withLock { regionListener = newValue } }
+    }
+    private var regionListener: ((RegionEvent) -> Void)?
+
+    private func emitRegion(_ event: RegionEvent) {
+        DispatchQueue.main.async { [weak self] in self?.onRegion?(event) }
+    }
+
     // MARK: Parçalar
 
     public let store: Store
     let server = SubtitleServer()
+    /// TV'ye ve OBS'e altyazı gönderen sunucu (Mac: dublaj sesi, ses dosyaları ve "ekranı çevir" için).
+    public var subtitleServer: SubtitleServer { server }
     private let screenLine = ScreenLine()
     private let control = DispatchQueue(label: "gt.control")
     private let readQueue = DispatchQueue(label: "gt.reader", qos: .userInitiated)
@@ -218,7 +238,9 @@ public final class Engine: @unchecked Sendable {
 
     private func showSubtitle(_ text: String, durationMs: Int, box: TextBox?, replaces: Bool) {
         server.sendSubtitle(text, durationMs: durationMs, box: box, replaces: replaces)
-        let event = screenLine.show(text, durationMs: durationMs, replaces: replaces, now: Self.now())
+        var event = screenLine.show(text, durationMs: durationMs, replaces: replaces, now: Self.now())
+        // Oyundaki altyazının karedeki yeri (Mac ekranındaki katman onu örtebilsin); yoksa alan yok.
+        if let box { event["box"] = box.eventMap }
         DispatchQueue.main.async { [weak self] in self?.onSubtitle?(event) }
     }
 
@@ -282,12 +304,97 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    // MARK: - Dış görüntü kaynağı (Mac: yakalama kartı, pencere, ekran)
+
+    /// Açık dış kaynak; konsol oturumunda nil. Denetim kuyruğunda değişir, `stateLock` altında okunur.
+    private var external: FrameSource?
+    /// Dış kaynaktan bu bağlantıda kare geldi mi (ilk kare evreyi "streaming" yapar).
+    private var externalStreaming = false
+
+    /// Çeviriyi konsol yerine dış kaynakla başlatır. Evreler konsoldakiyle aynıdır: starting → connecting (kaynağın
+    /// adı) → ilk karede streaming. PS5'te çalışan oyun sorgulanmaz; PS5/Xbox kurulumu gerekmez.
+    public func start(source: FrameSource) {
+        log(2, "başlat istendi: dış kaynak \(source.label)")
+        control.async { [self] in
+            if isRunning() {
+                log(1, "başlatma yok sayıldı: çeviri zaten açık görünüyor")
+                return notifyChanged()
+            }
+            settings = store.settings
+            stateLock.withLock {
+                running = true
+                frameCount = 0
+                translatedCount = 0
+                packHits = 0
+                packGame = ""
+                runningGame = ""
+            }
+            ps5Game = nil
+            setPhase("starting")
+            refreshPacks()
+            startServer()
+            watchForOtherServer()
+            buildPipeline()
+            // Dış kaynakta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın.
+            pool?.setGame(titleId: nil, name: nil)
+            stateLock.withLock {
+                external = source
+                externalStreaming = false
+            }
+            setPhase("connecting", source.label)
+            source.start(into: self)
+        }
+    }
+
+    /// Dış kaynağın karesi (herhangi bir iş parçacığından). Dış kaynak açık değilse yok sayılır.
+    public func submit(frame image: CGImage) {
+        let first = stateLock.withLock { () -> Bool? in
+            guard running, external != nil else { return nil }
+            defer { externalStreaming = true }
+            return !externalStreaming
+        }
+        guard let first else { return }
+        if first { setPhase("streaming") }
+        onFrame(image)
+    }
+
+    /// Dış kaynakta hata. `willRetry`: kaynak kendisi yeniden deniyor (evre "reconnecting", sonraki kare "streaming"
+    /// yapar); değilse kaynak kapanır, çeviri durur ve evre "failed" olur (`message` arayüzde gösterilir).
+    public func sourceFailed(_ message: String, willRetry: Bool = false) {
+        if willRetry {
+            let current = stateLock.withLock { () -> Bool in
+                guard running, external != nil else { return false }
+                externalStreaming = false
+                return true
+            }
+            if current { setPhase("reconnecting", message) }
+            return
+        }
+        control.async { [self] in
+            guard let source = stateLock.withLock({ external }) else { return }
+            stateLock.withLock {
+                external = nil
+                running = false
+            }
+            source.stop()
+            setPhase("failed", message)
+        }
+    }
+
+    private var hasExternal: Bool { stateLock.withLock { external != nil } }
+
     public func stop() {
-        let active = isRunning() || session != nil || xbox != nil
+        let active = isRunning() || session != nil || xbox != nil || hasExternal
         if active { setPhase("stopping") }
         control.async { [self] in
-            guard isRunning() || session != nil || xbox != nil else { return setPhase("idle") }
+            guard isRunning() || session != nil || xbox != nil || hasExternal else { return setPhase("idle") }
             stateLock.withLock { running = false; runningGame = "" }
+            let source = stateLock.withLock { () -> FrameSource? in
+                defer { external = nil }
+                return external
+            }
+            source?.stop()
+            cancelScreen()
             poolTimer?.cancel()
             poolTimer = nil
             gameTimer?.cancel()
@@ -302,6 +409,7 @@ public final class Engine: @unchecked Sendable {
             regionWatcher = nil
             resetAutoRegion()
             server.clearRegions()
+            emitRegion(.clearAll)
             clearSubtitle()
             server.stop()
             stateLock.withLock { serverPort = 0; otherServer = nil }
@@ -324,7 +432,7 @@ public final class Engine: @unchecked Sendable {
             guard isRunning(), let session else { return }
             log(2, "uygulama öne geldi: PS5 oturumu yenileniyor")
             session.reconnectNow()
-            server.sendStyle(settings.style.subtitleStyle)
+            sendStyle()
         }
     }
 
@@ -342,7 +450,7 @@ public final class Engine: @unchecked Sendable {
             let now = store.settings
             settings = now
             guard isRunning() else { return }
-            if now.style != before.style { server.sendStyle(now.style.subtitleStyle) }
+            if now.style != before.style { sendStyle() }
             if now.sharePool != before.sharePool { pool?.setEnabled(now.sharePool) }
             if now.engine != before.engine || now.deepLKey != before.deepLKey || now.sourceLanguage != before.sourceLanguage
                 || now.targetLanguage != before.targetLanguage || now.glossary != before.glossary || now.packsEnabled != before.packsEnabled {
@@ -358,6 +466,24 @@ public final class Engine: @unchecked Sendable {
                 updateRegionWatcher()
             }
         }
+    }
+
+    /// OBS katmanı ve ikinci ekranın ayrı görünümü (Mac: "OBS için ayrı görünüm"); nil ise TV'ninkiyle aynı.
+    /// Denetim kuyruğunda değişir.
+    private var viewerStyle: SubtitleStyle?
+
+    /// OBS ve ikinci ekranın görünümünü TV'ninkinden ayırır (nil: TV ile aynı). Sunucu açıksa hemen gönderilir.
+    public func setViewerStyle(_ style: SubtitleStyle?) {
+        control.async { [self] in
+            guard style != viewerStyle else { return }
+            viewerStyle = style
+            if stateLock.withLock({ serverPort }) != 0 { sendStyle() }
+        }
+    }
+
+    /// Denetim kuyruğunda: görünüm TV'ye (ve ayrıysa OBS'e) gider.
+    private func sendStyle() {
+        server.sendStyle(settings.style.subtitleStyle, viewerStyle: viewerStyle)
     }
 
     /// Altyazı sunucusu (TV uygulaması, OBS sayfası); denetim kuyruğunda bloklayarak açılır.
@@ -381,7 +507,7 @@ public final class Engine: @unchecked Sendable {
             server.publish(page, at: "/screen", type: "text/html; charset=utf-8")
         }
         server.active = true
-        server.sendStyle(settings.style.subtitleStyle)
+        sendStyle()
         log(2, "altyazı sunucusu: \(Self.localAddress() ?? "?"):\(stateLock.withLock { serverPort })")
     }
 
@@ -449,6 +575,7 @@ public final class Engine: @unchecked Sendable {
             self.addToHistory(source, translation, fromPack: self.lastPackSource == source)
             self.log(2, "çeviri: \"\(source.replacingOccurrences(of: "\n", with: " "))\" → \"\(translation)\"")
             self.notifyChanged()
+            DispatchQueue.main.async { [weak self] in self?.onPair?(source, translation) }
         }
         built.onTranslateFailed = { [weak self] source in self?.log(1, "çevrilemedi: \"\(source.replacingOccurrences(of: "\n", with: " "))\"") }
         built.onReadText = { [weak self] text in
@@ -891,14 +1018,80 @@ public final class Engine: @unchecked Sendable {
     private var regionPackLookup: ((String) -> PackMatch?)?
 
     private final class Regions: RegionSender {
-        let server: SubtitleServer
-        init(_ server: SubtitleServer) { self.server = server }
+        weak var engine: Engine?
+        init(_ engine: Engine) { self.engine = engine }
         func sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) {
-            server.sendRegion(id: id, text: text, box: box, lineHeight: lineHeight)
+            engine?.server.sendRegion(id: id, text: text, box: box, lineHeight: lineHeight)
+            engine?.emitRegion(.show(id: id, text: text, box: box, lineHeight: lineHeight))
         }
-        func clearRegions() { server.clearRegions() }
+        func clearRegions() {
+            engine?.server.clearRegions()
+            engine?.emitRegion(.clearAll)
+        }
     }
-    private lazy var regionSender = Regions(server)
+    private lazy var regionSender = Regions(self)
+
+    // MARK: - Ekranı çevir (Mac: ⌥⌘T)
+    // Karenin tamamı bir kez okunur, yazı grupları ayrı ayrı çevrilir (çekirdeğin ScreenTranslation'ı) ve TV her
+    // çeviriyi kendi İngilizce yazısının üstüne koyar. Çeviri sürerken ya da çeviriler TV'deyken yeniden çağırmak onları
+    // kaldırır (Windows ve eski Mac uygulamasıyla aynı).
+
+    /// Süren "ekranı çevir" işi ve numarası (denetim kuyruğunda).
+    private var screenTask: Task<Void, Never>?
+    private var screenNumber = 0
+    /// TV'deki ekran çevirilerinin kalkacağı an (`now()` cinsinden).
+    private var screenShownUntil: TimeInterval = 0
+
+    /// Çeviri açıkken son karenin tamamını çevirip TV'ye gönderir; yeniden çağrılınca çevirileri kaldırır.
+    public func translateScreen() {
+        control.async { [self] in
+            guard isRunning(), let image = frameLock.withLock({ frame }), let translator = regionTranslator else {
+                return log(1, "ekranı çevir: çeviri açık değil ya da kare yok")
+            }
+            if screenTask != nil || Self.now() < screenShownUntil { return cancelScreen() }
+            screenNumber += 1
+            let number = screenNumber
+            let language = settings.sourceLanguage, ui = settings.uiLanguage
+            showSubtitle(UiText.t("screen.reading", setting: ui), durationMs: 2500, box: nil, replaces: false)
+            log(2, "ekranı çevir: okunuyor")
+            screenTask = Task.detached(priority: .userInitiated) { [weak self] in
+                guard let self else { return }
+                do {
+                    let reading = try VisionReader(language: language).readLines(image, deep: false)
+                    let items = try await ScreenTranslation.translate(reading, using: { text in
+                        await translator.translate(text) ?? text
+                    }) { shown in
+                        guard !Task.isCancelled else { return }
+                        let milliseconds = ScreenTranslation.displayMilliseconds(shown)
+                        self.server.sendScreen(shown, durationMs: milliseconds)
+                        self.control.async { if self.screenNumber == number { self.screenShownUntil = Self.now() + Double(milliseconds) / 1000 } }
+                    }
+                    try Task.checkCancellation()
+                    self.clearSubtitle()
+                    if items.isEmpty { self.showSubtitle(UiText.t("screen.empty", setting: ui), durationMs: 2500, box: nil, replaces: false) }
+                    self.log(2, "ekranı çevir: \(items.count) yazı grubu")
+                } catch is CancellationError {
+                    return
+                } catch {
+                    self.log(1, "ekranı çevir başarısız: \(error)")
+                    self.clearSubtitle()
+                }
+                self.control.async { if self.screenNumber == number { self.screenTask = nil } }
+            }
+        }
+    }
+
+    /// Denetim kuyruğunda: süren ekran çevirisi iptal edilir, TV'deki çeviriler kalkar.
+    private func cancelScreen() {
+        let wasActive = screenTask != nil || Self.now() < screenShownUntil
+        screenNumber += 1
+        screenTask?.cancel()
+        screenTask = nil
+        screenShownUntil = 0
+        guard wasActive else { return }
+        server.clearScreen()
+        clearSubtitle()
+    }
 
     /// Denetim kuyruğunda: ek alan okuyucusu gerekiyorsa kurulur ya da güncellenir, gerekmiyorsa kaldırılır.
     private func updateRegionWatcher() {
@@ -1053,7 +1246,7 @@ public final class Engine: @unchecked Sendable {
             settings = store.settings
             startServer()
             server.active = true
-            server.sendStyle(settings.style.subtitleStyle)
+            sendStyle()
             let r = settings.region
             showSubtitle(UiText.t("test.subtitle", setting: settings.uiLanguage), durationMs: 8000,
                          box: TextBox(left: 0.3, top: r.bottom - 0.1, right: 0.7, bottom: r.bottom - 0.03), replaces: false)
