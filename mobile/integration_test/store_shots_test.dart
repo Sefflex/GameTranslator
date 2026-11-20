@@ -81,6 +81,19 @@ void main() {
     await tester.tap(find.text(t('intro.skip')));
     await _pumpFor(tester, const Duration(seconds: 3));
     await shot('02_home');
+    // Çeviri açıkken ana ekran: önizlemede oyun görüntüsü yerine uygulamanın kendi tanıtım resmi.
+    final frame = (await rootBundle.load('assets/intro_scene.jpg')).buffer.asUint8List();
+    await _bridge.invokeMethod('debugImport', {
+      'phase': 'streaming',
+      'frame': frame,
+      'state': {
+        'running': true, 'tvClients': 1, 'frames': 4210, 'frameWidth': 1920, 'frameHeight': 1080, 'translated': 37, 'packHits': 12,
+        'lastSource': _lines[1].$1, 'lastTranslation': _target(_lines[1]), 'lastRead': _lines[1].$1,
+      },
+    });
+    await _pumpFor(tester, const Duration(seconds: 4));
+    await shot('02_home_live');
+    await _bridge.invokeMethod('debugImport', {'state': {'running': false, 'tvClients': 0}, 'phase': 'idle'});
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
     navigator.push(MaterialPageRoute<void>(builder: (_) => const ScreenPage()));
