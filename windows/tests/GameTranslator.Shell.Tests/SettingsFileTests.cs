@@ -50,6 +50,24 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void ButtonLayoutIsSavedByNameAndOldFilesStayAutomatic()
+    {
+        File.WriteAllText(FilePath, OldVersionFile);
+        var store = new SettingsFile(FilePath);
+        var old = store.Load()!;
+        // Eski dosyada alan yok: Otomatik; yakalama kartında (VideoSource 1) Otomatik kalır, karar görüntüden verilir.
+        Assert.Equal(ButtonLayout.Auto, old.ButtonLayout);
+        Assert.Equal(ButtonLayout.Auto, old.EffectiveButtonLayout);
+        store.Save(old with { ButtonLayout = ButtonLayout.Xbox });
+        Assert.Contains("\"ButtonLayout\":\"Xbox\"", File.ReadAllText(FilePath).Replace(" ", ""));
+        var loaded = new SettingsFile(FilePath).Load()!;
+        Assert.Equal(ButtonLayout.Xbox, loaded.ButtonLayout);
+        Assert.Equal(ButtonLayout.Xbox, (loaded with { VideoSource = VideoSourceType.RemotePlay }).EffectiveButtonLayout);
+        Assert.Equal(ButtonLayout.PlayStation, (loaded with { ButtonLayout = ButtonLayout.Auto, VideoSource = VideoSourceType.RemotePlay }).EffectiveButtonLayout);
+        Assert.Equal(ButtonLayout.Xbox, (loaded with { ButtonLayout = ButtonLayout.Auto, VideoSource = VideoSourceType.Xbox }).EffectiveButtonLayout);
+    }
+
+    [Fact]
     public void ATruncatedFileFallsBackToTheLastGoodCopyInsteadOfDefaults()
     {
         File.WriteAllText(FilePath, OldVersionFile);

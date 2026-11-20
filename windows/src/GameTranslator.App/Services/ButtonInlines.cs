@@ -10,13 +10,13 @@ using System.Windows.Shapes;
 namespace GameTranslator.App.Services;
 
 /// <summary>
-/// Bilgisayardaki altyazı pencereleri: metindeki kumanda tuşları (✕ ○ △ □, L1–R3, OPTIONS) TV ve OBS'deki gibi
+/// Bilgisayardaki altyazı pencereleri: metindeki kumanda tuşları (✕ ○ △ □, L1–R3, OPTIONS; Xbox: Ⓐ Ⓑ Ⓧ Ⓨ, LB–RS, ⧉ ☰) TV ve OBS'deki gibi
 /// PlayStation simgesi olarak çizilir; ek alanda oyunun renkli yazdığı sözcük (<c>⁅#rrggbb|metin⁆</c>) aynı renkte
 /// yazılır (tv/webos/app.js ile aynı kurallar).
 /// </summary>
 internal static partial class ButtonInlines
 {
-    [GeneratedRegex(@"(✕|×|✖|○|◯|△|□|✜|▦|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|OPTIONS|TOUCHPAD)\b)")]
+    [GeneratedRegex(@"(✕|×|✖|○|◯|△|□|✜|▦|⧉|☰|[↑↓←→]|[Ⓐ-Ⓩ]|\b(?:L[123]|R[123]|[LR][BTS]|OPTIONS|TOUCHPAD)\b)")]
     private static partial Regex Button();
 
     [GeneratedRegex("⁅(#[0-9a-fA-F]{6})\\|([^⁆]*)⁆")]
@@ -24,7 +24,10 @@ internal static partial class ButtonInlines
 
     private static readonly Brush Cross = Frozen(0x7F, 0xB8, 0xF0), Circle = Frozen(0xFF, 0x6F, 0x78),
         Triangle = Frozen(0x3F, 0xDC, 0xB4), Square = Frozen(0xF0, 0x8C, 0xE4), Rim = Frozen(0xEE, 0xEE, 0xEE),
-        Fill = Frozen(0x8C, 0x00, 0x00, 0x00);
+        Fill = Frozen(0x8C, 0x00, 0x00, 0x00),
+        // Xbox: koyu dolu daire ve tuşun kendi renginde harf (tv/webos/style.css ile aynı renkler).
+        XboxFill = Frozen(0x1B, 0x1B, 0x1B), XboxA = Frozen(0x8D, 0xC6, 0x3F), XboxB = Frozen(0xFF, 0x4B, 0x4B),
+        XboxX = Frozen(0x3D, 0x9B, 0xFF), XboxY = Frozen(0xFF, 0xB9, 0x00), XboxMark = Frozen(0xE6, 0xE6, 0xE6);
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b) => Frozen(0xFF, r, g, b);
 
@@ -75,6 +78,33 @@ internal static partial class ButtonInlines
     private static FrameworkElement Icon(string token, double fontSize)
     {
         var size = fontSize * 1.1;
+        Brush? xbox = token switch
+        {
+            "Ⓐ" => XboxA, "Ⓑ" => XboxB, "Ⓧ" => XboxX, "Ⓨ" => XboxY, "⧉" or "☰" => XboxMark, _ => null,
+        };
+        if (xbox is not null)
+        {
+            // Xbox tuşu: koyu dairede tuşun renginde harf; View ve Menu işaretleri açık gri.
+            var mark = token is "⧉" or "☰";
+            return new Border
+            {
+                Width = size, Height = size,
+                CornerRadius = new CornerRadius(size / 2),
+                BorderBrush = Rim, BorderThickness = new Thickness(size * 0.07),
+                Background = XboxFill,
+                Margin = new Thickness(size * 0.1, 0, size * 0.1, 0),
+                Child = new TextBlock
+                {
+                    Text = token switch { "Ⓐ" => "A", "Ⓑ" => "B", "Ⓧ" => "X", "Ⓨ" => "Y", _ => token },
+                    FontSize = size * (mark ? 0.5 : 0.62),
+                    FontWeight = FontWeights.Bold,
+                    FontFamily = new FontFamily(mark ? "Segoe UI Symbol" : "Arial"),
+                    Foreground = xbox,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+        }
         var face = token switch
         {
             "✕" or "×" or "✖" => "cross",

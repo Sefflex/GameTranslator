@@ -1356,6 +1356,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     }
 
     private RegionWatcher? regionWatcher;
+    /// <summary>Ek alanın okuyucusu (tuş simgelerinin kumandası ayarlanır).</summary>
+    private IIconReader? regionReader;
 
     /// <summary>Ek alanın çevirisi TV'ye gittiğinde (kimlik, metin, yer, satır yüksekliği); bilgisayardaki pencere de gösterir.</summary>
     public event Action<string, string, TextBox?, double?>? RegionShown;
@@ -1385,6 +1387,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// </summary>
     private void UpdateRegionWatcher()
     {
+        if (regionWatcher is null) regionReader = null;
         if (pipeline is null || subtitlesPaused || settings.WatchedAreas().Count == 0)
         {
             regionWatcher?.Reset();
@@ -1398,6 +1401,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // ("Hold ✕ to climb" → "Tırmanmak için ✕ basılı tut"). Ana altyazının okuyucusu bundan etkilenmez.
             var icons = reader is IIconReader iconReader;
             if (icons) ((IIconReader)reader).ReadsIcons = true;
+            regionReader = reader as IIconReader;
             regionWatcher = new RegionWatcher(reader, MakeTranslator(), new RegionFanout(this)) { Log = SubtitleLog.Write, KeepsPrompts = icons, PrefetchesTranslations = true };
             // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez:
             // altyazı alta kadar uzayınca son satırı görev alanında gri kutuda da gösteriliyordu.
@@ -1407,6 +1411,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 (pipeline?.LastPair is { } last && TextMatch.Normalize(text) is { Length: >= 3 } part &&
                  TextMatch.Normalize(last.Source).Contains(part, StringComparison.Ordinal));
         }
+        // Tuş simgelerinin kumandası: seçim ya da kaynak değişince Otomatik karar sıfırlanır (okuyucu kendisi bakar).
+        if (regionReader is not null) regionReader.ButtonLayout = settings.EffectiveButtonLayout;
         // Görev yazısı gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
         // Tuş çubuğundaki komutlar ("OPEN ✕", "PUT DOWN ○") sözlükten, simgeleriyle; motora gitmez.
         regionWatcher.PackLookup = TurkishExtras

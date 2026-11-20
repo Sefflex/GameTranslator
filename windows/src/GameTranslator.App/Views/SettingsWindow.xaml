@@ -147,6 +147,15 @@
                         <c:RegionPicker x:Name="Region" RegionChanged="OnRegion" />
                         <Button Content="{t:T 'Refresh picture (Num 8)'}" Click="OnRefresh" HorizontalAlignment="Left" Margin="0,12,0,0" />
                         <TextBlock x:Name="AreaHint" Style="{StaticResource HintText}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                        <!-- Ek alanlarda tanınan tuş simgelerinin kumandası (Otomatik: kaynağa ya da ekrandaki simgelere göre) -->
+                        <TextBlock Text="{t:T 'Controller buttons'}" Margin="0,16,0,8" />
+                        <ComboBox x:Name="ButtonLayoutChoice" SelectionChanged="OnButtonLayout" HorizontalAlignment="Left" MinWidth="200">
+                            <ComboBoxItem Content="{t:T 'Automatic'}" Tag="Auto" />
+                            <ComboBoxItem Content="{t:T 'PlayStation'}" Tag="PlayStation" />
+                            <ComboBoxItem Content="{t:T 'Xbox'}" Tag="Xbox" />
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="{t:T 'The controller whose button icons the game shows in the extra areas. Automatic: Xbox for the Xbox source, PlayStation for PS5 Remote Play, and for capture cards and screen capture it is decided from the icons on screen.'}" />
                     </StackPanel>
                 </c:Card>
 

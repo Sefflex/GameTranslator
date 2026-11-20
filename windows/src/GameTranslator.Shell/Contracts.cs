@@ -113,6 +113,19 @@ public sealed record UserSettings
     /// uygulaması ya da tarayıcı) alınır. Varsayılan kapalı: uygulama akışı kendisi açar (PS5'teki gibi).
     /// </summary>
     public bool XboxExternalWindow { get; init; }
+    /// <summary>
+    /// Ek alanlarda tanınan tuş simgelerinin kumandası. Otomatik: Xbox kaynağında Xbox, Remote Play'de PlayStation;
+    /// yakalama kartı ve masaüstünde ekrandaki simgelerin biçiminden (bkz. <see cref="ButtonLayoutVote"/>).
+    /// </summary>
+    public ButtonLayout ButtonLayout { get; init; } = ButtonLayout.Auto;
+
+    /// <summary>Kaynağa göre çözülmüş tuş seçimi (Otomatik yakalama kartında / masaüstünde Otomatik kalır).</summary>
+    public ButtonLayout EffectiveButtonLayout => ButtonLayoutVote.Resolve(ButtonLayout, VideoSource switch
+    {
+        VideoSourceType.Xbox => true,
+        VideoSourceType.RemotePlay => false,
+        _ => null,
+    });
 
     /// <summary>Ek bölgenin sayısı; <see cref="ExtraRegion"/> 1..ExtraRegionCount arasında çalışır.</summary>
     public const int ExtraRegionCount = 3;

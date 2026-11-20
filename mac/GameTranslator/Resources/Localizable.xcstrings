@@ -20410,6 +20410,70 @@
           }
         }
       }
+    },
+    "Controller buttons": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controller buttons"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kumanda tuşları"
+          }
+        }
+      }
+    },
+    "PlayStation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PlayStation"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PlayStation"
+          }
+        }
+      }
+    },
+    "Xbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xbox"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xbox"
+          }
+        }
+      }
+    },
+    "The controller whose button icons the game shows in the extra areas. Automatic: Xbox for the Xbox source, PlayStation for PS5 Remote Play, and for capture cards and screen capture it is decided from the icons on screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The controller whose button icons the game shows in the extra areas. Automatic: Xbox for the Xbox source, PlayStation for PS5 Remote Play, and for capture cards and screen capture it is decided from the icons on screen."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ek alanlarda oyunun gösterdiği tuş simgeleri hangi kumandanın. Otomatik: Xbox kaynağında Xbox, PS5 Remote Play'de PlayStation; yakalama kartı ve ekran yakalamada ekrandaki simgelerden anlaşılır."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

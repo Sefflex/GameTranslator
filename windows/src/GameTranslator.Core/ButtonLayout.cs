@@ -3,6 +3,7 @@
 namespace GameTranslator.Core;
 
 /// <summary>Ayardaki kumanda tuşları seçimi: Otomatik, PlayStation ya da Xbox.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ButtonLayout>))]
 public enum ButtonLayout
 {
     /// <summary>Görüntü kaynağından (Xbox / PS5) ya da ekrandaki simgelerin biçiminden anlaşılır.</summary>

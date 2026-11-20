@@ -32,6 +32,7 @@ public partial class SettingsWindow : Window
         Position.Value = settings.Style.BottomPercent;
         Placement.SelectedItem = Placement.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == settings.Style.Placement.ToString());
         ShowPlacement(settings.Style.Placement);
+        ButtonLayoutChoice.SelectedItem = ButtonLayoutChoice.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == settings.ButtonLayout.ToString());
         BackgroundOpacity.Value = settings.Style.Background;
         Bold.IsChecked = settings.Style.Bold;
         // Yalnız çeviri modeli olan diller listelenir; tek dil varsa seçim gösterilmez.
@@ -144,6 +145,13 @@ public partial class SettingsWindow : Window
         var placement = Enum.Parse<SubtitlePlacement>(tag);
         ShowPlacement(placement);
         Update(s => s with { Style = s.Style with { Placement = placement } });
+    }
+
+    private void OnButtonLayout(object sender, SelectionChangedEventArgs e)
+    {
+        if (ButtonLayoutChoice.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var layout = Enum.Parse<ButtonLayout>(tag);
+        Update(s => s with { ButtonLayout = layout });
     }
 
     /// <summary>Elle ayarlanan yükseklik yalnız sabit yerleşimde anlamlıdır.</summary>
