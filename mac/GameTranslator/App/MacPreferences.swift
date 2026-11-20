@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+import GameTranslatorCore
 import GTNative
 import Observation
 
@@ -51,6 +52,8 @@ final class MacPreferences {
     /// Türkçe dublaj (pocket-tts) açık mı ve ses nereden çıkacak.
     var dubbingEnabled: Bool { didSet { save() } }
     var dubbingOutputTV: Bool { didSet { save() } }
+    /// Dublajda karakterlere verilen sesler (yeni karakter ilk konuştuğunda atanır, kalıcıdır).
+    var dubbingCast: VoiceCast { didSet { save() } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -75,6 +78,7 @@ final class MacPreferences {
         }.map { Settings.from(["style": $0]).style } ?? StyleSettings()
         dubbingEnabled = bool("mac.dubbingEnabled", false)
         dubbingOutputTV = bool("mac.dubbingOutputTV", true)
+        dubbingCast = defaults.data(forKey: "mac.dubbingCast").flatMap { try? JSONDecoder().decode(VoiceCast.self, from: $0) } ?? VoiceCast()
     }
 
     private func save() {
@@ -98,5 +102,6 @@ final class MacPreferences {
         }
         defaults.set(dubbingEnabled, forKey: "mac.dubbingEnabled")
         defaults.set(dubbingOutputTV, forKey: "mac.dubbingOutputTV")
+        if let cast = try? JSONEncoder().encode(dubbingCast) { defaults.set(cast, forKey: "mac.dubbingCast") }
     }
 }
