@@ -521,11 +521,30 @@
     layout();
   }
 
+  // Katman modu (Android TV; CouchSubs #473): HDMI'yı uygulama değil TV'nin kendi giriş ekranı çizer ve resmi çoğu TV'de
+  // kenar taşmasıyla (overscan) %5'e kadar büyütür. İngilizce satırın yeri bilgisayarın gördüğü karedeki yeridir; ekranda
+  // daha geniş ve kenara doğru kaymış durur. Örtü kareye göre çizilince İngilizce satırdan dar kalıyor, yazı yanlardan
+  // görünüyordu. Katmanda kutu ekran ortasına göre büyütülür ve örtüye biraz ek pay verilir; uygulama içinde değişmez.
+  var OVERLAY_ZOOM = 1.05;
+  var OVERLAY_PAD = 0.01;
+
+  function isOverlay() {
+    return !!(document.body && document.body.classList && document.body.classList.contains('overlay'));
+  }
+
+  // Karedeki kutunun ekrandaki yeri: katmanda ekran ortasına göre büyütülmüş, uygulama içinde aynı.
+  function screenBox(box, overlay) {
+    if (!box || !overlay) return box;
+    function at(value) { return Math.max(0, Math.min(1, 0.5 + (value - 0.5) * OVERLAY_ZOOM)); }
+    return { left: at(box.left), top: at(box.top), right: at(box.right), bottom: at(box.bottom) };
+  }
+
   // Altyazıyı seçilen yerleşime göre konumlar. İngilizce altyazının yeri bilinmiyorsa sabit yükseklik kullanılır.
   function layout() {
     var el = $('subtitle');
     var cover = $('subtitle-cover');
-    var box = placement === 'fixed' ? null : currentBox;
+    var overlay = isOverlay();
+    var box = placement === 'fixed' || !currentBox ? null : screenBox(currentBox, overlay);
 
     el.style.left = '4%';
     el.style.right = '4%';
@@ -545,11 +564,11 @@
     if (mode === 'above' && box.top < 0.12) mode = 'below';
 
     if (mode === 'cover' && currentSource) {
-      fitToSource(el, cover, currentSource);
+      fitToSource(el, cover, screenBox(currentSource, overlay));
     } else if (mode === 'cover') {
       // İngilizce altyazının tam üstünü örten koyu zemin
-      var padX = 0.02; // Yatayda %2 pay
-      var padY = 0.015; // Dikeyde %1.5 pay
+      var padX = 0.02 + (overlay ? OVERLAY_PAD : 0); // Yatayda %2 pay (katmanda %3)
+      var padY = 0.015 + (overlay ? OVERLAY_PAD : 0); // Dikeyde %1.5 pay (katmanda %2.5)
       var cLeft = Math.max(0.01, box.left - padX);
       var cTop = Math.max(0.01, box.top - padY);
       var cRight = Math.min(0.99, box.right + padX);
@@ -590,7 +609,9 @@
   // boydur (ayarlardaki boyun 0,6–1,6 katı arasında). Böylece çeviri oyunun altyazısıyla aynı yerde, aynı satır
   // düzeninde ve hemen hemen aynı boyda durur; zemin tek parçadır. En küçük boyda da sığmıyorsa zemin yazıya göre büyür.
   function fitToSource(el, cover, box) {
-    var padX = 0.008, padY = 0.006;
+    // Katmanda örtüye ek pay (TV resmi hiç büyütmese de büyütülmüş kutu ile bu pay İngilizce satırı kaplar).
+    var extra = isOverlay() ? OVERLAY_PAD : 0;
+    var padX = 0.008 + extra, padY = 0.006 + extra;
     var left = Math.max(0, box.left - padX), right = Math.min(1, box.right + padX);
     var top = Math.max(0, box.top - padY), bottom = Math.min(1, box.bottom + padY);
     // Çok dar altyazıda (tek sözcük) çeviri en az bu kadar yer bulur.
