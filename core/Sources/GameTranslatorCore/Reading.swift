@@ -139,13 +139,15 @@ public enum ButtonPrompts {
     private static let buttons: Set<String> = [
         "R1", "R2", "R3", "L1", "L2", "L3", "OPTIONS", "TOUCHPAD",
         "✕", "×", "⨯", "✖", "○", "◯", "●", "□", "▢", "◻", "■", "△", "▲", "⨂",
+        // Xbox: yüz tuşları, omuz / tetik / çubuk tuşları, View ve Menu.
+        "Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "LS", "RS", "⧉", "☰",
     ]
     /// Simge yazı tanımada harfe dönüşebilir; yalnız ipucu kalıbında düğme sayılır.
     private static let lookalikes: Set<String> = ["X", "O"]
     private static let verbs: Set<String> = ["press", "hold", "tap", "push", "use", "mash", "release"]
     private static let brackets = CharacterSet(charactersIn: "()[]{}<>「」")
 
-    /// Görüntüden tanınan simgeler (Windows: ButtonIcons): yön tuşu, dokunmatik yüzey, harita işareti.
+    /// Görüntüden tanınan simgeler (Windows: ButtonIcons): yön tuşu (iki ailede de ↑ ↓ ← → ✜), dokunmatik yüzey, harita işareti.
     private static let iconGlyphs: Set<String> = ["↑", "↓", "←", "→", "✜", "▦", "◆"]
 
     /// Sözcük bir düğme simgesi ya da adı mı ("✕", "R2", "Ⓑ"); harfe dönüşmüş "O" / "X" de sayılır (Windows: ButtonPrompts.IsIcon).

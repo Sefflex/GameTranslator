@@ -129,9 +129,18 @@ public enum IconWords {
         // cümlenin ardındaki renkli ad (GTA 6: "Find" + pembe "Donnie", ad okunmamış) pembe □ sanılıyordu.
         let letters = tokens.filter { $0.count > 1 }.joined()
         let bar = letters.contains(where: \.isLetter) && letters == upper(letters)
-        if let last = tokens.last, !ButtonPrompts.isIcon(last), line.right + span < 1, bar || isVerb(last.trimBoth(".,:")),
-           let after = classifyStrict(TextBox(left: line.right + span * 0.1, top: line.top, right: line.right + span, bottom: line.bottom)) {
-            result = "\(result) \(after)"
+        // Büyük rozet (GTA 6 Xbox'ta büyük harfli adın yanındaki "LT" dairesi satırın ~1,8 katı, Starfield'ın "TALK  Ⓐ"
+        // dairesi ~2,5 katı ve biraz açıkta) dar alana sığmıyor: bulunamazsa üç kat yüksek, daha geniş alana bakılır.
+        if let last = tokens.last, !ButtonPrompts.isIcon(last), line.right + span < 1, bar || isVerb(last.trimBoth(".,:")) {
+            let grow = line.bottom - line.top
+            var after = classifyStrict(TextBox(left: line.right + span * 0.1, top: line.top, right: line.right + span, bottom: line.bottom))
+            if after == nil && line.right + span * 1.6 < 1 {
+                after = classifyStrict(TextBox(left: line.right + span * 0.1, top: line.top - grow, right: line.right + span * 1.6, bottom: line.bottom + grow))
+            }
+            if after == nil && line.right + span * 2.2 < 1 {
+                after = classifyStrict(TextBox(left: line.right + span * 0.5, top: line.top - grow, right: line.right + span * 2.2, bottom: line.bottom + grow))
+            }
+            if let after { result = "\(result) \(after)" }
         }
         return result == text ? text : normalizedIcons(result)
     }
@@ -151,7 +160,7 @@ public enum IconWords {
         if core.isEmpty { return word.count <= 3 }
         if core.count <= 2 && !core.contains(where: \.isLetterOrDigit) { return true }
         if core.count == 1, let c = core.first, c.isUppercase, c != "I", c != "A" { return true }
-        return ButtonPrompts.isIcon(core) && core.count <= 2 && !shoulders.contains(core)
+        return ButtonPrompts.isIcon(core) && core.count <= 2 && !shoulders.contains(core) && !ButtonTokens.xboxNames.contains(core)
     }
 
     // NSRegularExpression (ICU) desenleri: `\w` yerine `[\p{L}\p{N}_]`; Android ICU motorunun tanımadığı Unicode sınıf bayrağı (soru işareti ve U) kullanılmaz.
@@ -161,13 +170,77 @@ public enum IconWords {
         ("(?<![\\p{L}\\p{N}_])[\\(\\[]?([LR])([123])[\\)\\]](?=\\s|$)", "$1$2"),
         ("(?<![\\p{L}\\p{N}_])[\\(\\[]([LR])([123])(?=\\s|$)", "$1$2"),
         ("(?<![\\p{L}\\p{N}_])[\\(\\[]C([12])[\\)\\]]?(?=\\s|$)", "L$1"),
-        ("([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ])(?:\\s+\\1)+", "$1"),
-        ("(?<![\\p{L}\\p{N}_])([LR][123]|OPTIONS|TOUCHPAD)(?:\\s+\\1)+(?![\\p{L}\\p{N}_])", "$1"),
+        // Xbox'ın omuz ve tetik tuşları köşeli parantezle okunabilir ("[LT]", "(RB)").
+        ("(?<![\\p{L}\\p{N}_])[\\(\\[]([LR][BTS])[\\)\\]](?=\\s|$|[.,:])", "$1"),
+        ("([✕○△□↑↓←→✜▦◆●Ⓐ-Ⓩ⧉☰])(?:\\s+\\1)+", "$1"),
+        ("(?<![\\p{L}\\p{N}_])([LR][123]|[LR][BTS]|OPTIONS|TOUCHPAD)(?:\\s+\\1)+(?![\\p{L}\\p{N}_])", "$1"),
     ].map { (Patterns.make($0.0), $0.1) }
 
     /// Düğme adlarının yanlış okunmuş hallerini düzeltir ("(l2)" → "L2", "(C1" → "L1") ve yan yana yinelenen simgeyi
     /// teke indirir ("Hold ✕ ✕ to …": simge hem yazı içinden hem kenardan bulunabiliyor).
     public static func normalizedIcons(_ line: String) -> String {
         normalizers.reduce(line) { text, item in Patterns.replace(item.0, text, item.1) }
+    }
+
+    /// Sözcük tek başına bir Xbox yüz tuşu harfi mi ("A", "(B)", "[Y].", "X,"): harf, parantezli mi ve sondaki noktalama.
+    private static func xboxLetter(_ token: String) -> (letter: Character, bracketed: Bool, suffix: String)? {
+        var core = token
+        var suffix = ""
+        if let last = core.last, ".,:".contains(last) {
+            suffix = String(last)
+            core.removeLast()
+        }
+        let chars = Array(core)
+        let faces: Set<Character> = ["A", "B", "X", "Y"]
+        if chars.count == 1, faces.contains(chars[0]) { return (chars[0], false, suffix) }
+        if chars.count == 3, "([{<".contains(chars[0]), ")]}>".contains(chars[2]), faces.contains(chars[1]) { return (chars[1], true, suffix) }
+        return nil
+    }
+
+    /// Xbox oyununda yazı tanımanın harf olarak okuduğu yüz tuşları işarete çevrilir: "Press A to jump" → "Press Ⓐ to
+    /// jump", "(B) Back" → "Ⓑ Back", "Hold [X]" → "Hold Ⓧ". Yalnız tuşun yerinde: fiilden sonra ve ardından "to / or /
+    /// and" ya da satır sonu geliyorsa, parantezli harf tuş bağlamındaysa ya da satır harf ve bilinen bir komuttan
+    /// ibaretse ("A Talk", "TALK A"). Cümledeki "A" tanımlığı ("Use A Medkit", "A new day") değişmez. PlayStation'da
+    /// metne dokunulmaz (Windows: IconWords.WithXboxLetters, Android: IconWords.withXboxLetters).
+    public static func withXboxLetters(_ line: String, family: ButtonFamily) -> String {
+        if family != .xbox || line.isEmpty { return line }
+        var tokens = line.split(separator: " ").map(String.init)
+        let letters = tokens.filter { $0.count > 1 }.joined()
+        let shouting = letters.contains(where: \.isLetter) && letters == upper(letters)
+        var changed = false
+        func word(_ text: String?) -> String { (text ?? "").trimBoth(".,!?:;").lowercased() }
+        let joiners: Set<String> = ["or", "and", "+", "/"]
+        for i in tokens.indices {
+            guard let match = xboxLetter(tokens[i]), let face = ButtonTokens.xboxFace(match.letter) else { continue }
+            let previous = i > 0 ? tokens[i - 1] : nil
+            let next = i + 1 < tokens.count ? tokens[i + 1] : nil
+            let afterVerb = isVerb(word(previous)) &&
+                (next == nil || joiners.contains(word(next)) || word(next) == "to" || ButtonPrompts.isIcon(next!) || shouting)
+            // "A Talk", "B Back", "TALK A": harf ve bir komut (UiPrompts sözlüğü).
+            let rest = tokens.enumerated().filter { $0.offset != i }.map(\.element).joined(separator: " ").trimBoth(".,:")
+            let command = (i == 0 || i == tokens.count - 1) && (2...4).contains(tokens.count) && UiPrompts.isCommand(rest)
+            let chained = previous != nil && joiners.contains(word(previous)) && i >= 2 && isXboxGlyph(tokens[i - 2])
+            if match.bracketed ? (buttonContext(previous, next, shouting) || command) : (afterVerb || command || chained) {
+                tokens[i] = face + match.suffix
+                changed = true
+            }
+        }
+        // Parantezli omuz tuşu ("(LT)") her durumda düzeltilir.
+        return normalizedIcons(changed ? tokens.joined(separator: " ") : line)
+    }
+
+    private static func isXboxGlyph(_ token: String) -> Bool { ButtonTokens.familyOf(token.trimEnd(".,:")) == .xbox }
+
+    /// Yazı tanımanın düz okuduğu tuş adları da kararı besler: ipucu satırındaki "LT", "RB" Xbox'ı, "R2", "L1", "OPTIONS"
+    /// PlayStation'ı gösterir. Yalnız tuş çubuğu ya da "Hold LT to aim" gibi ipucu satırına bakılır.
+    public static func observe(_ line: String, vote: ButtonLayoutVote) {
+        if vote.setting != .auto || !ButtonPrompts.isPrompt(line) { return }
+        for raw in line.split(separator: " ") {
+            switch String(raw).trimBoth("()[].,:") {
+            case "LT", "RT", "LB", "RB", "LS", "RS": vote.add(.xbox)
+            case "L1", "L2", "R1", "R2", "OPTIONS", "TOUCHPAD": vote.add(.playstation)
+            default: break
+            }
+        }
     }
 }
