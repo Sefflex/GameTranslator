@@ -206,23 +206,31 @@ final class FreeTranslator: TextTranslating, @unchecked Sendable {
 
 /// Apple'ın cihaz üstü çevirisi. Dil modeli yüklü değilse çeviremez (nil) ve çağıran Google'a düşer; modeli indirmek
 /// Ayarlar > Uygulamalar > Çeviri'den ya da ilk kullanımda sistemin sorusuyla olur.
-final class AppleTranslator: TextTranslating, @unchecked Sendable {
+public final class AppleTranslator: TextTranslating, @unchecked Sendable {
     private let source: String
     private let target: String
     private let lock = NSLock()
     private var state: Any?
     private var unavailable = false
+    private var installedState: Bool?
 
     init(source: String, target: String) {
         self.source = source
         self.target = target
     }
 
-    func translate(_ text: String) async -> String? {
+    /// iOS 18–25'te çeviri oturumu yalnız SwiftUI'nin `.translationTask`'ından alınır; Runner'daki görünmez görünüm bu
+    /// kancayı kurar: (metin, kaynak dil, hedef dil) → çeviri (çeviremezse nil).
+    nonisolated(unsafe) public static var hosted: ((String, String, String) async -> String?)?
+
+    public func translate(_ text: String) async -> String? {
         #if canImport(Translation)
         if #available(iOS 26.0, macOS 26.0, *) {
             guard let session = await session() else { return nil }
             return try? await session.translate(text).targetText
+        }
+        if #available(iOS 18.0, macOS 15.0, *), let hosted = Self.hosted, await installed() {
+            return await hosted(text, source, target)
         }
         #endif
         return nil
@@ -232,9 +240,25 @@ final class AppleTranslator: TextTranslating, @unchecked Sendable {
     func prepare() async -> Bool {
         #if canImport(Translation)
         if #available(iOS 26.0, macOS 26.0, *) { return await session() != nil }
+        if #available(iOS 18.0, macOS 15.0, *) {
+            guard Self.hosted != nil else { return false }
+            return await installed()
+        }
         #endif
         return false
     }
+
+    #if canImport(Translation)
+    /// Dil modeli cihazda yüklü mü (yüklü değilse çeviri sistemin indirme sorusunu açmasın diye denenmez).
+    @available(iOS 18.0, macOS 15.0, *)
+    private func installed() async -> Bool {
+        if let known = lock.withLock({ installedState }) { return known }
+        let status = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+        let value = status == .installed
+        lock.withLock { installedState = value }
+        return value
+    }
+    #endif
 
     #if canImport(Translation)
     @available(iOS 26.0, macOS 26.0, *)

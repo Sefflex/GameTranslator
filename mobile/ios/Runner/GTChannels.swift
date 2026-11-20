@@ -2,7 +2,11 @@
 
 import Flutter
 import GTNative
+import SwiftUI
 import UIKit
+#if canImport(Translation)
+import Translation
+#endif
 
 /// Flutter arayüzü ile yerel motor (GTNative.Engine) arasındaki köprü; Android'deki MainActivity.kt ile aynı kanallar,
 /// yöntemler ve dönüş biçimleri: "gt/bridge" yöntem kanalı, "gt/events" durum akışı, "gt/subtitles" altyazı olayları,
@@ -234,4 +238,103 @@ private final class SubtitleStream: NSObject, FlutterStreamHandler {
 private final class SilentStream: NSObject, FlutterStreamHandler {
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? { nil }
     func onCancel(withArguments arguments: Any?) -> FlutterError? { nil }
+}
+
+// MARK: - Apple Çeviri (iOS 18–25)
+
+/// iOS 18–25'te Apple'ın çeviri oturumu yalnız bir SwiftUI görünümünün `.translationTask`'ından alınır. Pencereye
+/// eklenen 1 noktalık görünmez görünüm oturumu açık tutar; GTNative istekleri buraya gönderir (iOS 26'da gerekmez:
+/// oturum doğrudan kurulur).
+@available(iOS 18.0, *)
+final class TranslationBridge: ObservableObject, @unchecked Sendable {
+    static let shared = TranslationBridge()
+
+    struct Request {
+        let text: String
+        let reply: CheckedContinuation<String?, Never>
+    }
+
+    @Published var configuration: TranslationSession.Configuration?
+    private var pair = ""
+    private let lock = NSLock()
+    private var pending: [Request] = []
+    private var signal: AsyncStream<Void>.Continuation?
+    let wakeups: AsyncStream<Void>
+
+    private init() {
+        var continuation: AsyncStream<Void>.Continuation!
+        wakeups = AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation = $0 }
+        signal = continuation
+    }
+
+    /// Kaynak → hedef çevirisi; oturum 8 sn'de yanıt vermezse nil.
+    func translate(_ text: String, source: String, target: String) async -> String? {
+        let key = source + ">" + target
+        await MainActor.run {
+            if pair != key {
+                pair = key
+                configuration = TranslationSession.Configuration(source: Locale.Language(identifier: source),
+                                                                 target: Locale.Language(identifier: target))
+            }
+        }
+        return await withTaskGroup(of: String?.self) { group in
+            group.addTask {
+                await withCheckedContinuation { reply in
+                    self.lock.withLock { self.pending.append(Request(text: text, reply: reply)) }
+                    self.signal?.yield()
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(8))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// Görünümün `translationTask`'ında çalışır: bekleyen istekleri oturumla çevirir.
+    func serve(_ session: TranslationSession) async {
+        for await _ in wakeups {
+            while let request = lock.withLock({ pending.isEmpty ? nil : pending.removeFirst() }) {
+                let result = try? await session.translate(request.text)
+                request.reply.resume(returning: result?.targetText)
+            }
+            if Task.isCancelled { return }
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct TranslationHostView: View {
+    @ObservedObject var bridge = TranslationBridge.shared
+
+    var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .translationTask(bridge.configuration) { session in await bridge.serve(session) }
+    }
+}
+
+enum TranslationHost {
+    /// Görünmez çeviri görünümünü pencereye ekler ve GTNative'in kancasını kurar (iOS 18–25).
+    static func install(in window: UIWindow?) {
+        guard #available(iOS 18.0, *), !isNewSystem, let root = window?.rootViewController else { return }
+        let host = UIHostingController(rootView: TranslationHostView())
+        host.view.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+        host.view.isUserInteractionEnabled = false
+        host.view.backgroundColor = .clear
+        root.addChild(host)
+        root.view.addSubview(host.view)
+        host.didMove(toParent: root)
+        AppleTranslator.hosted = { text, source, target in
+            await TranslationBridge.shared.translate(text, source: source, target: target)
+        }
+    }
+
+    private static var isNewSystem: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
 }
