@@ -25,7 +25,6 @@ android {
     ndkVersion = flutter.ndkVersion
 
     // Tarayıcı/OBS altyazı sayfası bütün platformlarda aynı dosyadır.
-    sourceSets["main"].assets.srcDir("../../../core/Sources/GameTranslatorCore/Resources")
     // Oyun paketleri bilgisayar uygulamasıyla aynı dosyalardır (windows/.../Resources/packs); depoda iki kez durmasınlar
     // diye derlemede assets/packs altına kopyalanır (bkz. copyGamePacks).
     sourceSets["main"].assets.srcDir(gamePackAssets)
@@ -133,6 +132,9 @@ tasks.named("preBuild") { dependsOn(copyGamePacks) }
 val copySecondScreen by tasks.registering(Copy::class) {
     from(secondScreenPage)
     from(subtitleFont)
+    // Tarayıcı/OBS altyazı sayfası bütün platformlarda aynı dosyadır (Swift paketindeki kopya); paketin öteki
+    // kaynakları (sözcük listesi, font) burada ayrıca kopyalandığı için klasörün tamamı alınmaz.
+    from(rootProject.file("../../core/Sources/GameTranslatorCore/Resources/obs-overlay.html"))
     into(secondScreenAssets)
     doFirst { check(secondScreenPage.isFile) { "İkinci ekran sayfası bulunamadı: $secondScreenPage" } }
 }
