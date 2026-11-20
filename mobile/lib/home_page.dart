@@ -56,6 +56,10 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   /// TV uygulamasının yeni sürümü telefonda hazırsa (kurulu, yeni); ana ekranda güncelleme önerilir.
   (String, String)? tvUpdate;
 
+  /// Kullanıcı "sonra" dediyse bu açılışta öneri gösterilmez. TV'deki sürümü telefon yalnız kendi kurduğunda bilir:
+  /// TV başka yerden (bilgisayardan) güncellendiyse kayıt eski kalır, öneri yersiz olabilir.
+  bool tvUpdateDismissed = false;
+
   Future<void> checkTvUpdate() async {
     final update = await tvUpdateAvailable();
     if (mounted) setState(() => tvUpdate = update);
@@ -273,7 +277,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           const SizedBox(height: 10),
           const Center(child: Pill(text: 'Xbox · Beta', color: Tokens.warning)),
         ],
-        if (tvUpdate case (final installed, final bundled)) ...[
+        if (tvUpdate case (final installed, final bundled) when !tvUpdateDismissed) ...[
           const SizedBox(height: 18),
           Group(
             inset: 60,
@@ -283,7 +287,14 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                 iconColor: Tokens.warning,
                 title: t('home.tv_update.title'),
                 subtitle: t('home.tv_update.subtitle', [installed, bundled]),
-                chevron: true,
+                trailing: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => tvUpdateDismissed = true),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(CupertinoIcons.xmark_circle_fill, size: 22, color: Tokens.textSecondary),
+                  ),
+                ),
                 onTap: openTvInstall,
               ),
             ],

@@ -223,7 +223,7 @@ const Map<String, String> trStrings = {
   'intro.needs.wifi.title': 'Aynı Wi-Fi ağı',
   'intro.needs.wifi.text': 'Telefon, PS5 ve TV aynı ev ağına bağlı olmalı.',
   'home.tv_update.title': "TV uygulamasını güncelle",
-  'home.tv_update.subtitle': "TV'de {0} kurulu, yenisi hazır: {1}. Yeni görünüm ayarları için gerekli.",
+  'home.tv_update.subtitle': "Telefondan son kurulan: {0}, yenisi hazır: {1}. Yeni görünüm ayarları için gerekli.",
   'home.tab.translate': 'Çeviri',
   'home.tab.guide': 'Rehber',
   'home.tab.settings': 'Ayarlar',

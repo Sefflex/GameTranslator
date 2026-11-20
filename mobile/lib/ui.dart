@@ -182,6 +182,8 @@ class LargeTitleList extends StatelessWidget {
                 children: [
                   // Başlık yanındaki düğmeler yüzünden dar ekranda iki satıra bölünmesin: sığmazsa küçülür.
                   Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: Txt.largeTitle, maxLines: 1))),
+                  // Başlık düğmelere yapışmasın (dar ekranda başlık küçülür, düğmenin altına girmez).
+                  if (trailing != null) const SizedBox(width: 12),
                   ?trailing,
                 ],
               ),

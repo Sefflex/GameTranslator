@@ -224,7 +224,7 @@ const Map<String, String> enStrings = {
   'intro.needs.wifi.title': 'The same Wi-Fi network',
   'intro.needs.wifi.text': 'Your phone, PS5 and TV must be on the same home network.',
   'home.tv_update.title': "Update the TV app",
-  'home.tv_update.subtitle': "The TV has {0}; {1} is ready. Needed for the new appearance options.",
+  'home.tv_update.subtitle': "Last installed from this phone: {0}; {1} is ready. Needed for the new appearance options.",
   'home.tab.translate': 'Translate',
   'home.tab.guide': 'Guide',
   'home.tab.settings': 'Settings',
