@@ -353,6 +353,7 @@ private final class Once: @unchecked Sendable {
     }
 }
 
+#if os(macOS)
 /// Komutları `Process` ile çalıştırır.
 public struct ProcessRunner: CommandRunning {
     public init() {}
@@ -373,3 +374,4 @@ public struct ProcessRunner: CommandRunning {
         }.value
     }
 }
+#endif
