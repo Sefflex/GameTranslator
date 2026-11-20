@@ -96,6 +96,9 @@ public final class Engine: @unchecked Sendable {
     private let packLock = NSLock()
     private var packs: GamePackLibrary?
     private var packStore: PackStore?
+    /// Paketler açıldı mı (açılış ve sunucudan inen paketlerle yeniden yükleme sürerken false). Hazır değilken paket
+    /// aranmaz, satır doğrudan çeviri motoruna gider: paketlerin açılması (zayıf telefonda saniyeler) çeviriyi bekletmesin.
+    private var packsReady = false
     private var packRefreshing = false
 
     private var historyStore: PhoneHistory?
@@ -461,18 +464,20 @@ public final class Engine: @unchecked Sendable {
         let regionLibrary = s.packsEnabled && turkishExtras ? packLibrary() : nil
         regionPackLookup = !turkishExtras ? nil : { text in
             if let prompt = UiPrompts.translate(text) { return PackMatch(prompt) }
-            guard let library = regionLibrary, library.gameKnown else { return nil }
+            guard let library = regionLibrary, self.isPacksReady(), library.gameKnown else { return nil }
             return PackTranslation.match(library, text)
         }
         if s.packsEnabled && turkishExtras, let library = packLibrary() {
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 let started = Date()
                 let infos = library.infos
+                self?.stateLock.withLock { self?.packsReady = true }
                 self?.log(2, "oyun paketleri: \(infos.count) paket, \(infos.reduce(0) { $0 + $1.entries }) satır (\(Int(Date().timeIntervalSince(started) * 1000)) ms)")
                 self?.applyDetectedGame(library)
             }
             let gate = PackGate()
-            built.packLookup = { text in
+            built.packLookup = { [weak self] text in
+                guard self?.isPacksReady() == true else { return nil }
                 let match = PackTranslation.match(library, text)
                 return library.gameKnown ? match : gate.filter(text, match)
             }
@@ -558,7 +563,10 @@ public final class Engine: @unchecked Sendable {
                 let result = try store.refresh()
                 if !result.skipped { self.log(2, "paket sunucusu: \(result.downloaded.count) indirildi, \(result.removed.count) kaldırıldı") }
                 if !result.downloaded.isEmpty || !result.removed.isEmpty, let library = self.packLock.withLock({ self.packs }) {
+                    self.stateLock.withLock { self.packsReady = false }
                     library.reload()
+                    _ = library.infos
+                    self.stateLock.withLock { self.packsReady = true }
                 }
             } catch {
                 self.log(1, "paket sunucusuna ulaşılamadı: \(error)")
@@ -570,6 +578,8 @@ public final class Engine: @unchecked Sendable {
     private func applyDetectedGame(_ library: GamePackLibrary) {
         library.detected = settings.packsEnabled ? library.findByGameName(ps5Game?.name) : nil
     }
+
+    private func isPacksReady() -> Bool { stateLock.withLock { packsReady } }
 
     // MARK: - PS5'te çalışan oyun
 
@@ -797,7 +807,8 @@ public final class Engine: @unchecked Sendable {
 
     /// Şerit öğrenilene kadar okunan alan: ekranın alt yarısına yakın, kenarlar hariç.
     static let autoStart = Region(top: 0.55, bottom: 0.98, left: 0.08, right: 0.92)
-    static let findEvery: TimeInterval = 2
+    /// Şerit öğrenildikten sonra tam kare 5 sn'de bir okunur (Android ile aynı; 2 sn zayıf telefonda okumayı yavaşlatıyordu).
+    static let findEvery: TimeInterval = 5
     static let learnEvery: TimeInterval = 1
     /// Tam kare okuması bu genişlikten büyükse küçültülür.
     static let findMaxWidth = 1280
