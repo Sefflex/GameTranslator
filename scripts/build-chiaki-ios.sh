@@ -8,7 +8,9 @@
 # Homebrew'un hazır kütüphaneleri macOS içindir; iOS için OpenSSL, json-c, libevent ve miniupnpc kaynaktan derlenir.
 # curl, nanopb, jerasure ve gf-complete chiaki-ng'nin alt modüllerinden gelir.
 #
-# Gerekenler: Xcode, Homebrew ile cmake ninja protobuf (protoc). İnternet (kaynak arşivleri).
+# Gerekenler: Xcode, Homebrew ile cmake ninja protobuf (protoc) pkgconf. İnternet (kaynak arşivleri).
+# chiaki-ng sürümü: v1.10.0 (0c4a45df). Sonraki commit 729359fc macOS hedefini derleyen makinenin sürümüne sabitliyor;
+# iOS dilimleri de o sürümü (26.0) hedefliyordu. Windows/Android derlemesi daha yeni ağaçla (43728af2) çalışır.
 # Ayarlar: CHIAKI_SRC (chiaki-ng ağacı; varsayılan third-party/chiaki-ng), JOBS (paralel iş, varsayılan 4),
 #          SLICES ("iphoneos iphonesimulator").
 set -e

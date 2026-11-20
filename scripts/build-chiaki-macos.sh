@@ -9,7 +9,9 @@
 # libevent ve miniupnpc kaynaktan, en eski desteklenen macOS'u hedefleyerek her mimari için ayrı derlenir.
 # curl, nanopb, jerasure ve gf-complete chiaki-ng'nin alt modüllerinden gelir.
 #
-# Gerekenler: Xcode, Homebrew ile cmake ninja. İnternet (kaynak arşivleri ve Python protobuf paketi).
+# Gerekenler: Xcode, Homebrew ile cmake ninja pkgconf. İnternet (kaynak arşivleri ve Python protobuf paketi).
+# chiaki-ng sürümü: v1.10.0 (0c4a45df). Sonraki commit 729359fc macOS hedefini derleyen makinenin sürümüne sabitliyor;
+# iOS dilimleri de o sürümü (26.0) hedefliyordu. Windows/Android derlemesi daha yeni ağaçla (43728af2) çalışır.
 # Ayarlar: CHIAKI_SRC (chiaki-ng ağacı; varsayılan third-party/chiaki-ng), JOBS (paralel iş, varsayılan 4),
 #          MAC_ARCHS ("arm64 x86_64").
 set -e
