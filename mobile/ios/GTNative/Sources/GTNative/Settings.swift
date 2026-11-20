@@ -49,6 +49,9 @@ public struct Settings: Equatable, Sendable {
     public var uiLanguage = UiText.auto
     public var sharePool = true
     public var autoRegion = true
+    /// Ek alanlarda tanınan tuş simgelerinin kumandası: "auto" (Xbox kaynağında Xbox, PS5'te PlayStation),
+    /// "playstation" ya da "xbox" (Android: Settings.buttonLayout).
+    public var buttonLayout = "auto"
     /// Sürekli okunan ek alan yuvaları (çekirdeğin ExtraSlots'u; JSON biçimi Android'deki `extraAreas` ile aynı).
     public var extraAreas = ExtraSlots()
 
@@ -80,6 +83,7 @@ public struct Settings: Equatable, Sendable {
             "uiLanguage": uiLanguage,
             "sharePool": sharePool,
             "autoRegion": autoRegion,
+            "buttonLayout": buttonLayout,
             "extraAreas": extraAreas.json(),
             "style": style.json,
         ]
@@ -108,6 +112,8 @@ public struct Settings: Equatable, Sendable {
         settings.sharePool = JSONValue.bool(json["sharePool"]) ?? true
         // Kayıtlı ayarlarda alan yoksa kullanıcı bölgeyi elle seçmişti: bölgesi değişmesin.
         settings.autoRegion = JSONValue.bool(json["autoRegion"]) ?? false
+        let layout = (JSONValue.string(json["buttonLayout"]) ?? "auto").lowercased()
+        settings.buttonLayout = ["auto", "playstation", "xbox"].contains(layout) ? layout : "auto"
         settings.style = StyleSettings.from(json["style"] as? [String: Any])
         return settings
     }
