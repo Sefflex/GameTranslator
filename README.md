@@ -62,24 +62,32 @@ Aşağıdaki adımları takip ederek 2 dakika içinde oyunu Türkçe altyazıyla
 
 ---
 
-### 1. 🍏 Mac (macOS Kurulumu - Apple Silicon M1 / M2 / M3 / M4)
-> Apple Silicon Neural Engine NPU çipini ve Vision OCR donanımını kullanarak **0 ms gecikmeyle** çevrimdışı çalışır.  
-> 💡 **Hızlı İndirme:** [GitLab Sürümler (Releases)](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.0.0) sayfasından hazır imzalı **`GameTranslator-macOS-v1.0.0.zip`** dosyasını doğrudan indirebilirsiniz.
+### 1. 🍏 Mac (macOS Kurulumu - Apple Silicon, macOS 26 ve üstü)
+> Yerel SwiftUI uygulamasıdır. PS5 Remote Play bağlantısı, PS5 eşleştirmesi, Vision OCR, çeviri, TV sunucusu ve TV
+> kurulumu uygulamanın içindedir. **Node.js, Chiaki veya başka bir program kurmanız gerekmez.**
+> 💡 **İndirme:** [GitLab Sürümler (Releases)](https://gitlab.com/sefflex/GameTranslator/-/releases) sayfasındaki son sürümden **`GameTranslator-macos.dmg`** dosyasını indirin.
 
-#### 🟢 Yöntem A: Hazır Paketi İndirin ve Uygulamalar'a Taşıyın (En Hızlı & Önerilen)
-1. **Releases'ten İndirin:** [GitLab Releases](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.0.0) sayfasından **`GameTranslator-macOS-v1.0.0.zip`** dosyasını indirin.
-2. **Uygulamalar Klasörüne Taşıyın:** İnen ZIP dosyasına çift tıklayarak açın. Çıkan **`GameTranslator.app`** dosyasını Mac'inizin **Uygulamalar (`/Applications`)** klasörüne sürükleyin.
-3. **Çift Tıklayıp Başlatın:** Uygulama doğrudan açılır; 5 adımlı yerel kurulum sihirbazı sizi karşılar ve her şeyi otomatik ayarlar!
-4. **⚠️ Mac Güvenlik İpuçları (İlk Kez Açarken):**
-   * **"Geliştirici doğrulanamadı" uyarısı çıkarsa:**  
-     Dosyaya **sağ tıklayın** (veya Control tuşuna basarak tıklayın) ➔ **`Aç`** deyin ve çıkan pencerede tekrar **`Aç`** butonuna basın. (Veya Terminal'de `xattr -cr /Applications/GameTranslator.app` yazmanız yeterlidir).
-   * **Ekran Kaydı İzni (Altyazıyı Okumak İçin Şart):**  
-     Mac'inizde **`Sistem Ayarları` ➔ `Gizlilik ve Güvenlik` ➔ `Ekran ve Sistem Sesi Kaydı`** bölümünden **`GameTranslator`** anahtarına onay verin.
+#### 🟢 Kurulum
+1. **DMG'yi açın:** İnen `GameTranslator-macos.dmg` dosyasına çift tıklayın.
+2. **Uygulamalar'a sürükleyin:** Açılan pencerede **`GameTranslator`** simgesini yanındaki **`Applications`** (Uygulamalar) klasörüne sürükleyin.
+3. **Başlatın:** Uygulamalar klasöründen GameTranslator'ı açın. Uygulama Developer ID ile imzalı ve Apple onaylıdır (notarized); "geliştirici doğrulanamadı" uyarısı çıkmaz.
+4. **İzinler:**
+   * **Yerel Ağ:** PS5'i ve TV'yi bulmak için ilk açılışta sorulan yerel ağ iznine **İzin Ver** deyin.
+   * **Ekran Kaydı (yalnız Masaüstü / OBS kaynağında):** `Sistem Ayarları` ➔ `Gizlilik ve Güvenlik` ➔ `Ekran ve Sistem Sesi Kaydı` bölümünden **GameTranslator**'ı açın.
+5. **Güncellemeler:** Uygulama yeni sürümleri kendisi bulur ve kurar (Sparkle). Elle denetlemek için menüden **Güncellemeleri Denetle**.
 
-#### 🛠️ Yöntem B: Kaynak Koddan Tek Tıkla Otomatik Başlatma (`GameTranslator.command`)
-Eğer kaynak kodları ZIP veya `git clone` ile indirdiyseniz:
-1. Klasörün içindeki **`GameTranslator.command`** dosyasına çift tıklayın.
-2. Sistem uygulamanın henüz derlenmediğini otomatik anlar, Apple Developer sertifikanızla imzalar, `/Applications/GameTranslator.app` olarak kurar ve arayüzü başlatır.
+#### 🎮 PS5 eşleştirmesi (uygulamanın içinde)
+1. PS5'te `Ayarlar` ➔ `Sistem` ➔ `Uzaktan Oynatma` ➔ **Cihaz Eşleştir**'i açın; ekranda 8 haneli kod görünür.
+2. GameTranslator'da PS5 bölümünde konsolu seçin (yerel ağda kendiliğinden bulunur), PS5'te oturum açık olan kullanıcının PSN hesabıyla giriş yapın ve kodu girin.
+3. Eşleştirme bir kez yapılır; sonraki açılışlarda uygulama konsola kendisi bağlanır.
+
+#### 🛠️ Kaynak koddan derleme (geliştiriciler)
+Gerekenler: Xcode 26 ve üstü, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). libchiaki bir kez `scripts/build-chiaki-macos.sh` ile derlenir (`third-party/build/CChiaki.xcframework`).
+```bash
+cd mac && xcodegen generate
+xcodebuild -project GameTranslator.xcodeproj -scheme GameTranslator -configuration Release -destination 'platform=macOS' build
+```
+İmzalı, Apple onaylı DMG ve Sparkle appcast'i için: [`docs/mac-yayin.md`](docs/mac-yayin.md).
 
 ---
 
@@ -196,10 +204,11 @@ GameTranslator, fan çeviri gruplarının veya topluluk üyelerinin hazırladı�
 ```text
 GameTranslate/
 ├── mac/                            # 🍏 macOS Yerel Uygulaması (SwiftUI, Apple Vision OCR, NPU)
-│   ├── NativeApp.swift             # Ana masaüstü arayüzü & altyazı motoru
-│   ├── build.sh                    # Tek komutla Apple Developer imzalı derleme aracı
-│   ├── project.yml                 # XcodeGen proje dosyası
-│   └── GameTranslator/             # Varlıklar, ikonlar ve Info.plist
+│   ├── project.yml                 # XcodeGen proje dosyası (GTNative motoru, Sparkle)
+│   ├── GameTranslator/             # Uygulama kaynakları, varlıklar ve Info.plist
+│   └── GameTranslatorTests/        # Birim testleri
+│
+├── mobile/ios/GTNative/            # 📦 Ortak yerel motor (PS5/Xbox oturumu, okuma, çeviri, TV sunucusu ve kurulumu; iPhone ve Mac)
 │
 ├── patches/                        # 🎮 Topluluk Oyun Yamaları Deposu (0ms Hazır Türkçe Altyazılar)
 │   ├── README.md                   # Yama ekleme ve katkı rehberi
@@ -225,7 +234,6 @@ GameTranslate/
 ├── design/                         # 🎨 Vektör logolar, AppIcon ve tasarım bileşenleri
 ├── scripts/                        # 🛠️ TV paketleme ve derleme otomasyon araçları
 │
-├── GameTranslator.command          # 🚀 Mac tek tıkla başlatıcı
 ├── GameTranslator.bat              # 🚀 Windows tek tıkla başlatıcı
 ├── README.md                       # Açık kaynak proje dokümantasyonu
 └── LICENSE                         # AGPL-3.0 Açık Kaynak Lisansı
@@ -237,7 +245,10 @@ GameTranslate/
 
 ```bash
 # 🍏 macOS Uygulamasını Derleme (Apple Silicon):
-bash mac/build.sh
+cd mac && xcodegen generate && xcodebuild -project GameTranslator.xcodeproj -scheme GameTranslator -configuration Release -destination 'platform=macOS' build
+
+# 🍏 İmzalı + Apple onaylı DMG ve appcast (docs/mac-yayin.md):
+./scripts/package-mac.sh
 
 # 🪟 Windows Projesini Derleme ve Çalıştırma:
 dotnet run --project windows/src/GameTranslator.App/GameTranslator.App.csproj

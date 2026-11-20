@@ -23,7 +23,7 @@ Arayüz kodu LG ile ortaktır (`tv-webos/`). Samsung'a özgü olanlar `tv-tizen/
 
 Samsung'da paket, TV'nin DUID'ini içeren distributor sertifikasıyla imzalanır. Bu yüzden tek bir paketi herkesin
 TV'sine kurmak mümkün değildir. Mac ve Windows uygulamaları bunu kullanıcının yerine yapar
-(`windows/src/GameTranslator.TvInstall/Samsung/`; Mac'te aynı kod gömülü `gametranslator-tv-helper` ile çalışır):
+(`windows/src/GameTranslator.TvInstall/Samsung/`; Mac'te aynı akış GTNative'in Swift kopyasıyla, `mobile/ios/GTNative/Sources/GTNative/TV/` içinde çalışır):
 
 1. sdb (26101) ile TV'ye bağlanır, `0 getduid` ile DUID'i okur.
 2. Bu TV için geçerli sertifika yoksa Samsung'un SignInGate sayfasını tarayıcıda açar; jeton `localhost:4794`'e POST
