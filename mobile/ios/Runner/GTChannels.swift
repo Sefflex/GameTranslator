@@ -110,14 +110,28 @@ final class GTChannels: NSObject {
             if let scale = args?["scale"] as? Double { store.screenScale = scale }
             if let previous = args?["previous"] as? Bool { store.screenPrevious = previous }
             result(nil)
-        // "Bilgisayarın altyazısını göster" (başka GameTranslator'ı bulup köprü açmak) iPhone'da henüz yok.
+        // "Bilgisayarın altyazısını göster": ağdaki GameTranslator'ı bulur, sayfasını telefondaki köprüden açar.
         case "findDisplayServer":
-            result(["found": false, "wifi": Engine.localAddress() != nil])
+            DispatchQueue.global(qos: .userInitiated).async { [engine] in
+                let found = engine.findDisplayServer()
+                DispatchQueue.main.async { result(found) }
+            }
         case "probeDisplayServer":
-            result(["valid": false, "found": false])
+            let text = call.arguments as? String ?? ""
+            DispatchQueue.global(qos: .userInitiated).async { [engine] in
+                let found = engine.probeDisplayServer(text)
+                DispatchQueue.main.async { result(found) }
+            }
         case "openDisplayRelay":
-            result(FlutterError(code: "relay", message: "Köprü açılamadı", details: nil))
+            let host = args?["host"] as? String ?? "", port = args?["port"] as? Int ?? ServerAddress.defaultPort
+            DispatchQueue.global(qos: .userInitiated).async { [engine] in
+                let local = try? engine.openDisplayRelay(host: host, port: port)
+                DispatchQueue.main.async {
+                    result(local ?? FlutterError(code: "relay", message: "Köprü açılamadı", details: nil))
+                }
+            }
         case "closeDisplayRelay":
+            engine.closeDisplayRelay()
             result(nil)
         case "setConsoleKind":
             store.consoleKind = call.arguments as? String ?? Store.kindPS5

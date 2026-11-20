@@ -256,6 +256,9 @@ public final class StreamSession: @unchecked Sendable {
     public var onState: ((SessionState) -> Void)?
     /// PS5 ağda yeni bir adreste bulununca (oturum kuyruğunda) çağrılır; yeni adres kaydedilmelidir.
     public var onConsoleMoved: ((RegisteredConsole) -> Void)?
+    /// PS5 dinlenme modundaysa uyandırılsın mı (varsayılan evet). Kapalıysa oturum `.consoleAsleep` ile düşer ve
+    /// PS5 açılınca yeniden denenir. `start`'tan önce ayarlanır.
+    public var autoWake = true
 
     /// Yalnız `queue` üzerinde değişir (PS5'in adresi değişirse; Windows'taki gibi).
     private var console: RegisteredConsole
@@ -352,6 +355,10 @@ public final class StreamSession: @unchecked Sendable {
             RemotePlayLog.write("PS5 oturumu: \(info.name) \(info.host) \(info.isAwake ? "uyanık" : "dinlenmede, uyandırılıyor")")
         } else {
             RemotePlayLog.write("PS5 oturumu: \(console.host) aramaya yanıt vermedi, yine de bağlanılıyor")
+        }
+        if let info, !info.isAwake, !autoWake {
+            RemotePlayLog.write("PS5 dinlenmede; uyandırma kapalı")
+            return scheduleReconnect(current, reason: .consoleAsleep)
         }
         if let info, !info.isAwake {
             do { try Console.wake(console) } catch { RemotePlayLog.write("PS5 uyandırılamadı: \(error)") }
