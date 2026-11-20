@@ -73,6 +73,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: GameTranslator finds your PS5 and TV on the local network to send translated subtitles.
+        NSCameraUsageDescription: GameTranslator reads the picture from your capture card to translate the game's subtitles.
         NSHumanReadableCopyright: AGPL-3.0. Uses chiaki-ng (AGPL-3.0).
         SUFeedURL: https://github.com/Sefflex/GameTranslate/releases/latest/download/appcast.xml
         SUPublicEDKey: GRsdOlnDQSm2yPnUTF/VoD/0202u2J0GPmJ8CCzVdfc=
