@@ -202,6 +202,29 @@ final class GTChannels: NSObject {
             result(nil)
         case "xboxSignOut":
             Task { await XboxAccount.shared.signOut(); await MainActor.run { result(nil) } }
+        #if DEBUG
+        // Yalnız hata ayıklama: eşleştirme, ayarlar ve geçmiş tek çağrıda (mağaza görselleri ve uçtan uca denemeler).
+        case "debugImport":
+            let json = args ?? [:]
+            if let key = (json["registKey"] as? String).flatMap(Store.decode), key.count == 16,
+               let morning = (json["morning"] as? String).flatMap(Store.decode), morning.count == 16,
+               let account = (json["accountId"] as? String).flatMap(Store.decode), account.count == 8,
+               let host = json["host"] as? String {
+                store.accountId = account
+                store.console = RegisteredConsole(host: host, name: json["name"] as? String ?? "PS5", registKey: key, morning: morning)
+            }
+            if let seen = json["introSeen"] as? Bool { store.introSeen = seen }
+            if let text = json["settings"] as? String, let settings = Settings.from(text: text) {
+                store.settings = settings
+                engine.applySettings()
+            }
+            if let history = json["history"] as? [[String: Any]] {
+                engine.debugSeedHistory(history.map { ($0["source"] as? String ?? "", $0["translation"] as? String ?? "", $0["fromPack"] as? Bool ?? false) })
+            }
+            if let phase = json["phase"] as? String { engine.debugPhase(phase) }
+            if let line = json["subtitle"] as? String { engine.debugShowSubtitle(line) }
+            result(nil)
+        #endif
         default:
             result(FlutterMethodNotImplemented)
         }

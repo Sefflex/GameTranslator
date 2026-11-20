@@ -960,6 +960,34 @@ public final class Engine: @unchecked Sendable {
         history().entries.map { ["source": $0.source, "translation": $0.translation, "date": $0.date, "fromPack": $0.fromPack] }
     }
 
+    #if DEBUG
+    /// Yalnız hata ayıklama: arayüzün gösterdiği evre (mağaza görselleri için; oturum açılmaz).
+    public func debugPhase(_ value: String, tvClients: Int = 0) {
+        setPhase(value)
+    }
+
+    /// Yalnız hata ayıklama: TV'ye ve telefondaki ekrana bir altyazı (mağaza görselleri için).
+    public func debugShowSubtitle(_ text: String) {
+        control.async { [self] in
+            startServer()
+            server.active = true
+            showSubtitle(text, durationMs: 120_000, box: nil, replaces: false)
+        }
+    }
+
+    /// Yalnız hata ayıklama: mağaza görselleri ve denemeler için geçmişe örnek satırlar (en eskisi önce).
+    public func debugSeedHistory(_ entries: [(source: String, translation: String, fromPack: Bool)]) {
+        let history = history()
+        history.clear()
+        var date = Int64(Date().timeIntervalSince1970 * 1000) - Int64(entries.count) * 9000
+        for entry in entries {
+            history.add(source: entry.source, translation: entry.translation, fromPack: entry.fromPack, date: date)
+            date += 9000
+        }
+        saveHistory()
+    }
+    #endif
+
     public func clearHistory() {
         history().clear()
         saveHistory()
