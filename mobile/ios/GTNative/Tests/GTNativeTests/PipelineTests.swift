@@ -94,3 +94,84 @@ final class EngineRulesTests: XCTestCase {
         XCTAssertEqual(ExtraAreas.withoutWatchedAreas([subtitle, objective], zone).map(\.text), [subtitle.text])
     }
 }
+
+final class DisplayRelayTests: XCTestCase {
+    func testServerAddressParse() {
+        XCTAssertEqual(ServerAddress.parse("192.168.1.5"), ServerAddress(host: "192.168.1.5"))
+        XCTAssertEqual(ServerAddress.parse(" http://10.0.0.2:9000/ekran "), ServerAddress(host: "10.0.0.2", port: 9000))
+        XCTAssertNil(ServerAddress.parse("8.8.8.8"))
+        XCTAssertNil(ServerAddress.parse("192.168.1.5:0"))
+        XCTAssertNil(ServerAddress.parse("example.com"))
+    }
+
+    func testChoosePrefersActive() {
+        let last = ServerAddress(host: "192.168.1.5")
+        XCTAssertEqual(ServerAddress.choose(last: last, probe: { _ in true }, scan: { nil })?.0, last)
+        let scanned = ServerAddress.choose(last: last, probe: { _ in false }, scan: { OtherServers.Found(host: "192.168.1.9", active: true) })
+        XCTAssertEqual(scanned?.0.host, "192.168.1.9")
+        XCTAssertEqual(ServerAddress.choose(last: last, probe: { _ in false }, scan: { nil })?.1, false)
+        XCTAssertNil(ServerAddress.choose(last: nil, probe: { _ in nil }, scan: { nil }))
+    }
+
+    func testRelayForwardsBytes() throws {
+        // Hedef: yalnız tek satır yanıt veren yerel sunucu.
+        let server = try NWListenerEcho()
+        let relay = DisplayRelay(target: ServerAddress(host: "127.0.0.1", port: server.port))
+        // 127.0.0.1 yerel ağ adresi sayılmadığı için ServerAddress.parse değil doğrudan kurulur.
+        let local = try relay.start()
+        defer { relay.stop(); server.stop() }
+        let reply = try fetch(port: local, send: "ping\n")
+        XCTAssertEqual(reply, "pong:ping\n")
+    }
+
+    private func fetch(port: Int, send: String) throws -> String {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(fd) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = UInt16(port).bigEndian
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let connected = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        XCTAssertEqual(connected, 0)
+        _ = send.withCString { write(fd, $0, strlen($0)) }
+        var wait = timeval(tv_sec: 3, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        var buffer = [UInt8](repeating: 0, count: 256)
+        var text = ""
+        while !text.hasSuffix("\n") {
+            let count = read(fd, &buffer, buffer.count)
+            if count <= 0 { break }
+            text += String(decoding: buffer[0..<count], as: UTF8.self)
+        }
+        return text
+    }
+}
+
+import Network
+
+/// Denemeler için: gelen satırı "pong:" önekiyle geri yollayan sunucu.
+final class NWListenerEcho: @unchecked Sendable {
+    let listener: NWListener
+    let port: Int
+    private let queue = DispatchQueue(label: "echo")
+
+    init() throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.newConnectionHandler = { [queue] connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, _, _ in
+                let text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+                connection.send(content: Data("pong:\(text)".utf8), completion: .contentProcessed { _ in })
+            }
+        }
+        listener.start(queue: queue)
+        _ = ready.wait(timeout: .now() + 3)
+        port = Int(listener.port?.rawValue ?? 0)
+    }
+
+    func stop() { listener.cancel() }
+}

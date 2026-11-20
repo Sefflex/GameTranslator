@@ -4,6 +4,12 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>GameTranslator, PS5'e ve TV'ye yerel ağdan bağlanır.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Yerel ağdaki GameTranslator sayfaları (bilgisayarın altyazısı, telefonun köprüsü) düz HTTP'dir. -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_gametranslator._tcp</string>
@@ -21,7 +27,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>gametranslator_mobile</string>
+	<string>GameTranslator</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

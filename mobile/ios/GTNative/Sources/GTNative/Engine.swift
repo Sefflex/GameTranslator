@@ -99,6 +99,10 @@ public final class Engine: @unchecked Sendable {
     private let historyLock = NSLock()
     private let historyQueue = DispatchQueue(label: "gt.history", qos: .utility)
 
+    /// "Bilgisayarın altyazısını göster" ekranının köprüsü (açıksa).
+    let relayLock = NSLock()
+    var displayRelay: DisplayRelay?
+
     /// Uygulamanın dosya klasörü (geçmiş, ortak havuz kuyruğu).
     let filesDirectory: URL
     /// Uygulamayla gelen oyun paketlerinin klasörü (Runner'ın "packs" klasörü); yoksa paketsiz.
@@ -535,6 +539,7 @@ public final class Engine: @unchecked Sendable {
         setPhase("connecting", console.host)
         log(2, "PS5 oturumu: \(console.name) \(console.host)")
         let created = StreamSession(console: console, accountId: account)
+        created.autoWake = settings.autoWake
         created.onConsoleMoved = { [weak self] moved in
             self?.log(2, "PS5 yeni adreste bulundu: \(moved.host)")
             self?.store.console = moved
@@ -560,7 +565,7 @@ public final class Engine: @unchecked Sendable {
             case .stopped:
                 break
             case .consoleAsleep:
-                setPhase("failed", UiText.code("no_wake"))
+                setPhase("failed", UiText.code(settings.autoWake ? "no_wake" : "rest_mode"))
             case .inUse:
                 setPhase("failed", UiText.code("in_use"))
             case .refused:
