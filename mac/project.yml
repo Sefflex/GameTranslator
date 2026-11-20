@@ -74,7 +74,8 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: GameTranslator finds your PS5 and TV on the local network to send translated subtitles.
         NSHumanReadableCopyright: AGPL-3.0. Uses chiaki-ng (AGPL-3.0).
-        SUFeedURL: https://github.com/Sefflex/GameTranslate/releases/latest/download/appcast.xml
+        # Son sürümün appcast.xml bağlantısı (GitLab sürüm kalıcı adresi; ayrıntı: scripts/publish-gitlab-mac.py).
+        SUFeedURL: https://gitlab.com/sefflex/GameTranslator/-/releases/permalink/latest/downloads/appcast.xml
         SUPublicEDKey: GRsdOlnDQSm2yPnUTF/VoD/0202u2J0GPmJ8CCzVdfc=
         SUEnableAutomaticChecks: true
     entitlements:
