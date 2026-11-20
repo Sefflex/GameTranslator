@@ -60,6 +60,19 @@ object ExtraAreas {
         return if (kept.size == lines.size) lines else kept
     }
 
+    /** GTA 6 mı oynanıyor: PS5'in bildirdiği oyun adı ya da eşleşen paketin kimliği / adı. */
+    fun isGta6(runningGame: String?, packGame: String?): Boolean {
+        val names = listOfNotNull(runningGame, packGame).map { it.lowercase(java.util.Locale.ROOT) }
+        return names.any { it.contains("grand theft auto vi") || it.contains("gta vi") || it.contains("gta 6") || it == "gta-6" || it == "gta6" }
+    }
+
+    /**
+     * GTA 6'da alttaki görev yazısı ("Speak to Cal", "Drive the boat") ek alan açık olmasa da altyazıdan çıkarılır
+     * (çevrilmez, yalnız altyazıya karışmaz). iOS'taki GTNative ile aynı kural.
+     */
+    fun withoutGta6Objective(lines: List<TextLine>, gta6: Boolean): List<TextLine> =
+        if (!gta6) lines else withoutWatchedAreas(lines, listOf(WatchedArea("gta6-objective", "GTA 6 görev yazısı", ExtraAreaPreset.BOTTOM_OBJECTIVE.region)))
+
     /**
      * Ek alanda çevrilmeyecek satır: altyazının alana düşen satırı (konuşmacı adlı ya da o an gösterilen altyazıya
      * benzeyen) ve uzun altyazı satırının alana taşan ucu ("ot it?", "nd..."). [shownSource]: son gösterilen

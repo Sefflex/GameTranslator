@@ -117,4 +117,15 @@ class ExtraAreasTest {
         }
         assertNull(ExtraAreaPreset.byKey("x"))
     }
+
+    @Test
+    fun gta6ObjectiveIsKeptOutOfTheSubtitleEvenWithoutExtraAreas() {
+        val subtitle = TextLine("Cal: I've been sitting here all day.", TextBox(0.30, 0.86, 0.70, 0.90))
+        val objective = TextLine("Drive the boat", TextBox(0.42, 0.94, 0.58, 0.97))
+        org.junit.Assert.assertTrue(ExtraAreas.isGta6("Grand Theft Auto VI", ""))
+        org.junit.Assert.assertTrue(ExtraAreas.isGta6("", "gta-6"))
+        org.junit.Assert.assertFalse(ExtraAreas.isGta6("Grand Theft Auto V", "gta-5"))
+        org.junit.Assert.assertEquals(listOf(subtitle), ExtraAreas.withoutGta6Objective(listOf(subtitle, objective), gta6 = true))
+        org.junit.Assert.assertEquals(listOf(subtitle, objective), ExtraAreas.withoutGta6Objective(listOf(subtitle, objective), gta6 = false))
+    }
 }

@@ -972,6 +972,8 @@ object Engine : Native.SessionListener {
                     if (auto) found = autoBand?.let { band -> SubtitleFinder.grow(found, band) } ?: SubtitleFinder.withoutOffCenterLines(found)
                     // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
                     found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas())
+                    // GTA 6'da alttaki görev yazısı ek alan kapalıyken de altyazıya karışmaz.
+                    found = ExtraAreas.withoutGta6Objective(found, ExtraAreas.isGta6(runningGame, packGame))
                     val lines = found.map { it.text }
                     val box = union(found)
                     lastLines = lines
