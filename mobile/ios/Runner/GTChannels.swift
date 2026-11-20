@@ -178,11 +178,28 @@ final class GTChannels: NSObject {
         case "setConsoleKind":
             store.consoleKind = call.arguments as? String ?? Store.kindPS5
             result(nil)
-        // Xbox (Beta) iPhone'da henüz yok.
-        case "xboxStartSignIn", "xboxAwaitSignIn", "xboxConsoles":
-            result(["ok": false, "error": UiText.code("xs_service", "iOS"), "needsSignIn": false])
-        case "xboxCancelSignIn", "xboxForgetConsole", "xboxSignOut", "xboxSelectConsole":
+        // --- Xbox (Beta) ---
+        case "xboxStartSignIn":
+            Task { let outcome = await XboxAccount.shared.startSignIn(); await MainActor.run { result(outcome) } }
+        case "xboxAwaitSignIn":
+            Task { let outcome = await XboxAccount.shared.awaitSignIn(); await MainActor.run { result(outcome) } }
+        case "xboxCancelSignIn":
+            XboxAccount.shared.cancelSignIn()
             result(nil)
+        case "xboxConsoles":
+            Task { let outcome = await XboxAccount.shared.consoles(); await MainActor.run { result(outcome) } }
+        case "xboxSelectConsole":
+            let id = args?["id"] as? String ?? ""
+            guard !id.isEmpty else { return result(FlutterError(code: "bad_arguments", message: "Xbox kimliği gerekli", details: nil)) }
+            XboxAccount.shared.selectConsole(id: id, name: args?["name"] as? String ?? "", model: args?["model"] as? String ?? "",
+                                             streamingEnabled: args?["streamingEnabled"] as? Bool ?? true,
+                                             powerState: args?["powerState"] as? String ?? "")
+            result(nil)
+        case "xboxForgetConsole":
+            XboxAccount.shared.forgetConsole()
+            result(nil)
+        case "xboxSignOut":
+            Task { await XboxAccount.shared.signOut(); await MainActor.run { result(nil) } }
         default:
             result(FlutterMethodNotImplemented)
         }
@@ -190,17 +207,19 @@ final class GTChannels: NSObject {
 
     private func setup() -> [String: Any] {
         let console = store.console
-        return [
+        var fields: [String: Any] = [
             "hasAccount": store.accountId != nil,
             "accountId": store.accountId.map(Store.encode) as Any,
             "consoleHost": console?.host as Any,
             "consoleName": console?.name as Any,
             "introSeen": store.introSeen,
             "consoleKind": store.consoleKind,
-            "xboxSignedIn": false,
-            "xboxConsoleName": NSNull(),
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as Any,
+            "xboxSignedIn": false,
         ]
+        // Microsoft girişi yalnız Xbox seçiliyken Anahtarlık'tan okunur (PlayStation kullananlarda dokunulmaz).
+        fields.merge(XboxAccount.shared.setupFields(consoleKind: store.consoleKind)) { _, new in new }
+        return fields
     }
 
     // MARK: - gt/tv (iPhone'da TV'ye kurulum henüz yok; arama ve kayıtlı TV boş döner)
