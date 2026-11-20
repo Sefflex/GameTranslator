@@ -161,7 +161,7 @@
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
-				6A1C0E012F00000100000007 /* Copy Game Packs */,
+				6A1C0E012F00000100000007 /* Copy Game Packs and TV Apps */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
@@ -274,7 +274,7 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
-		6A1C0E012F00000100000007 /* Copy Game Packs */ = {
+		6A1C0E012F00000100000007 /* Copy Game Packs and TV Apps */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -282,12 +282,12 @@
 			);
 			inputPaths = (
 			);
-			name = "Copy Game Packs";
+			name = "Copy Game Packs and TV Apps";
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Oyun paketleri Windows uygulamasındakilerle aynı dosyalardır (Android: copyGamePacks); uygulamanın packs klasörüne kopyalanır.\nSRC=\"$SRCROOT/../../windows/src/GameTranslator.Core/Resources/packs\"\nDST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/packs\"\nmkdir -p \"$DST\"\nrsync -a --delete --include='*.json.gz' --exclude='*' \"$SRC/\" \"$DST/\"\n";
+			shellScript = "# Oyun paketleri Windows uygulamasındakilerle aynı dosyalardır (Android: copyGamePacks); uygulamanın packs klasörüne kopyalanır.\nSRC=\"$SRCROOT/../../windows/src/GameTranslator.Core/Resources/packs\"\nDST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/packs\"\nmkdir -p \"$DST\"\nrsync -a --delete --include='*.json.gz' --exclude='*' \"$SRC/\" \"$DST/\"\n# TV uygulaması paketleri, Samsung sertifika zinciri (Android: assets/tv-app, assets/samsung-ca) ve ikinci ekran sayfası.\nASSETS=\"$SRCROOT/../android/app/src/main/assets\"\nRES=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrsync -a --delete \"$ASSETS/tv-app/\" \"$RES/tv-app/\"\nrsync -a --delete \"$ASSETS/samsung-ca/\" \"$RES/samsung-ca/\"\ncp \"$SRCROOT/../../windows/src/GameTranslator.Core/Resources/second-screen.html\" \"$RES/second-screen.html\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

@@ -311,6 +311,11 @@ public final class Engine: @unchecked Sendable {
             done.signal()
         }
         done.wait()
+        // TV uygulaması kurulamayan TV'ler için ikinci ekran: tablette ya da başka telefonda http://telefon:8787/ekran
+        if let page = Bundle.main.url(forResource: "second-screen", withExtension: "html").flatMap({ try? Data(contentsOf: $0) }) {
+            server.publish(page, at: "/ekran", type: "text/html; charset=utf-8")
+            server.publish(page, at: "/screen", type: "text/html; charset=utf-8")
+        }
         server.active = true
         server.sendStyle(settings.style.subtitleStyle)
         log(2, "altyazı sunucusu: \(Self.localAddress() ?? "?"):\(stateLock.withLock { serverPort })")
