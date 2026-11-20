@@ -37,8 +37,8 @@ try? FileManager.default.removeItem(atPath: logoSet)
 try! FileManager.default.copyItem(atPath: "design/logo.svg", toPath: logoSet)
 
 // TV (webOS): 80 ve 130 piksel.
-render(logo, size: 80, to: "tv-webos/icon.png")
-render(logo, size: 130, to: "tv-webos/largeIcon.png")
+render(logo, size: 80, to: "tv/webos/icon.png")
+render(logo, size: 130, to: "tv/webos/largeIcon.png")
 // Windows: çok boyutlu .ico (PNG girdili) ve uygulama içi logo (kenar boşluğu kırpılmış kare).
 func png(_ svg: NSImage, size: Int, crop: Bool = false) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,

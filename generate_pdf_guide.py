@@ -251,7 +251,7 @@ html_content = '''<!DOCTYPE html>
     </div>
     <div class="step-card">
       <ul>
-        <li><strong>🍏 Mac (Apple Silicon M1 / M2 / M3 / M4):</strong> Proje klasöründeki <code>GameTranslator.command</code> dosyasına çift tıklayın. Sistem motorları otomatik hazırlar ve uygulamayı doğrudan açar.</li>
+        <li><strong>🍏 Mac (Apple Silicon M1 / M2 / M3 / M4):</strong> GitLab Sürümler sayfasından <code>GameTranslator-macos.dmg</code> dosyasını indirin, açın ve GameTranslator'ı Uygulamalar klasörüne sürükleyin. PS5 eşleştirmesi uygulamanın içindedir; Node.js ya da Chiaki gerekmez.</li>
         <li><strong>🪟 Windows PC (Windows 10 / 11):</strong> Proje klasöründeki <code>GameTranslator.bat</code> dosyasına çift tıklayın (.NET 10 / WPF masaüstü arayüzü başlar). Bağımsız tek tıkla EXE üretmek isterseniz <code>Derle-Windows.bat</code> dosyasını çalıştırabilirsiniz.</li>
         <li><strong>🔗 Resmi Açık Kaynak Deposu:</strong> <a href="https://github.com/Sefflex/GameTranslator" style="color:#0A84FF; text-decoration:none; font-weight:600;">https://github.com/Sefflex/GameTranslator</a></li>
       </ul>
