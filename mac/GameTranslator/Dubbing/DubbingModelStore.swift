@@ -18,7 +18,7 @@ enum DubbingModelStore {
         }
     }
 
-    static var root: URL { TVHelper.dataDirectory.appendingPathComponent("dubbing", isDirectory: true) }
+    static var root: URL { AppIdentity.dataDirectory.appendingPathComponent("dubbing", isDirectory: true) }
     static var directory: URL { root.appendingPathComponent(DubbingModel.revision, isDirectory: true) }
     static var config: URL { directory.appendingPathComponent("gametranslator.yaml") }
     private static var marker: URL { directory.appendingPathComponent(".ready") }

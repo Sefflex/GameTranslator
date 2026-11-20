@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.8.49"
+    CURRENT_PROJECT_VERSION: "18049"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: YES
@@ -20,6 +20,9 @@ packages:
     path: ../core
   RemotePlay:
     path: ../remoteplay
+  # iPhone uygulamasının yerel katmanı: PS5/Xbox oturumu, okuma, çeviri, TV sunucusu ve TV kurulumu (macOS'ta da derlenir).
+  GTNative:
+    path: ../mobile/ios/GTNative
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
@@ -32,10 +35,18 @@ targets:
       # Tasarım değerleri: Windows sürümüyle ortak tek kaynak.
       - path: ../design/tokens.json
         buildPhase: resources
-      # TV uygulaması paketi (scripts/package-tv.sh üretir; yoksa kurulum özelliği gizlenir).
-      - path: ../dist/tv-app
+      # Oyun paketleri (Windows'takilerle aynı dosyalar) ve ikinci ekran sayfası.
+      - path: ../windows/src/GameTranslator.Core/Resources/packs
         type: folder
-        optional: true
+        buildPhase: resources
+      - path: ../windows/src/GameTranslator.Core/Resources/second-screen.html
+        buildPhase: resources
+      # TV uygulaması paketleri ve Samsung sertifika zinciri (Android ve iPhone ile aynı dosyalar).
+      - path: ../mobile/android/app/src/main/assets/tv-app
+        type: folder
+        buildPhase: resources
+      - path: ../mobile/android/app/src/main/assets/samsung-ca
+        type: folder
         buildPhase: resources
       # Samsung ve Android TV kurulum yardımcısı (scripts/build-tv-helper.sh üretir, package-mac.sh imzalar).
       - path: ../dist/tv-helper/gametranslator-tv-helper
@@ -52,6 +63,7 @@ targets:
     dependencies:
       - package: GameTranslatorCore
       - package: RemotePlay
+      - package: GTNative
       - package: Sparkle
     info:
       path: GameTranslator/Info.plist
