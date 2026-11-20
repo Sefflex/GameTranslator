@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
 import android.media.tv.TvContract;
 import android.os.Build;
 import android.os.Handler;
@@ -21,8 +22,10 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.WindowManager;
-import android.widget.Toast;
+import android.widget.TextView;
 
 /**
  * Katman modu: HDMI'yı TV kendi giriş ekranında gösterir, altyazı onun üstündeki şeffaf bir pencerede durur.
@@ -37,6 +40,11 @@ import android.widget.Toast;
 public class OverlayService extends Service implements TvPage.Host {
     private static final String TAG = "GameTranslatorOverlay";
     private static final String EXTRA_PARAMS = "params";
+    /** Katman açılınca üstte kısa süre gösterilecek açıklama (ör. TV girişi kumandadan seçilmeli). */
+    private static final String EXTRA_NOTICE = "notice";
+    /** Açıklama kutusu bu kadar ekranda kalır; uzun metinlerde biraz daha (okuma süresi). */
+    private static final long NOTICE_MIN_MS = 8_000;
+    private static final long NOTICE_MAX_MS = 20_000;
     private static final String CHANNEL = "overlay";
     private static final int NOTIFICATION_ID = 1;
     /** Sayfa açılışta önce kayıtlı girişi, hemen ardından bulduğu konsolu ister; TV iki kez giriş değiştirmesin. */
@@ -52,6 +60,9 @@ public class OverlayService extends Service implements TvPage.Host {
     private int tunedPort;
     private int pendingPort;
     private final Runnable switchInput = () -> switchInput(pendingPort);
+    /** Üstteki açıklama kutusu (ayrı küçük katman penceresi); yoksa null. */
+    private TextView noticeView;
+    private final Runnable hideNotice = this::hideNotice;
 
     /**
      * Servisi başlatır; başlatılamadıysa false döner ve çağıran uygulama içinde kalır. Android 12+ arka plandan ön plan
@@ -59,7 +70,16 @@ public class OverlayService extends Service implements TvPage.Host {
      * eskiden bu istisna uygulamayı kapatırdı.
      */
     static boolean start(Context context, String params) {
+        return start(context, params, null);
+    }
+
+    /**
+     * notice: katman açılınca üstte gösterilecek açıklama, yoksa null. Toast kullanılmaz: uygulama ekranı hemen kapandığı
+     * için Android 13+ TV'lerde arka plandaki uygulamanın toast'u bastırılıyordu ve kullanıcı ne olduğunu göremiyordu.
+     */
+    static boolean start(Context context, String params, String notice) {
         Intent intent = new Intent(context, OverlayService.class).putExtra(EXTRA_PARAMS, params == null ? "" : params);
+        if (notice != null) intent.putExtra(EXTRA_NOTICE, notice);
         try {
             ComponentName started = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     ? context.startForegroundService(intent)
@@ -112,6 +132,8 @@ public class OverlayService extends Service implements TvPage.Host {
             tunedPort = 0;
             page.relaunch(params);
         }
+        String notice = intent == null ? null : intent.getStringExtra(EXTRA_NOTICE);
+        if (notice != null && !notice.isEmpty()) notice(notice);
         return START_NOT_STICKY;
     }
 
@@ -125,10 +147,7 @@ public class OverlayService extends Service implements TvPage.Host {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                windowFlags(),
                 PixelFormat.TRANSLUCENT);
         // Katman da TV'den "en az görüntü işleme" ister (Android 11+); TV destekliyorsa oyun moduna geçer.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -147,6 +166,61 @@ public class OverlayService extends Service implements TvPage.Host {
         }
         page.load();
         return true;
+    }
+
+    /**
+     * Katman penceresi odak almaz: kumanda tuşları TV'ye ve oyuna gider. Android 12+ dokunmayı geçiren (FLAG_NOT_TOUCHABLE)
+     * başka uygulama penceresini en çok %80 opak çizer; altyazı ve "İngilizce altyazının üstünü ört" zemini saydamlaşıp
+     * İngilizce yazı altından görünüyordu. TV'de dokunmatik ekran yok, bu yüzden orada bayrak konmaz.
+     */
+    private static int windowFlags() {
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        return flags;
+    }
+
+    /** Üstte ortada kısa bir açıklama kutusu gösterir (katman penceresinin üstünde, ayrı küçük pencere). */
+    private void notice(String text) {
+        if (windows == null) return;
+        hideNotice();
+        float scale = Math.max(getResources().getDisplayMetrics().widthPixels,
+                getResources().getDisplayMetrics().heightPixels) / 1920f;
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(0xFFF3EEE4);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * scale);
+        int pad = Math.round(28 * scale);
+        view.setPadding(pad, pad, pad, pad);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xE61C1E23);
+        background.setCornerRadius(16 * scale);
+        view.setBackground(background);
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams layout = new WindowManager.LayoutParams(
+                Math.round(1400 * scale), WindowManager.LayoutParams.WRAP_CONTENT, type, windowFlags(),
+                PixelFormat.TRANSLUCENT);
+        layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        layout.y = Math.round(60 * scale);
+        try {
+            windows.addView(view, layout);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "overlay notice could not be added", e);
+            return;
+        }
+        noticeView = view;
+        long visible = Math.max(NOTICE_MIN_MS, Math.min(NOTICE_MAX_MS, text.length() * 60L));
+        ui.postDelayed(hideNotice, visible);
+    }
+
+    private void hideNotice() {
+        ui.removeCallbacks(hideNotice);
+        if (noticeView == null) return;
+        try { windows.removeView(noticeView); } catch (RuntimeException ignored) { /* pencere zaten yok */ }
+        noticeView = null;
     }
 
     /** TV'yi kendi HDMI giriş ekranına geçirir; altyazı penceresi üstte kalır. */
@@ -170,7 +244,7 @@ public class OverlayService extends Service implements TvPage.Host {
             // yine görüntünün üstünde çıkar. Eskiden yalnız "kaynak desteklenmiyor" yazıyordu.
             tunedPort = port;
             page.status("sourceError");
-            Toast.makeText(this, getString(R.string.overlay_choose_input, port), Toast.LENGTH_LONG).show();
+            if (noticeView == null) notice(getString(R.string.overlay_choose_input, port));
             return;
         }
         Intent view = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id))
@@ -183,7 +257,7 @@ public class OverlayService extends Service implements TvPage.Host {
             // TV bu yolla girişe geçemiyor: kullanıcı girişi kumandadan seçer, altyazı yine üstte görünür.
             tunedPort = port;
             page.status("sourceError");
-            Toast.makeText(this, getString(R.string.overlay_choose_input, port), Toast.LENGTH_LONG).show();
+            if (noticeView == null) notice(getString(R.string.overlay_choose_input, port));
         }
     }
 
@@ -244,6 +318,7 @@ public class OverlayService extends Service implements TvPage.Host {
     @Override
     public void onDestroy() {
         running = false;
+        hideNotice();
         ui.removeCallbacksAndMessages(null);
         if (page != null) {
             try { windows.removeView(page.webView); } catch (RuntimeException ignored) { /* pencere zaten yok */ }

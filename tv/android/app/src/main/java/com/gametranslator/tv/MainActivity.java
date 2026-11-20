@@ -122,9 +122,10 @@ public class MainActivity extends Activity implements TvPage.Host {
             if (startOverlay()) return;
             start = DisplayMode.Start.IN_APP_OVERLAY_FAILED;
         }
-        // Katman az önce kapatıldı ya da açılamadı: bu açılışta kendiliğinden yeniden katmana geçilmez (birbirini açıp
-        // kapatan uygulama ve servis döngüsü olmasın).
-        noAutoOverlay = leftOverlay || start == DisplayMode.Start.IN_APP_OVERLAY_FAILED;
+        // Katman az önce kapatıldı, açılamadı ya da bilgisayarda "Uygulama içinde" seçildiği için uygulamayı katman açtı:
+        // bu açılışta kendiliğinden yeniden katmana geçilmez (birbirini açıp kapatan uygulama ve servis döngüsü olmasın).
+        noAutoOverlay = leftOverlay || intent.getBooleanExtra(EXTRA_FROM_OVERLAY, false)
+                || start == DisplayMode.Start.IN_APP_OVERLAY_FAILED;
         showInApp();
         if (start == DisplayMode.Start.IN_APP_NEEDS_PERMISSION) showPermissionHelp(R.string.overlay_permission_needed);
         else if (start == DisplayMode.Start.IN_APP_OVERLAY_FAILED) showOverlayFailed();
@@ -246,7 +247,12 @@ public class MainActivity extends Activity implements TvPage.Host {
 
     /** Katman servisini başlatıp bu ekranı kapatır; servis başlatılamadıysa ekran açık kalır ve false döner. */
     private boolean startOverlay() {
-        if (!OverlayService.start(this, launchParams)) return false;
+        return startOverlay(null);
+    }
+
+    /** notice: katman açılınca üstte gösterilecek açıklama (katman penceresinde; toast arka planda bastırılabiliyor). */
+    private boolean startOverlay(String notice) {
+        if (!OverlayService.start(this, launchParams, notice)) return false;
         finish();
         return true;
     }
@@ -257,16 +263,14 @@ public class MainActivity extends Activity implements TvPage.Host {
         String previous = session.input();
         if (tvView != null) tvView.reset();
         session.clear();
-        if (!startOverlay()) {
-            // Katman açılamadı: uygulama kapanmaz, nedeni söylenir, bırakılan giriş yeniden açılır.
-            if (previous != null && tvView != null) tune(previous);
-            showOverlayFailed();
-            return;
-        }
         // GameTranslator ekranı kapanır, katman arka planda sürer. TV girişleri uygulamalara açmıyorsa (#275) TV HDMI'ya
         // kendiliğinden geçmez: kullanıcı ana ekranda kalır ve uygulama "kapandı" sanılır. Bu yüzden ne yapılacağı söylenir.
         boolean manualInput = HdmiInputs.list(this).isEmpty();
-        Toast.makeText(this, manualInput ? R.string.overlay_started_manual_input : message, Toast.LENGTH_LONG).show();
+        if (!startOverlay(getString(manualInput ? R.string.overlay_started_manual_input : message))) {
+            // Katman açılamadı: uygulama kapanmaz, nedeni söylenir, bırakılan giriş yeniden açılır.
+            if (previous != null && tvView != null) tune(previous);
+            showOverlayFailed();
+        }
     }
 
     /** Katman açılamadı (TV pencereye ya da arka plan servisine izin vermedi): uygulama içinde kalınır, neden gösterilir. */

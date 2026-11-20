@@ -61,10 +61,11 @@
 
   function setupOverlay() {
     var style = document.createElement('style');
-    // Bekleme kutusu ve demo kumandayla kapatılamaz; oyunun üstünde asılı kalmasın. Katmanda sayfanın arka planı
-    // her zaman saydamdır: altında TV'nin kendi HDMI görüntüsü vardır.
+    // Bekleme kutusu, demo ve bilgi paneli kumandayla kapatılamaz (pencere odak almaz); oyunun üstünde asılı kalmasın.
+    // Bağlantı durumu sağ üstteki noktadan anlaşılır. Katmanda sayfanın arka planı her zaman saydamdır: altında TV'nin
+    // kendi HDMI görüntüsü vardır.
     style.textContent = 'html, body { background: transparent !important; }' +
-      'body.overlay #waiting, body.overlay #demo-badge { display: none !important; }' +
+      'body.overlay #waiting, body.overlay #demo-badge, body.overlay #panel { display: none !important; }' +
       '#overlay-dot { position: absolute; top: 32px; right: 32px; width: 14px; height: 14px; border-radius: 50%;' +
       ' background: #F28B82; opacity: 0.8; z-index: 50; }' +
       '#overlay-dot.hidden { display: none; }';
