@@ -22,6 +22,7 @@ struct ReadingAreaView: View {
             regionCard
             extraAreasCard
             extraLookCard
+            gta6Card
         }
         .onAppear { refresh() }
         .onReceive(timer) { _ in if model.state.streaming { refresh() } }
@@ -225,6 +226,19 @@ struct ReadingAreaView: View {
             if full {
                 NoticeText(text: L("Aynı anda en çok 3 alan okunur. Önce birini kapat.", "Up to 3 areas can be read at once. Turn one off first."))
             }
+        }
+    }
+
+    /// GTA 6'ya özel kendiliğinden çeviriler (oyun telefonu); oyun tanınmadıkça hiçbir şey yapmaz.
+    private var gta6Card: some View {
+        @Bindable var model = model
+        return SettingsCard(title: L("GTA 6 özel ayarları", "GTA 6 settings"),
+                            footer: L("Telefon ekranı yazılarından tanınır; başka oyunlarda etkisi yoktur.",
+                                      "The phone is recognized from its on-screen text; it has no effect in other games.")) {
+            ToggleRow(title: L("Telefon mesajlarını çevir", "Translate phone messages"),
+                      help: L("Oyundaki telefonda sohbet açılınca her mesajın çevirisi TV'de kendi balonunun üstünde çıkar.",
+                              "When a chat is open on the in-game phone, each message's translation appears on the TV over its own bubble."),
+                      isOn: $model.settings.gta6Phone)
         }
     }
 

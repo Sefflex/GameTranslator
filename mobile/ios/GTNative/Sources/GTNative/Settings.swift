@@ -52,6 +52,8 @@ public struct Settings: Equatable, Sendable {
     /// Ek alanlarda tanınan tuş simgelerinin kumandası: "auto" (Xbox kaynağında Xbox, PS5'te PlayStation),
     /// "playstation" ya da "xbox" (Android: Settings.buttonLayout).
     public var buttonLayout = "auto"
+    /// GTA 6'daki telefonun mesajları kendiliğinden çevrilir, her mesajın çevirisi kendi balonunun üstünde (varsayılan açık).
+    public var gta6Phone = true
     /// Sürekli okunan ek alan yuvaları (çekirdeğin ExtraSlots'u; JSON biçimi Android'deki `extraAreas` ile aynı).
     public var extraAreas = ExtraSlots()
 
@@ -84,6 +86,7 @@ public struct Settings: Equatable, Sendable {
             "sharePool": sharePool,
             "autoRegion": autoRegion,
             "buttonLayout": buttonLayout,
+            "gta6Phone": gta6Phone,
             "extraAreas": extraAreas.json(),
             "style": style.json,
         ]
@@ -114,6 +117,7 @@ public struct Settings: Equatable, Sendable {
         settings.autoRegion = JSONValue.bool(json["autoRegion"]) ?? false
         let layout = (JSONValue.string(json["buttonLayout"]) ?? "auto").lowercased()
         settings.buttonLayout = ["auto", "playstation", "xbox"].contains(layout) ? layout : "auto"
+        settings.gta6Phone = JSONValue.bool(json["gta6Phone"]) ?? true
         settings.style = StyleSettings.from(json["style"] as? [String: Any])
         return settings
     }

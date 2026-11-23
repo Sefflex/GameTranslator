@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '1.0.14';
+  var APP_VERSION = '1.0.16';
   var t = window.t;
   var config = window.GAMETRANSLATOR_CONFIG || window.GAMETRANSLATOR_CONFIG || {};
   var platform = window.GAMETRANSLATOR_PLATFORM || window.GAMETRANSLATOR_PLATFORM;
@@ -31,13 +31,11 @@
   var baseFontSize = 0;
   var fitted = false;
   // Oyunun altyazısının satır yüksekliği (ekran yüksekliğine oranla); bilinmiyorsa 0.
-  var currentLine = 0;
   var coverBackground = '';
   // Konuşmacı adının rengi; boşsa ad ayrı renkte yazılmaz.
   var speakerColor = '';
 
   // Önceki satır bu süreden kısa göründüyse okunamamış olabilir; yeni satırın üstünde bir süre daha kalır.
-  var PREVIOUS_HOLD_MS = 2500;
   var shownAt = 0;
   var previousTimer = null;
 
@@ -88,6 +86,10 @@
 
   function save(key, value) {
     try { window.localStorage.setItem('gametranslator.' + key, String(value)); } catch (e) {}
+  }
+
+  function remove(key) {
+    try { window.localStorage.removeItem('gametranslator.' + key); } catch (e) {}
   }
 
   function setStatus(id, text, cls) {
@@ -173,7 +175,6 @@
   function showSubtitle(text, duration, box, paragraphs, source, line) {
     // source: oyunun altyazısının gerçek yeri (örtme yerleşiminde çeviri tam bu alana sığdırılır).
     currentSource = paragraphs ? null : validBox(source);
-    currentLine = typeof line === 'number' && line > 0 ? line : 0;
     // Önceki satır artık ayrıca gösterilmez: iki kutu üst üste binmiş gibi görünüyor, aynı cümlenin iki okunuşu
     // da ikinci çeviri gibi duruyordu. Yeni satır eskisinin yerine geçer.
     hidePrevious();
@@ -356,13 +357,6 @@
     hideTimer = setTimeout(function () { hideSubtitle('clear-held'); }, left);
   }
 
-  function showPrevious(text) {
-    setTextWithButtons($('subtitle-prev-text'), text);
-    $('subtitle-prev').className = '';
-    clearTimeout(previousTimer);
-    previousTimer = setTimeout(hidePrevious, PREVIOUS_HOLD_MS);
-  }
-
   function hidePrevious() {
     clearTimeout(previousTimer);
     $('subtitle-prev').className = 'hidden';
@@ -517,8 +511,23 @@
   // Konum hem GameTranslator uygulamasından hem kumandanın oklarıyla ayarlanır. Kumandayla
   // seçilen konum, uygulamadaki ayar değişene kadar korunur (son değiştiren geçerlidir).
   function setBottom(percent) {
-    bottomPercent = Math.max(0, Math.min(85, percent));
+    bottomPercent = clampBottom(percent);
     layout();
+  }
+
+  // Yükseklik sınırı her yerde aynı: ekranın %2'si ile %88'i arası.
+  function clampBottom(percent) {
+    return Math.max(2, Math.min(88, Number(percent) || 0));
+  }
+
+  // Telefon/PC her bağlanışta aynı yüksekliği yeniden yollar. Gelen değer en son görülen sunucu değeriyle aynıysa
+  // (ya da ilk kez geliyorsa) kumandayla seçilen yerel değer korunur; farklıysa ayar uygulamada değiştirilmiştir,
+  // sunucu kazanır ve yerel değer silinir.
+  function resolveBottom(server, lastServer, local) {
+    var clamp = function (v) { return Math.max(2, Math.min(88, Number(v) || 0)); };
+    var changed = lastServer !== null && lastServer !== undefined && Number(server) !== Number(lastServer);
+    if (changed || local === null || local === undefined) return { bottom: clamp(server), lastServer: Number(server), local: null };
+    return { bottom: clamp(local), lastServer: Number(server), local: Number(local) };
   }
 
   // Katman modu (Android TV; CouchSubs #473): HDMI'yı uygulama değil TV'nin kendi giriş ekranı çizer ve resmi çoğu TV'de
@@ -605,6 +614,31 @@
     }
   }
 
+  // Satırın ortası ekran ortasına yakınsa örtü ekran ortasına göre simetrik genişler: İngilizce yine tamamen örtülür,
+  // çeviri ortada çıkar. İlk karede satırın yalnız bir kısmı okunduğunda çeviri sola kayıp sonra ortaya atlamaz.
+  // Kenardaki yazı (konuşma balonu, köşe yazısı) olduğu yerde kalır.
+  function coverSpan(left, right) {
+    var center = (left + right) / 2;
+    if (Math.abs(center - 0.5) > 0.12) return { left: left, right: right };
+    var l = Math.min(left, 1 - right);
+    return { left: l, right: 1 - l };
+  }
+
+  // Örtme modunda yazı boyu ayardaki boydur; satır uzunluğuna göre büyüyüp küçülmez (uzun çeviride zemin büyür).
+  // Yalnız sarılmış yazı maxHeight'ı aşarsa küçülür; alt sınır ayardaki boyun 0,55 katı. Boylar tam sayıdır
+  // (1.8.41'de ondalık sınırlarda arama bitmiyordu).
+  function coverFontSize(base, textHeightAt, maxHeight) {
+    var high = Math.round(base), low = Math.max(1, Math.round(base * 0.55));
+    if (textHeightAt(high) <= maxHeight) return high;
+    if (textHeightAt(low) > maxHeight) return low;
+    var a = low, b = high;
+    while (b - a > 1) {
+      var mid = Math.floor((a + b) / 2);
+      if (textHeightAt(mid) <= maxHeight) a = mid; else b = mid;
+    }
+    return a;
+  }
+
   // Çeviriyi oyunun altyazısının kapladığı alana sığdırır: aynı genişlikte sarılır, yazı boyu alana sığan en büyük
   // boydur (ayarlardaki boyun 0,6–1,6 katı arasında). Böylece çeviri oyunun altyazısıyla aynı yerde, aynı satır
   // düzeninde ve hemen hemen aynı boyda durur; zemin tek parçadır. En küçük boyda da sığmıyorsa zemin yazıya göre büyür.
@@ -614,6 +648,8 @@
     var padX = 0.008 + extra, padY = 0.006 + extra;
     var left = Math.max(0, box.left - padX), right = Math.min(1, box.right + padX);
     var top = Math.max(0, box.top - padY), bottom = Math.min(1, box.bottom + padY);
+    var span = coverSpan(left, right);
+    left = span.left; right = span.right;
     // Çok dar altyazıda (tek sözcük) çeviri en az bu kadar yer bulur.
     var minWidth = 0.16;
     if (right - left < minWidth) {
@@ -646,27 +682,13 @@
     text.style.padding = '0 6px';
     text.style.lineHeight = '1.2';
 
-    // En büyük boy oyunun altyazısının boyudur (satır yüksekliği biliniyorsa); bilinmiyorsa ayarlardaki boy.
+    // Boy sabittir (ayardaki boy); yazı sığmazsa aşağıda zemin büyür. Çok uzun paragraf ekranın %40'ını aşarsa küçülür.
     var base = baseFontSize || 46;
-    var low = Math.max(16, Math.round(base * 0.55));
-    var high = currentLine > 0 ? Math.round(currentLine * perY * 1.05) : Math.round(base * 1.15);
-    high = Math.max(low, Math.min(Math.round(base * 1.6), high));
-    var fits = function (size) {
+    var maxHeight = (window.innerHeight || document.documentElement.clientHeight || 1080) * 0.4;
+    text.style.fontSize = coverFontSize(base, function (size) {
       text.style.fontSize = size + 'px';
-      var rect = text.getBoundingClientRect();
-      return rect.width <= area.width + 1 && rect.height <= area.height + 1;
-    };
-    var best = low;
-    if (fits(high)) best = high;
-    else if (fits(low)) {
-      var a = low, b = high;
-      while (b - a > 1) {
-        var mid = Math.floor((a + b) / 2);
-        if (fits(mid)) a = mid; else b = mid;
-      }
-      best = a;
-    }
-    text.style.fontSize = best + 'px';
+      return text.getBoundingClientRect().height;
+    }, maxHeight) + 'px';
 
     // Yazı en küçük boyda da taşıyorsa zemin onu da içine alacak kadar büyür (tek parça kalır).
     var rect = text.getBoundingClientRect();
@@ -688,13 +710,6 @@
     if (baseFontSize) text.style.fontSize = baseFontSize + 'px';
   }
 
-  // Bazı TV'lerde sabit konumun ekran dışına taşmasını engeller.
-  function keepOnScreen(el, cover) {
-    if (placement === 'fixed') {
-      bottomPercent = Math.max(2, Math.min(85, bottomPercent));
-      el.style.bottom = bottomPercent + '%';
-    }
-  }
 
   function applyStyle(style) {
     if (typeof style.regionBackground === 'number') regionBackground = Math.max(0, Math.min(100, style.regionBackground));
@@ -725,7 +740,12 @@
       $('subtitle-prev-text').style.fontWeight = style.bold ? '700' : '600';
     }
     if (style.bottomPercent >= 0) {
-      bottomPercent = Math.max(0, Math.min(92, Number(style.bottomPercent)));
+      var stored = load('bottom'), storedServer = load('bottomServer');
+      var resolved = resolveBottom(Number(style.bottomPercent), storedServer === null ? null : Number(storedServer),
+        stored === null || stored === '' ? null : Number(stored));
+      bottomPercent = resolved.bottom;
+      save('bottomServer', resolved.lastServer);
+      if (resolved.local === null) remove('bottom');
     }
     if (typeof style.fontFamily === 'string') applyFont(style.fontFamily, style.fontUrl);
     layout();

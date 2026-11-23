@@ -46,3 +46,40 @@ test('kutu ekranın dışına taşmaz', () => {
   assert.equal(box.right, 1);
   assert.ok(box.bottom <= 1);
 });
+
+// Örtme modunda çeviri yatayda ekran ortasında durur: yarım okunan ilk satır onu sola itmez (GameTranslator).
+function fn(name, next, call) {
+  const context = { result: null };
+  vm.runInNewContext(`${slice(`  function ${name}`, `  function ${next}`)}\nresult = (${call});`, context);
+  return context.result;
+}
+const span = (l, r) => fn('coverSpan', 'coverFontSize', `coverSpan(${l}, ${r})`);
+
+test('ortaya yakın yarım satır ortalanır ve İngilizceyi örter', () => {
+  const s = span(0.30, 0.52);
+  assert.ok(Math.abs((s.left + s.right) / 2 - 0.5) < 1e-9, JSON.stringify(s));
+  assert.ok(s.left <= 0.30 && s.right >= 0.52, JSON.stringify(s));
+});
+
+test('ortadaki tam satır değişmez', () => {
+  const s = span(0.30, 0.70);
+  assert.ok(Math.abs(s.left - 0.30) < 1e-9 && Math.abs(s.right - 0.70) < 1e-9, JSON.stringify(s));
+});
+
+test('kenardaki satır ortaya çekilmez', () => {
+  assert.equal(JSON.stringify(span(0.05, 0.30)), JSON.stringify({ left: 0.05, right: 0.30 }));
+});
+
+// Örtme modunda yazı boyu satırdan satıra değişmez; yalnız çok uzun paragraf ekranın %40'ını aşarsa küçülür.
+const size = (base, heightPerPx, max) => fn('coverFontSize', 'fitToSource', `coverFontSize(${base}, function (s) { return s * ${heightPerPx}; }, ${max})`);
+
+test('kısa ve uzun çeviri aynı boyda çıkar', () => {
+  assert.equal(size(46, 1.2, 500), 46);
+  assert.equal(size(46, 3.6, 500), 46);
+});
+
+test('ekranın %40ını aşan paragrafta boy küçülür ama alt sınırın altına inmez', () => {
+  const s = size(46, 12, 432);
+  assert.ok(s < 46 && s >= Math.round(46 * 0.55) && s * 12 <= 432, String(s));
+  assert.equal(size(46, 100, 432), Math.round(46 * 0.55));
+});

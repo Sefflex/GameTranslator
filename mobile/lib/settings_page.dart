@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:io' show Platform;
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -324,6 +326,27 @@ class _SettingsTabState extends State<SettingsTab> {
             ],
           ),
           GroupFooter(t('settings.pool.footer')),
+          // ---------------------------------------------------------------- GTA 6 özel ayarları (şimdilik iPhone)
+          if (Platform.isIOS) ...[
+            GroupHeader(t('settings.gta6.header')),
+            Group(
+              inset: 60,
+              children: [
+                Cell(
+                  key: const ValueKey('gta6-phone'),
+                  icon: CupertinoIcons.device_phone_portrait,
+                  iconColor: Tokens.accent,
+                  title: t('settings.gta6.phone'),
+                  subtitle: t('settings.gta6.phone.sub'),
+                  trailing: CupertinoSwitch(
+                    value: s.json['gta6Phone'] as bool? ?? true,
+                    activeTrackColor: Tokens.success,
+                    onChanged: (value) => change((s) => s.json['gta6Phone'] = value),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
         GroupHeader(t('settings.engine.header')),
         Group(
@@ -471,19 +494,10 @@ class _SettingsTabState extends State<SettingsTab> {
                 divisions: 28,
                 onChanged: (value) => setStyle('bottomPercent', value.round()),
               ),
-            // Hızlı konuşmada önceki satır yenisinin üstünde soluk kalır; örtme yerleşiminde TV'ye kapalı gider.
+            // Örtmede zemin her zaman tam koyudur (İngilizce görünmesin); kaydırıcının etkisi olmadığı için gizli.
             if (place != 'cover')
-              Cell(
-                key: const ValueKey('look-stack'),
-                title: t('settings.look.stack'),
-                subtitle: t('settings.look.stack.sub'),
-                trailing: CupertinoSwitch(
-                  value: style['stackPrevious'] as bool? ?? true,
-                  activeTrackColor: Tokens.success,
-                  onChanged: (value) => setStyle('stackPrevious', value),
-                ),
-              ),
             Padding(
+              key: const ValueKey('look-background'),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -196,34 +196,33 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    testWidgets('cover hides the height and the previous line', (tester) async {
+    testWidgets('cover hides the height and the background (both have no effect there)', (tester) async {
       await open(tester, 'cover');
       expect(find.byKey(const ValueKey('look-bottom')), findsNothing);
-      expect(find.byKey(const ValueKey('look-stack')), findsNothing);
+      expect(find.byKey(const ValueKey('look-background')), findsNothing);
       expect(find.byKey(const ValueKey('settings-history')), findsOneWidget);
       await close(tester);
     });
 
-    testWidgets('fixed shows the height from the bottom and both are saved', (tester) async {
+    testWidgets('fixed shows the height from the bottom and saves it', (tester) async {
       await open(tester, 'fixed');
       expect(find.byKey(const ValueKey('look-bottom')), findsOneWidget);
       expect(find.text(trStrings['settings.look.bottom']!), findsOneWidget);
       final slider = tester.widget<CupertinoSlider>(find.descendant(of: find.byKey(const ValueKey('look-bottom')), matching: find.byType(CupertinoSlider)));
       expect((slider.value, slider.min, slider.max), (8.0, 2.0, 30.0));
       slider.onChanged!(15);
-      final stack = tester.widget<CupertinoSwitch>(find.descendant(of: find.byKey(const ValueKey('look-stack')), matching: find.byType(CupertinoSwitch)));
-      expect(stack.value, isTrue);
-      stack.onChanged!(false);
       await tester.pump(const Duration(milliseconds: 400));
       final style = saved.last['style'] as Map;
-      expect((style['bottomPercent'], style['stackPrevious']), (15, false));
+      expect(style['bottomPercent'], 15);
+      expect(find.byKey(const ValueKey('look-background')), findsOneWidget);
       await close(tester);
     });
 
-    testWidgets('above shows the previous line but not the height', (tester) async {
+    testWidgets('above shows the background but not the height; the unused previous-line switch is gone', (tester) async {
       await open(tester, 'above');
       expect(find.byKey(const ValueKey('look-bottom')), findsNothing);
-      expect(find.byKey(const ValueKey('look-stack')), findsOneWidget);
+      expect(find.byKey(const ValueKey('look-background')), findsOneWidget);
+      expect(find.byKey(const ValueKey('look-stack')), findsNothing);
       await close(tester);
     });
   });

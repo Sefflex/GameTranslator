@@ -129,15 +129,12 @@ struct StyleEditor: View {
                     SliderRow(title: L("Ekran konumu (alttan yükseklik)", "Screen position (height from the bottom)"),
                               value: $style.bottomPercent, range: 2...30, format: { "%\($0)" })
                 }
+                // Örtmede zemin her zaman tam koyudur (İngilizce görünmesin); kaydırıcının etkisi olmadığı için gizli.
                 if style.placement != "cover" {
-                    ToggleRow(title: L("Önceki satır soluk kalsın", "Keep the previous line faded"),
-                              help: L("Hızlı konuşmada önceki satır yenisinin üstünde kısa süre görünür.",
-                                      "In fast dialogue the previous line stays above the new one for a moment."),
-                              isOn: $style.stackPrevious)
+                    SliderRow(title: L("Zemin koyuluğu", "Background darkness"),
+                              help: L("Yazının arkasındaki siyah zemin. 0: zemin yok.", "The black background behind the text. 0: no background."),
+                              value: $style.background, range: 0...100, step: 5, format: { "%\($0)" })
                 }
-                SliderRow(title: L("Zemin koyuluğu", "Background darkness"),
-                          help: L("Yazının arkasındaki siyah zemin. 0: zemin yok.", "The black background behind the text. 0: no background."),
-                          value: $style.background, range: 0...100, step: 5, format: { "%\($0)" })
             }
             if showsDisplayMode {
                 SettingsCard(title: "Android TV",
@@ -191,9 +188,6 @@ struct SubtitlePreview: View {
                 LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.27), Color(red: 0.05, green: 0.06, blue: 0.09)],
                                startPoint: .top, endPoint: .bottom)
                 VStack(spacing: 4 * scale) {
-                    if style.placement != "cover" && style.stackPrevious {
-                        styled(Text(verbatim: L("Önceki satır.", "The previous line.")), scale: scale).opacity(0.45)
-                    }
                     styled(text, scale: scale)
                 }
                 .padding(.horizontal, 24)

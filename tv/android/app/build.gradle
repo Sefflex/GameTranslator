@@ -8,8 +8,8 @@ android {
         applicationId 'com.gametranslator.tv'
         minSdk 24
         targetSdk 35
-        versionCode 114
-        versionName '1.0.14'
+        versionCode 116
+        versionName '1.0.16'
     }
     // Sürümde imza depo sırrından gelir; yoksa geliştirme anahtarıyla imzalanır.
     signingConfigs {

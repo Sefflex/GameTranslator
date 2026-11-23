@@ -100,7 +100,6 @@ public static class ScreenRenderer
                 }, 600, 420, Path.Combine(folder, $"tv-kart-{suffix}-{language}.png"));
                 // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
                 Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}-{language}.png"));
-                Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}-{language}.png"));
                 Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}-{language}.png"));
                 Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}-{language}.png"));
             }

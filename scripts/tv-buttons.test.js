@@ -76,7 +76,11 @@ for (const [name, file] of Object.entries(SOURCES)) {
 test('OBS katmanının kopyaları Windows dosyasıyla birebir aynı', () => {
   const windows = read(OVERLAY);
   assert.equal(read('core/Sources/GameTranslatorCore/Resources/obs-overlay.html'), windows);
-  assert.equal(read('core/obs-overlay.html'), windows);
+});
+
+test('OBS ile TV örtme yerleşiminin ortalama ve yazı boyu kuralı aynı', () => {
+  const rule = (file, name) => { const s = read(file); const i = s.indexOf(`  function ${name}`); return s.slice(i, s.indexOf('\n  }\n', i)); };
+  for (const name of ['coverSpan', 'coverFontSize']) assert.equal(rule(SOURCES.obs, name), rule(SOURCES.tv, name), name);
 });
 
 test('TV, OBS ve ikinci ekranın tuş tanıma kuralı aynı', () => {

@@ -120,9 +120,39 @@ public sealed class DesktopSubtitleOverlay : Window
     internal static Rect WorkArea() => _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
         SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
 
-    public static void SetTargetMonitor(int left, int top, int width, int height)
+    /// <summary>Altyazının çıkacağı monitörün çalışma alanı, ölçekli birimde (DIP). null: ana ekranın çalışma alanı.</summary>
+    public static void SetTargetMonitor(double left, double top, double width, double height)
     {
-        _targetMonitorRect = new Rect(left, top, width, height);
+        _targetMonitorRect = width > 0 && height > 0 ? new Rect(left, top, width, height) : null;
+    }
+
+    /// <summary>
+    /// Görüntü kaynağı bir monitörse altyazı o monitöre yerleşir; değilse ana ekrana. Açılışta, kaynak seçilince ve
+    /// ayarlar sıfırlanınca çağrılır (eskiden yalnız listeden seçilince çağrılıyordu).
+    /// </summary>
+    public static void ApplyTarget(string? target)
+    {
+        try
+        {
+            if (GameTranslator.Shell.MonitorTarget.Resolve(target, Services.WindowCaptureService.GetMonitorAreas()) is not { } area)
+            {
+                _targetMonitorRect = null;
+                return;
+            }
+            var systemScale = 1.0;
+            if (Application.Current?.MainWindow is { } window && PresentationSource.FromVisual(window) is { CompositionTarget: { } device })
+                systemScale = device.TransformToDevice.M11;
+            else
+                systemScale = VisualTreeHelper.GetDpi(new System.Windows.Controls.Border()).DpiScaleX;
+            var (left, top, width, height) = GameTranslator.Shell.MonitorTarget.ToDips(area, systemScale);
+            SetTargetMonitor(left, top, width, height);
+            SubtitleLog.Write($"altyazı katmanı: monitör {area.Index} ({width:0}x{height:0} DIP, sistem ölçeği {systemScale:0.##}, monitör ölçeği {area.Scale:0.##})");
+        }
+        catch (Exception ex)
+        {
+            _targetMonitorRect = null;
+            SubtitleLog.Write($"altyazı katmanı: monitör uygulanamadı: {ex.Message}");
+        }
     }
 
     private readonly TextBlock _subtitleText;
@@ -535,6 +565,11 @@ public sealed class DesktopSubtitleOverlay : Window
             right = Math.Min(1, center + half);
             if (right - left < half * 2) { if (left <= 0) right = Math.Min(1, half * 2); else left = Math.Max(0, 1 - half * 2); }
         }
+        else
+        {
+            // Ortaya yakın satırda bar ekran ortasında: yarım okunan ilk satır onu sola kaydırmaz (TV ile aynı kural).
+            (left, right) = GameTranslator.Shell.CoverLayout.Span(left, right);
+        }
         double top = Math.Max(0, source.Top - padY), bottom = Math.Min(1, source.Bottom + padY);
         if (right - left < minWidth)
         {
@@ -557,38 +592,19 @@ public sealed class DesktopSubtitleOverlay : Window
 
         var scale = _bar.TextSize / 100.0;
         var baseSize = Math.Clamp(style.FontSize * 0.62, 20, 52) * scale;
-        // Boylar tam sayıdır: ondalıklı sınırlarda aşağı yuvarlanan orta nokta hep aynı kalıyor, arama hiç bitmiyordu
-        // (1.8.41'de bilgisayardaki altyazı penceresi donup belleği dolduruyordu).
-        var low = (int)Math.Max(14, Math.Round(baseSize * 0.55));
-        // Tek satırlık altyazıda en büyük boy satırın boyudur; birden çok satırsa ayardaki boyun biraz üstü.
-        // Yazı boyutu ayarı tek satırda da geçerli: %100'ün üstü yazıyı oyunun satırından büyütür (bar da büyür).
+        // Boy sabittir (ayardaki boy): satır uzunluğuna göre büyüyüp küçülmez, uzun çeviride bar yukarı ve aşağı büyür.
+        // Yalnız çok uzun paragraf çalışma alanının %40'ını aşarsa küçülür (TV ile aynı kural).
         var lineHeight = areaHeight - extra * 2;
-        var high = (int)Math.Round(lineHeight < baseSize * 2.2 ? lineHeight * 0.82 * scale : baseSize * 1.15);
-        high = Math.Max(low, Math.Min((int)Math.Round(baseSize * 1.6), high));
-        var fitHeight = areaHeight + Math.Max(0, (scale - 1) * lineHeight);
-        bool Fits(double size)
+        double Measure(double size)
         {
             _subtitleText.FontSize = size;
             Services.SpeakerText.Show(_subtitleText, _lastText, style, _speakers);
             _subtitleText.InvalidateMeasure();
             _container.InvalidateMeasure();
             _container.Measure(new Size(areaWidth, double.PositiveInfinity));
-            return _container.DesiredSize.Height <= fitHeight + 1;
+            return _container.DesiredSize.Height;
         }
-        int best = low;
-        if (Fits(high)) best = high;
-        else if (Fits(low))
-        {
-            int a = low, b = high;
-            // a sığar, b sığmaz; her turda aralık daralır (en çok ~6 tur).
-            while (b - a > 1)
-            {
-                var mid = a + (b - a) / 2;
-                if (Fits(mid)) a = mid; else b = mid;
-            }
-            best = a;
-        }
-        Fits(best);
+        Measure(GameTranslator.Shell.CoverLayout.FontSize(baseSize, Measure, work.Height * 0.4));
         var height = Math.Max(areaHeight, Math.Ceiling(_container.DesiredSize.Height));
         Width = areaWidth;
         Height = height;

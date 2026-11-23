@@ -357,14 +357,14 @@
                                 </Border>
                             </Grid>
 
-                            <!-- ===== TV ve OBS: aynı ayarlar; OBS sekmesinde OBS'in ayrı görünümünü düzenler ===== -->
+                            <!-- ===== TV, OBS ve bilgisayar: aynı ayarlar; OBS/bilgisayar sekmesinde o ekranın ayrı görünümünü düzenler ===== -->
                             <StackPanel x:Name="DisplayTvPart">
-                            <!-- Yalnız OBS sekmesinde: TV ile aynı mı, OBS'e nasıl eklenir -->
+                            <!-- OBS ve bilgisayar sekmesinde: TV ile aynı mı (OBS'te ayrıca OBS'e nasıl eklenir) -->
                             <Border x:Name="ObsStylePart" Visibility="Collapsed" Style="{StaticResource Glass}" Padding="18,14" Margin="0,0,0,14">
                                 <StackPanel>
                                     <TextBlock x:Name="ObsAddressHint" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="13" Margin="0,0,0,10" />
                                     <CheckBox x:Name="ObsSameCheck" Content="{t:T 'Same as the TV'}" Checked="OnObsSame" Unchecked="OnObsSame" />
-                                    <TextBlock Text="{t:T 'When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected.'}" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="12" Margin="26,4,0,0" />
+                                    <TextBlock x:Name="SameStyleHint" Text="{t:T 'When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected.'}" TextWrapping="Wrap" Style="{StaticResource HintText}" FontSize="12" Margin="26,4,0,0" />
                                 </StackPanel>
                             </Border>
                             <StackPanel x:Name="StyleControls">
@@ -656,6 +656,11 @@
                                     <!-- Ortak havuz (CouchSubs): pakette olmayan satırlar yeni paketler için anonim gönderilir -->
                                     <CheckBox x:Name="SharePoolCheck" Content="{t:T 'Send lines that are not in a pack to the shared pool'}" Checked="OnSharePool" Unchecked="OnSharePool" Margin="0,0,0,4" Cursor="Hand" />
                                     <TextBlock Text="{t:T 'New game packs are made from these. Only the text of the English line in the game and the name of the game running on the PS5 are sent; your name, PSN account and IP address are not. Turning this off also deletes the lines waiting to be sent.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                    <!-- GTA 6 özel ayarları: oyun telefonunun mesajları kendi balonunun üstünde çevrilir -->
+                                    <TextBlock Text="{t:T 'GTA 6 settings'}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" />
+                                    <CheckBox x:Name="Gta6PhoneCheck" Content="{t:T 'Translate phone messages'}" Checked="OnGta6Phone" Unchecked="OnGta6Phone" Margin="0,0,0,4" Cursor="Hand" />
+                                    <TextBlock Text="{t:T 'When a chat is open on the in-game phone, the translation of each message appears on the TV over its own bubble.'}" FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                                     <!-- Desteklenen Oyunlar ve Canlı Yama Durumu Metni -->
                                     <Border Background="{DynamicResource wellBrush}" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">

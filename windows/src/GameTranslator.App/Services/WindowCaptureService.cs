@@ -134,7 +134,24 @@ public static class WindowCaptureService
 
     private const uint MONITORINFOF_PRIMARY = 1;
 
-    public sealed record DisplayMonitorInfo(int Index, string Name, int Left, int Top, int Width, int Height, bool IsPrimary);
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hMonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    private const int MDT_EFFECTIVE_DPI = 0;
+
+    /// <param name="Work">Çalışma alanı (görev çubuğu hariç) ve monitörün ölçeği; altyazı katmanı bunu kullanır.</param>
+    public sealed record DisplayMonitorInfo(int Index, string Name, int Left, int Top, int Width, int Height, bool IsPrimary,
+        GameTranslator.Shell.MonitorArea? Work = null);
+
+    /// <summary>Altyazı katmanının yerleşeceği monitör alanları (çalışma alanı, fiziksel piksel).</summary>
+    public static IReadOnlyList<GameTranslator.Shell.MonitorArea> GetMonitorAreas() =>
+        GetDisplayMonitors().Select(m => m.Work ?? new GameTranslator.Shell.MonitorArea(m.Index, m.Left, m.Top, m.Width, m.Height, 1.0, m.IsPrimary)).ToList();
+
+    private static double MonitorScale(IntPtr monitor)
+    {
+        try { return GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out var dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0; }
+        catch { return 1.0; } // Windows 8.1 öncesi: shcore yok
+    }
 
     public static IReadOnlyList<DisplayMonitorInfo> GetDisplayMonitors()
     {
@@ -153,7 +170,9 @@ public static class WindowCaptureService
                     int h = mi.rcMonitor.Height;
                     string primaryLabel = isPrimary ? " " + Localizer.Current["(Main Display)"] : "";
                     string name = $"🖥️ {Localizer.Current.Format("Monitor %@", index + 1)}: {w}x{h}{primaryLabel}";
-                    list.Add(new DisplayMonitorInfo(index, name, mi.rcMonitor.Left, mi.rcMonitor.Top, w, h, isPrimary));
+                    var work = new GameTranslator.Shell.MonitorArea(index, mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Width, mi.rcWork.Height,
+                        MonitorScale(hMon), isPrimary);
+                    list.Add(new DisplayMonitorInfo(index, name, mi.rcMonitor.Left, mi.rcMonitor.Top, w, h, isPrimary, work));
                     index++;
                 }
                 return true;

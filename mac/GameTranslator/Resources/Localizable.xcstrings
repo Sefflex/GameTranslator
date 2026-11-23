@@ -20522,6 +20522,86 @@
           }
         }
       }
+    },
+    "When on, the computer screen shows the subtitle like the TV. Turn it off to give the computer screen its own look; the TV and OBS are not affected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, the computer screen shows the subtitle like the TV. Turn it off to give the computer screen its own look; the TV and OBS are not affected."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açıkken bilgisayar ekranındaki altyazı TV'dekinin aynısıdır. Kapatınca bilgisayar ekranına ayrı görünüm verebilirsin; TV ve OBS etkilenmez."
+          }
+        }
+      }
+    },
+    "COMPUTER SCREEN PREVIEW (WHERE THE TRANSLATION APPEARS)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "COMPUTER SCREEN PREVIEW (WHERE THE TRANSLATION APPEARS)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BİLGİSAYAR EKRANI ÖNİZLEMESİ (ÇEVİRİNİN ÇIKACAĞI YER)"
+          }
+        }
+      }
+    },
+    "GTA 6 settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 settings"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 özel ayarları"
+          }
+        }
+      }
+    },
+    "Translate phone messages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate phone messages"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefon mesajlarını çevir"
+          }
+        }
+      }
+    },
+    "When a chat is open on the in-game phone, the translation of each message appears on the TV over its own bubble.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a chat is open on the in-game phone, the translation of each message appears on the TV over its own bubble."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyundaki telefonda sohbet açılınca her mesajın çevirisi TV'de kendi balonunun üstünde çıkar."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

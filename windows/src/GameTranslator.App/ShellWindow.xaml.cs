@@ -39,17 +39,20 @@ public partial class ShellWindow : Window
         // Bilgisayarda gösterilecek çeviriler küçük, üstte duran bir kutuda çıkar.
         controller.PcResultReady += PcResultWindow.Display;
         // Canlı oyun içi Türkçe altyazıyı doğrudan bilgisayar ekranında (HUD overlay) göster
-        Action<string, int, GameTranslator.Core.TextBox?> overlayHandler = (text, ms, box) => DesktopSubtitleOverlay.Display(text, ms, controller.Settings.Style, box);
+        Action<string, int, GameTranslator.Core.TextBox?> overlayHandler = (text, ms, box) => DesktopSubtitleOverlay.Display(text, ms, controller.Settings.EffectivePcStyle, box);
         controller.LiveSubtitleShown += overlayHandler;
         controller.SubtitlesCleared += DesktopSubtitleOverlay.Clear;
         // Sürekli okunan ek alanlar da bilgisayar ekranında, oyundaki yazının üstünde (TV ve OBS ile aynı görünüm)
         Action<string, string, GameTranslator.Core.TextBox?, double?> regionHandler = (id, text, box, line) =>
-            DesktopRegionOverlay.Show(id, text, box, line, controller.Settings.Style);
+            DesktopRegionOverlay.Show(id, text, box, line, controller.Settings.EffectivePcStyle);
         controller.RegionShown += regionHandler;
         controller.RegionsCleared += DesktopRegionOverlay.Clear;
         DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
         DesktopRegionOverlay.Offsets = controller.Settings.PcRegionOffsets ?? new Dictionary<string, Shell.PcOffset>();
         DesktopSubtitleOverlay.Initialize();
+        // Seçilen monitör açılışta da uygulanır: eskiden yalnız listeden seçilince uygulanıyor, her açılışta altyazı ana
+        // ekranın ölçeğiyle hesaplanıp yukarı kayıyordu.
+        Loaded += (_, _) => DesktopSubtitleOverlay.ApplyTarget(controller.Settings.DesktopWindowName);
         Closed += (_, _) =>
         {
             controller.PcResultReady -= PcResultWindow.Display;

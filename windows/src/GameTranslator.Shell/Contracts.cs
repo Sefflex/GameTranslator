@@ -49,6 +49,8 @@ public sealed record UserSettings
     /// kullanılır. Altyazıyı alışılmadık yerde gösteren oyunlar için kapatılıp alan elle çizilebilir.
     /// </summary>
     public bool AutoRegion { get; init; } = true;
+    /// <summary>GTA 6'daki telefonun mesajları kendiliğinden çevrilir, her mesaj kendi balonunun üstünde (varsayılan açık).</summary>
+    public bool Gta6Phone { get; init; } = true;
     /// <summary>Aktif çeviri motoru (DirectML, Gemini veya DeepL).</summary>
     public TranslationEngine Engine { get; init; } = TranslationEngine.DirectML;
     /// <summary>Ek bölge 1 (ör. sağ üstteki görev paneli); null ise kapalı. Num 1 tuşuyla bir kez okunup çevrilir.</summary>
@@ -70,6 +72,11 @@ public sealed record UserSettings
     public SubtitleStyle Style { get; init; } = new();
     /// <summary>OBS katmanının ayrı görünümü; null ise TV'ninkiyle aynıdır (eski ayarlarda alan yoktur: görünüm değişmez).</summary>
     public SubtitleStyle? ObsStyle { get; init; }
+    /// <summary>Bilgisayar ekranındaki altyazının ayrı görünümü; null ise TV'ninkiyle aynıdır (eski ayarlarda alan yoktur).</summary>
+    public SubtitleStyle? PcStyle { get; init; }
+    /// <summary>Bilgisayar ekranında kullanılan görünüm: ayrı görünüm varsa o, yoksa TV'ninki.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SubtitleStyle EffectivePcStyle => PcStyle ?? Style;
     /// <summary>Bilgisayar ekranında gösterilen altyazının arkasındaki barın görünümü (TV'ye gitmez).</summary>
     public PcBarSettings PcBar { get; init; } = new();
 

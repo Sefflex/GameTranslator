@@ -48,6 +48,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(Settings.from(text: settings.jsonText)).buttonLayout, "playstation")
     }
 
+    func testGta6PhoneIsOnByDefaultAndSaved() throws {
+        XCTAssertTrue(Settings().gta6Phone)
+        XCTAssertTrue(Settings.from([:]).gta6Phone)
+        var settings = Settings()
+        settings.gta6Phone = false
+        XCTAssertFalse(try XCTUnwrap(Settings.from(text: settings.jsonText)).gta6Phone)
+    }
+
     func testPresetNameWins() {
         let settings = Settings.from(["extraAreas": [["preset": "phone", "live": true, "region": ["top": 0.1]]]])
         XCTAssertEqual(settings.extraAreas.region(1), ExtraAreaPreset.phone.region)

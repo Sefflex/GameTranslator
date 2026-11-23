@@ -151,7 +151,7 @@
   var PLACEMENTS = { fixed: 1, cover: 1, above: 1, below: 1 };
   var HOLD_MAX_MS = 6000;
   var bottomPercent = 7, placement = 'fixed', speakerColor = '', baseFontSize = 46;
-  var currentBox = null, currentSource = null, currentLine = 0;
+  var currentBox = null, currentSource = null;
   var fitted = false, coverBackground = '', holdUntil = 0, hideTimer = null;
 
   // 1080p'deki piksel değerini kaynağın gerçek boyuna çevirir (TV uygulaması 1080p'de çizer).
@@ -293,7 +293,6 @@
   function showSubtitle(text, duration, box, paragraphs, source, line) {
     if (!text) return hideSubtitle();
     currentSource = paragraphs ? null : validBox(source);
-    currentLine = typeof line === 'number' && line > 0 ? line : 0;
     holdUntil = Date.now() + Math.min(HOLD_MAX_MS, 2000 + text.length * 60);
     currentBox = validBox(box);
     var el = $('subtitle-text');
@@ -360,12 +359,39 @@
     }
   }
 
-  // Çeviriyi oyunun altyazısının kapladığı alana sığdırır (TV uygulamasındaki fitToSource ile aynı): aynı genişlikte
-  // sarılır, yazı boyu alana sığan en büyük boydur; en küçük boyda da sığmıyorsa zemin yazıya göre büyür.
+  // Satırın ortası ekran ortasına yakınsa örtü ekran ortasına göre simetrik genişler: İngilizce yine tamamen örtülür,
+  // çeviri ortada çıkar. İlk karede satırın yalnız bir kısmı okunduğunda çeviri sola kayıp sonra ortaya atlamaz.
+  // Kenardaki yazı (konuşma balonu, köşe yazısı) olduğu yerde kalır.
+  function coverSpan(left, right) {
+    var center = (left + right) / 2;
+    if (Math.abs(center - 0.5) > 0.12) return { left: left, right: right };
+    var l = Math.min(left, 1 - right);
+    return { left: l, right: 1 - l };
+  }
+
+  // Örtme modunda yazı boyu ayardaki boydur; satır uzunluğuna göre büyüyüp küçülmez (uzun çeviride zemin büyür).
+  // Yalnız sarılmış yazı maxHeight'ı aşarsa küçülür; alt sınır ayardaki boyun 0,55 katı. Boylar tam sayıdır
+  // (1.8.41'de ondalık sınırlarda arama bitmiyordu).
+  function coverFontSize(base, textHeightAt, maxHeight) {
+    var high = Math.round(base), low = Math.max(1, Math.round(base * 0.55));
+    if (textHeightAt(high) <= maxHeight) return high;
+    if (textHeightAt(low) > maxHeight) return low;
+    var a = low, b = high;
+    while (b - a > 1) {
+      var mid = Math.floor((a + b) / 2);
+      if (textHeightAt(mid) <= maxHeight) a = mid; else b = mid;
+    }
+    return a;
+  }
+
+  // Çeviriyi oyunun altyazısının kapladığı alana sığdırır (TV uygulamasındaki fitToSource ile aynı): yazı boyu sabittir,
+  // sığmayan yazıda zemin büyür.
   function fitToSource(el, cover, box) {
     var padX = 0.008, padY = 0.006;
     var left = Math.max(0, box.left - padX), right = Math.min(1, box.right + padX);
     var top = Math.max(0, box.top - padY), bottom = Math.min(1, box.bottom + padY);
+    var span = coverSpan(left, right);
+    left = span.left; right = span.right;
     var minWidth = 0.16;
     if (right - left < minWidth) {
       var center = (left + right) / 2;
@@ -394,26 +420,13 @@
     text.style.padding = '0 ' + px(6) + 'px';
     text.style.lineHeight = '1.2';
 
+    // Boy sabittir (ayardaki boy); yazı sığmazsa aşağıda zemin büyür. Çok uzun paragraf ekranın %40'ını aşarsa küçülür.
     var base = px(baseFontSize);
-    var low = Math.max(px(16), Math.round(base * 0.55));
-    var high = currentLine > 0 ? Math.round(currentLine * perY * 1.05) : Math.round(base * 1.15);
-    high = Math.max(low, Math.min(Math.round(base * 1.6), high));
-    var fits = function (size) {
+    var maxHeight = (window.innerHeight || document.documentElement.clientHeight || 1080) * 0.4;
+    text.style.fontSize = coverFontSize(base, function (size) {
       text.style.fontSize = size + 'px';
-      var rect = text.getBoundingClientRect();
-      return rect.width <= area.width + 1 && rect.height <= area.height + 1;
-    };
-    var best = low;
-    if (fits(high)) best = high;
-    else if (fits(low)) {
-      var a = low, b = high;
-      while (b - a > 1) {
-        var mid = Math.floor((a + b) / 2);
-        if (fits(mid)) a = mid; else b = mid;
-      }
-      best = a;
-    }
-    text.style.fontSize = best + 'px';
+      return text.getBoundingClientRect().height;
+    }, maxHeight) + 'px';
 
     var rect = text.getBoundingClientRect();
     var growTop = Math.max(0, area.top - rect.top + 2) / perY, growBottom = Math.max(0, rect.bottom - area.bottom + 2) / perY;

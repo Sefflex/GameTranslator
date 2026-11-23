@@ -1246,6 +1246,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Ek bölge okuyucusu da yeni dil ve motorla yeniden kurulur.
         regionWatcher?.Reset();
         regionWatcher = null;
+        // Telefon çevirmeni de yeni motorla kurulur; eski dildeki çeviriler atılır.
+        phoneTranslator = null;
+        phoneCache.Clear();
+        phoneWatcher.Reset();
         // Eski hatta süren okuma beklenmez; yeni hat ilk karesini hemen alır.
         frameGate.Reset();
         ActiveSourceLanguage = settings.SourceLanguage;
@@ -1270,7 +1274,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
         // (Önce cihaz üstü çeviri gösterip Gemini'ninkini sonra yerine koyma denendi: ekrandaki yazının değişmesi
         // kullanıcıya göre mantıklı değildi; Gemini seçiliyse çeviri yine doğrudan Gemini'den gelir. Hattın Upgrader'ı kaldı.)
-        var built = new SubtitlePipeline(reader, new ContinuationTranslator(MakeTranslator(), looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false)
+        var built = new SubtitlePipeline(reader, new ContinuationTranslator(new NumberGuardTranslator(MakeTranslator()), looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false)
         {
             Phrasebook = phrasebook,
             Names = names,
@@ -1660,6 +1664,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Duraklatıldıysa kare yalnız ek bölgeler ve serbest alan için saklanır; altyazı okunmaz.
         if (subtitlesPaused) return;
         TryFindSubtitles(frame);
+        TryReadPhone(frame);
         // Önceki kare hâlâ işleniyorsa bu kare atlanır; okuma kareleri biriktirmez.
         var current = pipeline;
         if (current is null) return;
@@ -1761,6 +1766,67 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             }
         });
     }
+
+    // GTA 6 telefonu (çekirdeğin GamePhone/PhoneWatcher'ı; Mac ile aynı): kare en çok 1,2 sn'de bir tümüyle okunur, sohbet
+    // iki okumada tutarlıysa her mesajın çevirisi TV'ye ve OBS'e kendi balonunun yerinde gider ("ekranı çevir" ile aynı
+    // olay). Telefon kapanınca çeviriler kalkar. Yalnız İngilizce oyunda, ayar açıkken ve ekran çevirisi sürmüyorken.
+    private const int PhoneEveryMs = 1200;
+    private readonly PhoneWatcher phoneWatcher = new();
+    private readonly Dictionary<string, string> phoneCache = [];
+    private ITextReader? phoneReader;
+    private long lastPhone;
+    private int phoneBusy;
+
+    private void TryReadPhone(Frame frame)
+    {
+        var at = Environment.TickCount64;
+        if (!settings.Gta6Phone || settings.SourceLanguage != "en" || screenWork is not null || DateTime.UtcNow < screenShownUntil) return;
+        if (at - lastPhone < PhoneEveryMs || Interlocked.Exchange(ref phoneBusy, 1) == 1) return;
+        lastPhone = at;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                phoneReader ??= services.MakeReader("en");
+                if (phoneReader is not { } reader) return;
+                var change = phoneWatcher.Next(reader.ReadLines(frame, deep: false));
+                if (change.Kind == PhoneWatcher.Kind.Clear)
+                {
+                    server.ClearScreen();
+                    SubtitleLog.Write("telefon kapandı");
+                }
+                else if (change is { Kind: PhoneWatcher.Kind.Show, Chat: { } chat })
+                {
+                    var translator = phoneTranslator ??= new NumberGuardTranslator(MakeTranslator());
+                    var items = new List<ScreenTranslation.Item>();
+                    foreach (var bubble in chat.Bubbles.Where(b => !b.IsPlace))
+                    {
+                        if (!phoneCache.TryGetValue(bubble.Text, out var translated))
+                        {
+                            try { translated = (await translator.TranslateAsync(bubble.Text).ConfigureAwait(false)).Trim(); }
+                            catch (TranslatorException) { translated = bubble.Text; }
+                            phoneCache[bubble.Text] = translated;
+                        }
+                        items.Add(new ScreenTranslation.Item(bubble.Text, translated, bubble.Box, bubble.LineHeight));
+                    }
+                    if (phoneCache.Count > 300) phoneCache.Clear();
+                    server.SendScreen(items, 60000);
+                    SubtitleLog.Write($"telefon: {chat.Contact}, {items.Count} mesaj");
+                }
+            }
+            catch (Exception error)
+            {
+                SubtitleLog.Write($"telefon okunamadı: {error.GetType().Name}: {error.Message}");
+            }
+            finally
+            {
+                Volatile.Write(ref phoneBusy, 0);
+            }
+        });
+    }
+
+    /// <summary>Telefon mesajlarının çevirmeni; motor ya da dil değişince yeniden kurulur.</summary>
+    private ITextTranslator? phoneTranslator;
 
     private static string FindName(SubtitleFinder.Verdict verdict) => verdict switch
     {

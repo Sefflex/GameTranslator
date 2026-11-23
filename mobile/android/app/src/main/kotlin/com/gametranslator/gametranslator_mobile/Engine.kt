@@ -10,6 +10,7 @@ import android.util.Log
 import com.gametranslator.gametranslator_mobile.core.ContinuationTranslator
 import com.gametranslator.gametranslator_mobile.core.EnglishWords
 import com.gametranslator.gametranslator_mobile.core.ExtraAreas
+import com.gametranslator.gametranslator_mobile.core.NumberGuardTranslator
 import com.gametranslator.gametranslator_mobile.core.ButtonLayout
 import com.gametranslator.gametranslator_mobile.core.ButtonLayoutVote
 import com.gametranslator.gametranslator_mobile.core.IconReader
@@ -490,7 +491,8 @@ object Engine : Native.SessionListener {
         regionTranslator = engine
         // Baştaki konuşmacı işareti ("- ", ">>") motorlara gönderilmez; hangi motor çevirirse çevirsin korunur. Ekranda
         // sarılmış satırlar motora tek satır olarak gider.
-        val prefixed = PrefixTranslator(engine)
+        // Sayıların (fiyat, uzaklık, saat) değeri çeviride değiştiyse bir kez daha korunarak çevrilir.
+        val prefixed = PrefixTranslator(NumberGuardTranslator(engine))
         val joined = TextTranslator { text -> prefixed.translate(text.replace('\n', ' ')) }
         // Art arda altyazılara bölünen cümle bütün olarak çevrilir, konuşmacı adı çevrilmez (hangi motor seçilirse seçilsin).
         // Kısa ünlemler ("Well?", "Hurry!") İngilizceden Türkçeye hazır karşılıkla çevrilir.

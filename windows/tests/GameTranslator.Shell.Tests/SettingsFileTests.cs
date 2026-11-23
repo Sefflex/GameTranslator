@@ -135,4 +135,26 @@ public sealed class SettingsFileTests : IDisposable
         foreach (var part in path.Split('.')) node = node?[part];
         return node;
     }
+
+    [Fact]
+    public void AnOldFileWithoutPcStyleUsesTheTvStyleOnThePc()
+    {
+        File.WriteAllText(FilePath, """{ "Style": { "FontSize": 52 } }""");
+        var settings = new SettingsFile(FilePath).Load()!;
+        Assert.Null(settings.PcStyle);
+        Assert.Same(settings.Style, settings.EffectivePcStyle);
+        Assert.Equal(52, settings.EffectivePcStyle.FontSize);
+    }
+
+    [Fact]
+    public void APcStyleIsSavedAndReadBackWithoutTouchingTheTvOrObs()
+    {
+        var store = new SettingsFile(FilePath);
+        var tv = new SubtitleStyle(FontSize: 46);
+        store.Save(new UserSettings { Style = tv, PcStyle = tv with { FontSize = 30 } });
+        var loaded = store.Load()!;
+        Assert.Equal(30, loaded.EffectivePcStyle.FontSize);
+        Assert.Equal(46, loaded.Style.FontSize);
+        Assert.Null(loaded.ObsStyle);
+    }
 }

@@ -101,7 +101,11 @@ final class SubtitlePipeline: @unchecked Sendable {
             let packed = self.packLookup?(source).flatMap { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             if packed == nil { self.onUnpacked?(source.replacingOccurrences(of: "\n", with: " ")) }
             var translated = packed?.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if translated == nil { translated = await self.translator.translate(source)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if translated == nil {
+                // Sayıların (fiyat, uzaklık, saat) değeri çeviride değiştiyse bir kez daha korunarak çevrilir.
+                translated = await NumberGuard.translate(source) { await self.translator.translate($0) }?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
             self.finish(number, session: current, source: source, packed: packed, translated: translated, box: box)
         }
     }

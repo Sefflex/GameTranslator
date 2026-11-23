@@ -409,6 +409,7 @@ public final class Engine: @unchecked Sendable {
             pipeline = nil
             regionWatcher?.reset()
             regionWatcher = nil
+            phoneQueue.async { [weak self] in self?.phoneWatcher.reset() }
             resetAutoRegion()
             server.clearRegions()
             emitRegion(.clearAll)
@@ -951,6 +952,7 @@ public final class Engine: @unchecked Sendable {
             return true
         }
         offerRegions(image)
+        offerPhone(image)
         guard go else { return }
         readQueue.async { [weak self] in
             self?.readFrame(image)
@@ -1233,6 +1235,53 @@ public final class Engine: @unchecked Sendable {
     private func offerRegions(_ image: CGImage) {
         guard let watcher = regionWatcher else { return }
         watcher.offer(FrameAreas(image: image), areas: settings.watchedAreas)
+    }
+
+    // MARK: - GTA 6 telefonu
+    // Telefonun sohbet ekranı kendiliğinden tanınır (çekirdeğin GamePhone/PhoneWatcher'ı): kare en çok 1,2 sn'de bir
+    // tümüyle okunur, sohbet iki okumada tutarlıysa her mesajın çevirisi TV'ye kendi balonunun yerinde gider ("ekranı
+    // çevir" ile aynı olay). Telefon kapanınca çeviriler kalkar. Yalnız İngilizce oyunda ve ayar açıkken çalışır.
+
+    private let phoneQueue = DispatchQueue(label: "gt.phone", qos: .utility)
+    /// Yalnız telefon kuyruğunda kullanılır.
+    private let phoneWatcher = PhoneWatcher()
+    private var phoneCache: [String: String] = [:]
+    /// frameLock altında.
+    private var phoneBusy = false
+    private var phoneLastAt: TimeInterval = 0
+
+    private func offerPhone(_ image: CGImage) {
+        let current = settings
+        guard current.gta6Phone, current.sourceLanguage == "en", let translator = regionTranslator else { return }
+        let now = Self.now()
+        let go = frameLock.withLock { () -> Bool in
+            guard !phoneBusy, now - phoneLastAt >= 1.2 else { return false }
+            phoneBusy = true
+            phoneLastAt = now
+            return true
+        }
+        guard go else { return }
+        phoneQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.frameLock.withLock { self.phoneBusy = false } }
+            guard let reading = try? VisionReader(language: "en").readLines(image, deep: false) else { return }
+            switch self.phoneWatcher.next(reading) {
+            case .none:
+                return
+            case .clear:
+                self.server.clearScreen()
+                self.log(2, "telefon kapandı")
+            case .show(let chat):
+                let items = chat.bubbles.filter { !$0.isPlace }.map { bubble -> ScreenTranslation.Item in
+                    let translated = self.phoneCache[bubble.text] ?? Engine.blocking { await translator.translate(bubble.text) } ?? bubble.text
+                    self.phoneCache[bubble.text] = translated
+                    return ScreenTranslation.Item(source: bubble.text, translation: translated, box: bubble.box, lineHeight: bubble.lineHeight)
+                }
+                if self.phoneCache.count > 300 { self.phoneCache.removeAll() }
+                self.server.sendScreen(items, durationMs: 60000)
+                self.log(2, "telefon: \(chat.contact), \(items.count) mesaj")
+            }
+        }
     }
 
     /// Eşzamansız çeviriyi GCD kuyruğunda bekler (ek alan turları ve çekirdeğin eşzamanlı çevirmen arayüzü için).

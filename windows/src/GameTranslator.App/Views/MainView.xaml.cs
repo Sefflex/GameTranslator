@@ -295,6 +295,7 @@ public partial class MainView : UserControl
 
         // Checkboxlar
         SharePoolCheck.IsChecked = s.SharePool;
+        Gta6PhoneCheck.IsChecked = s.Gta6Phone;
         DubbingCheck.IsChecked = s.DubbingEnabled;
         MutePcCheck.IsChecked = isMutePc;
 
@@ -721,15 +722,25 @@ public partial class MainView : UserControl
         DisplayTargetPc.IsChecked = pc;
         DisplayTargetObs.IsChecked = obs && !pc;
         DisplayTargetTv.IsChecked = !pc && !obs;
-        DisplayTvPart.Visibility = pc ? Visibility.Collapsed : Visibility.Visible;
+        styleTarget = pc ? StyleTarget.Pc : obs ? StyleTarget.Obs : StyleTarget.Tv;
+        // Bilgisayar sekmesinde yazı görünümü (TV ile aynı ya da ayrı) ve altında bilgisayara özel bar ayarları görünür.
+        DisplayTvPart.Visibility = Visibility.Visible;
         DisplayPcPart.Visibility = pc ? Visibility.Visible : Visibility.Collapsed;
-        editingObs = obs && !pc;
-        ObsStylePart.Visibility = editingObs ? Visibility.Visible : Visibility.Collapsed;
-        // Görüntü modu yalnız Android TV uygulamasının ayarıdır; OBS sekmesinde gösterilmez.
-        AndroidTvModePart.Visibility = editingObs ? Visibility.Collapsed : Visibility.Visible;
+        ObsStylePart.Visibility = styleTarget == StyleTarget.Tv ? Visibility.Collapsed : Visibility.Visible;
+        // Görüntü modu yalnız Android TV uygulamasının ayarıdır; OBS ve bilgisayar sekmesinde gösterilmez.
+        AndroidTvModePart.Visibility = styleTarget == StyleTarget.Tv ? Visibility.Visible : Visibility.Collapsed;
+        ObsAddressHint.Visibility = styleTarget == StyleTarget.Obs ? Visibility.Visible : Visibility.Collapsed;
         ObsAddressHint.Text = Localizer.Current.Format("In OBS add a Browser source with the address %@ (1920 × 1080). The settings below apply only to OBS.", $"http://localhost:{controller.ServerPort}/obs");
-        PreviewTitle.Text = editingObs ? Localizer.Current["LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)"] : Localizer.Current["LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)"];
-        TestSubtitleButton.Content = editingObs ? Localizer.Current["Send a test subtitle"] : Localizer.Current["Send a test to the TV"];
+        SameStyleHint.Text = styleTarget == StyleTarget.Pc
+            ? Localizer.Current["When on, the computer screen shows the subtitle like the TV. Turn it off to give the computer screen its own look; the TV and OBS are not affected."]
+            : Localizer.Current["When on, OBS shows the subtitle exactly like the TV. Turn it off to give OBS its own look; the TV is not affected."];
+        PreviewTitle.Text = styleTarget switch
+        {
+            StyleTarget.Obs => Localizer.Current["LIVE OBS PREVIEW (WHERE THE TRANSLATION APPEARS)"],
+            StyleTarget.Pc => Localizer.Current["COMPUTER SCREEN PREVIEW (WHERE THE TRANSLATION APPEARS)"],
+            _ => Localizer.Current["LIVE TV PREVIEW (WHERE THE TRANSLATION APPEARS)"],
+        };
+        TestSubtitleButton.Content = styleTarget == StyleTarget.Tv ? Localizer.Current["Send a test to the TV"] : Localizer.Current["Send a test subtitle"];
         LoadStyleControls();
     }
 
@@ -1095,7 +1106,7 @@ public partial class MainView : UserControl
     private void UpdateRegionLook(Func<SubtitleStyle, SubtitleStyle> change)
     {
         var s = controller.Settings;
-        controller.Settings = s with { Style = change(s.Style), ObsStyle = s.ObsStyle is { } obs ? change(obs) : null };
+        controller.Settings = s with { Style = change(s.Style), ObsStyle = s.ObsStyle is { } obs ? change(obs) : null, PcStyle = s.PcStyle is { } pc ? change(pc) : null };
     }
 
     private void OnRegionLook(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1310,17 +1321,32 @@ public partial class MainView : UserControl
 
     // --- Tab 2: TV Görünümü & Renkler ---
 
-    /// <summary>Altyazı Görünümü'nde OBS sekmesi açık: aşağıdaki denetimler OBS'in ayrı görünümünü düzenler.</summary>
-    private bool editingObs;
+    /// <summary>Altyazı Görünümü'nde hangi ekranın görünümü düzenleniyor.</summary>
+    private enum StyleTarget { Tv, Obs, Pc }
 
-    /// <summary>Düzenlenen görünüm: TV'ninki ya da (OBS sekmesinde) OBS'inki; OBS'in ayrı görünümü yoksa TV'ninki.</summary>
-    private SubtitleStyle EditedStyle => editingObs ? controller.Settings.ObsStyle ?? controller.Settings.Style : controller.Settings.Style;
+    private StyleTarget styleTarget = StyleTarget.Tv;
 
-    /// <summary>Görünüm değişikliği düzenlenen ekrana yazılır (OBS sekmesinde TV'ye dokunmaz) ve hemen gönderilir.</summary>
+    /// <summary>OBS ya da bilgisayar sekmesinin ayrı görünümü (yoksa null: TV ile aynı).</summary>
+    private SubtitleStyle? OwnStyle => styleTarget switch
+    {
+        StyleTarget.Obs => controller.Settings.ObsStyle,
+        StyleTarget.Pc => controller.Settings.PcStyle,
+        _ => null,
+    };
+
+    /// <summary>Düzenlenen görünüm: TV'ninki ya da (OBS/bilgisayar sekmesinde) o ekranınki; ayrı görünüm yoksa TV'ninki.</summary>
+    private SubtitleStyle EditedStyle => OwnStyle ?? controller.Settings.Style;
+
+    /// <summary>Görünüm değişikliği düzenlenen ekrana yazılır (OBS/bilgisayar sekmesinde TV'ye dokunmaz) ve hemen gönderilir.</summary>
     private void EditStyle(Func<SubtitleStyle, SubtitleStyle> change)
     {
         var s = controller.Settings;
-        controller.Settings = editingObs ? s with { ObsStyle = change(s.ObsStyle ?? s.Style) } : s with { Style = change(s.Style) };
+        controller.Settings = styleTarget switch
+        {
+            StyleTarget.Obs => s with { ObsStyle = change(s.ObsStyle ?? s.Style) },
+            StyleTarget.Pc => s with { PcStyle = change(s.PcStyle ?? s.Style) },
+            _ => s with { Style = change(s.Style) },
+        };
         controller.SyncStyle();
         UpdateTvPreview();
     }
@@ -1353,9 +1379,9 @@ public partial class MainView : UserControl
         var overlay = controller.Settings.Style.DisplayMode == TvDisplayMode.Overlay;
         TvModeOverlay.IsChecked = overlay;
         TvModeInApp.IsChecked = !overlay;
-        // OBS sekmesi: "TV ile aynı" açıkken denetimler TV'nin değerlerini gösterir, değiştirilemez
-        ObsSameCheck.IsChecked = controller.Settings.ObsStyle is null;
-        StyleControls.IsEnabled = !editingObs || controller.Settings.ObsStyle is not null;
+        // OBS ve bilgisayar sekmesi: "TV ile aynı" açıkken denetimler TV'nin değerlerini gösterir, değiştirilemez
+        ObsSameCheck.IsChecked = OwnStyle is null;
+        StyleControls.IsEnabled = styleTarget == StyleTarget.Tv || OwnStyle is not null;
         loading = was;
         UpdateTvPreview();
     }
@@ -1364,8 +1390,11 @@ public partial class MainView : UserControl
     {
         if (loading) return;
         var s = controller.Settings;
-        // Kapatınca OBS, TV'nin o anki görünümüyle başlar; açınca yine TV'yi izler
-        controller.Settings = s with { ObsStyle = ObsSameCheck.IsChecked == true ? null : s.ObsStyle ?? s.Style };
+        // Kapatınca OBS (ya da bilgisayar ekranı) TV'nin o anki görünümüyle başlar; açınca yine TV'yi izler
+        var same = ObsSameCheck.IsChecked == true;
+        controller.Settings = styleTarget == StyleTarget.Pc
+            ? s with { PcStyle = same ? null : s.PcStyle ?? s.Style }
+            : s with { ObsStyle = same ? null : s.ObsStyle ?? s.Style };
         controller.SyncStyle();
         LoadStyleControls();
     }
@@ -1608,6 +1637,12 @@ public partial class MainView : UserControl
     {
         if (loading) return;
         EditStyle(st => st with { Bold = BoldCheck.IsChecked == true });
+    }
+
+    private void OnGta6Phone(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        controller.Settings = controller.Settings with { Gta6Phone = Gta6PhoneCheck.IsChecked == true };
     }
 
     private void OnSharePool(object sender, RoutedEventArgs e)
@@ -2177,6 +2212,11 @@ public partial class MainView : UserControl
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             controller.ResetSettings();
+            // Bilgisayardaki altyazının bellekteki görünümü ve konum kutusu da sıfırlanır (eskiden program kapanana kadar
+            // eski kutu geçerli kalıyordu).
+            if (DesktopSubtitleOverlay.IsPositioning) DesktopSubtitleOverlay.FinishPositioning();
+            DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
+            DesktopSubtitleOverlay.ApplyTarget(controller.Settings.DesktopWindowName);
             LoadSettings();
             UpdateOcrBox();
             UpdateTvPreview();
@@ -2649,14 +2689,7 @@ public partial class MainView : UserControl
                 }
             }
 
-            if (target.StartsWith("monitor:", StringComparison.OrdinalIgnoreCase) && int.TryParse(target["monitor:".Length..], out int mIndex))
-            {
-                var monitors = WindowCaptureService.GetDisplayMonitors();
-                if (monitors.FirstOrDefault(m => m.Index == mIndex) is { } mon)
-                {
-                    DesktopSubtitleOverlay.SetTargetMonitor(mon.Left, mon.Top, mon.Width, mon.Height);
-                }
-            }
+            DesktopSubtitleOverlay.ApplyTarget(target);
         }
     }
 
@@ -2678,14 +2711,7 @@ public partial class MainView : UserControl
                 }
             }
 
-            if (target.StartsWith("monitor:", StringComparison.OrdinalIgnoreCase) && int.TryParse(target["monitor:".Length..], out int mIndex))
-            {
-                var monitors = WindowCaptureService.GetDisplayMonitors();
-                if (monitors.FirstOrDefault(m => m.Index == mIndex) is { } mon)
-                {
-                    DesktopSubtitleOverlay.SetTargetMonitor(mon.Left, mon.Top, mon.Width, mon.Height);
-                }
-            }
+            DesktopSubtitleOverlay.ApplyTarget(target);
         }
     }
 
