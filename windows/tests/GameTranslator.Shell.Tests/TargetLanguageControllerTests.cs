@@ -16,6 +16,15 @@ public class TargetLanguageControllerTests
     }
 
     [Fact]
+    public void PackLanguageFollowsTheTargetLanguage()
+    {
+        Assert.Equal("tr", AppController.PackLanguageFor("en", "tr"));
+        Assert.Equal("ar", AppController.PackLanguageFor("en", "ar"));
+        Assert.Null(AppController.PackLanguageFor("en", "de"));
+        Assert.Null(AppController.PackLanguageFor("ja", "tr"));
+    }
+
+    [Fact]
     public void ExistingSettingsFileKeepsTurkish()
     {
         // Eski sürümün ayar dosyasında çeviri dili ve arayüz dili yoktur

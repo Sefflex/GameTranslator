@@ -1277,11 +1277,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }, server, new ReadScheduler());
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
-        // Paketler Türkçedir: başka bir dile çevirirken paket aranmaz ve pakette bulunmayan satır "Türkçe paket için"
-        // ortak havuza sunulmaz (yoksa Arapça isteyen kullanıcıya Türkçe satır gösterilirdi).
-        if (TurkishExtras)
+        // Her çeviri dilinin kendi paketleri var (Türkçe, Arapça): paketi olmayan dilde paket aranmaz. Pakette bulunmayan
+        // satır ortak havuza yalnız Türkçede sunulur (havuz Türkçe paketler için).
+        if (PackLanguage is { } packLanguage) CommunityPatchManager.Shared.SetPackLanguage(packLanguage);
+        if (PackLanguage is not null)
         {
-            built.PackMissed += OfferToPool;
+            if (TurkishExtras) built.PackMissed += OfferToPool;
             // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
             built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
                 ? CommunityPatchManager.Shared.Match(text)
@@ -1415,8 +1416,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (regionReader is not null) regionReader.ButtonLayout = settings.EffectiveButtonLayout;
         // Görev yazısı gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
         // Tuş çubuğundaki komutlar ("OPEN ✕", "PUT DOWN ○") sözlükten, simgeleriyle; motora gitmez.
-        regionWatcher.PackLookup = TurkishExtras
-            ? text => UiPrompts.Translate(text) is { } command ? new PackMatch(command, [])
+        var turkish = TurkishExtras;
+        regionWatcher.PackLookup = PackLanguage is not null
+            ? text => turkish && UiPrompts.Translate(text) is { } command ? new PackMatch(command, [])
                 : CommunityPatchManager.Shared.GameKnown ? CommunityPatchManager.Shared.Match(text) : null
             : null;
     }
@@ -1567,6 +1569,15 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// kullanılabilir mi: yalnız İngilizce oyun Türkçeye çevrilirken. Arayüz, başka dilde bunları gizler ya da açıklar.
     /// </summary>
     public bool TurkishExtras => settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(settings.TargetLanguage);
+
+    /// <summary>Paketi olan çeviri dilleri (sunucudaki paketlerin "lang" alanı).</summary>
+    public static readonly IReadOnlySet<string> PackLanguages = new HashSet<string> { "tr", "ar" };
+
+    /// <summary>Oyun paketlerinin dili: İngilizce oyun ve paketi olan bir çeviri dili; yoksa null (paket aranmaz).</summary>
+    public static string? PackLanguageFor(string source, string target) =>
+        source.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.Find(target)?.Code is { } code && PackLanguages.Contains(code) ? code : null;
+
+    public string? PackLanguage => PackLanguageFor(settings.SourceLanguage, settings.TargetLanguage);
 
     /// <summary>
     /// Seçili motor seçili çeviri dilinde gerçekten çalışıyor mu; çalışmıyorsa çeviriyi Google yapar. Arayüz bunu söyler.

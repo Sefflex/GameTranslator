@@ -479,6 +479,10 @@ class Bridge {
   static Future<void> setAccountId(Uint8List accountId) => _channel.invokeMethod('setAccountId', base64Encode(accountId));
 
   static Future<void> setIntroSeen(bool seen) => _channel.invokeMethod('setIntroSeen', seen);
+
+  /// Sürüm duyurusu [id] gösterildi mi (her duyuru bir kez).
+  static Future<bool> noticeSeen(String id) async => await _channel.invokeMethod<bool>('noticeSeen', id) ?? false;
+  static Future<void> setNoticeSeen(String id) => _channel.invokeMethod('setNoticeSeen', id);
   static Future<void> forgetAccount() => _channel.invokeMethod('forgetAccount');
   static Future<void> forgetConsole() => _channel.invokeMethod('forgetConsole');
 

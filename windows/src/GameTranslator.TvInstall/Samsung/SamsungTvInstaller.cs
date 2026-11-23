@@ -15,7 +15,7 @@ public enum SamsungInstallError
     Unreachable,
     LoginFailed,
     CertificateFailed,
-    /// <summary>TV, Tizen 5.0'dan (2019) eski.</summary>
+    /// <summary>TV, Tizen 3.0'dan (2017) eski.</summary>
     TooOld,
     InstallFailed,
 }
@@ -75,7 +75,7 @@ public sealed partial class SamsungTvInstaller(string host, string profilesDirec
         Progress?.Invoke("reading");
         var capabilities = await device.CapabilityAsync(cancellationToken);
         var platform = capabilities.GetValueOrDefault("platform_version", "").Trim();
-        if (platform.Length > 0 && Versions.IsNewer("5.0", platform))
+        if (platform.Length > 0 && Versions.IsNewer("3.0", platform))
             throw new SamsungInstallException(SamsungInstallError.TooOld, platform);
         var toolPath = capabilities.GetValueOrDefault("sdk_toolpath")?.Trim() is { Length: > 0 } path ? path : "/opt/usr/apps/tmp";
 

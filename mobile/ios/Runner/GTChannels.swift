@@ -98,6 +98,11 @@ final class GTChannels: NSObject {
         case "setIntroSeen":
             store.introSeen = call.arguments as? Bool ?? true
             result(nil)
+        case "noticeSeen":
+            result(store.noticeSeen(call.arguments as? String ?? ""))
+        case "setNoticeSeen":
+            store.setNoticeSeen(call.arguments as? String ?? "")
+            result(nil)
         case "forgetConsole":
             store.console = nil
             result(nil)

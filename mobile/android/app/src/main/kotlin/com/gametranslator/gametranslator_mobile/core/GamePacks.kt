@@ -310,6 +310,8 @@ class GamePackLibrary(
      */
     private val bundled: (() -> List<Pair<String, () -> ByteArray>>)?,
     private val userDirectory: File?,
+    /** Kullanıcı klasöründe en düşük öncelikli sayılan paketler (önceki paket sunucusundan kalanlar): önce yüklenir. */
+    private val lowPriority: (() -> Set<String>)? = null,
 ) {
     data class Info(val id: String, val title: String, val entries: Int, val builtIn: Boolean)
 
@@ -322,6 +324,8 @@ class GamePackLibrary(
      * çok pakette varsa kapsam o paketlerden biri değilse ilkine geçer; hiç tam eşleşme olmadıysa bulanık arama yapılmaz.
      */
     private var scope: Int? = null
+    /** Son yüklemede düşük öncelikli sayılanlar. */
+    private var lowLoaded: Set<String> = emptySet()
 
     val infos: List<Info>
         get() = synchronized(lock) {
@@ -452,10 +456,12 @@ class GamePackLibrary(
 
     private fun noteHit(current: List<Pair<GamePack, Boolean>>, number: Long) {
         val off = disabled
-        val owners = current.indices.filter { current[it].first.id !in off && current[it].first.contains(number) }
-        val first = owners.firstOrNull() ?: return
+        val all = current.indices.filter { current[it].first.id !in off && current[it].first.contains(number) }
         synchronized(lock) {
             if (packs !== current) return
+            // Önceki sunucudan kalan paket, satır başka bir pakette de varsa oynanan oyun sayılmaz.
+            val owners = all.filter { current[it].first.id !in lowLoaded }.ifEmpty { all }
+            val first = owners.firstOrNull() ?: return
             if (owners.size == 1 || scope !in owners) scope = first
         }
     }
@@ -501,7 +507,11 @@ class GamePackLibrary(
             }
             add(name, data, true)
         }
-        userDirectory?.listFiles()?.filter { it.isFile && isPackFile(it.name) }?.sortedBy { it.name }?.forEach { file ->
+        // Arama listenin sonundan başlar: düşük öncelikliler başa.
+        val low = lowPriority?.invoke() ?: emptySet()
+        lowLoaded = low
+        userDirectory?.listFiles()?.filter { it.isFile && isPackFile(it.name) }
+            ?.sortedWith(compareBy({ baseName(it.name) !in low }, { it.name }))?.forEach { file ->
             val data = try {
                 file.readBytes()
             } catch (error: IOException) {

@@ -67,7 +67,66 @@ public sealed class CommunityPatchManager
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private readonly object _gate = new();
     private readonly List<GamePatch> _patches = [];
-    private readonly GamePackLibrary _packLibrary;
+    private GamePackLibrary _packLibrary;
+
+    /// <summary>Paketlerin dili (çeviri dili): Türkçe uygulamayla gelen paketler + indirilenler; başka diller yalnız indirilenler.</summary>
+    public string PackLanguage { get; private set; } = PackUpdater.Language;
+
+    /// <summary>Paket dili değişti (o dilin paketleri indirilmeli).</summary>
+    public event Action? PackLanguageChanged;
+
+    private static GamePackLibrary CreateLibrary(string language) =>
+        string.Equals(language, PackUpdater.Language, StringComparison.OrdinalIgnoreCase)
+            ? new GamePackLibrary(GamePackLibrary.EmbeddedPacks, GamePackLibrary.UserDirectory, () => PackUpdater.LegacyIds(PackUpdater.DefaultStateFile))
+            : new GamePackLibrary(null, GamePackLibrary.UserDirectoryFor(language), () => PackUpdater.LegacyIds(PackUpdater.StateFileFor(language)));
+
+    /// <summary>Elle seçilen paketin yeni dildeki karşılığı ("gta-6" ↔ "gta-6-ar").</summary>
+    private static string? MapPackId(string? id, string language, IEnumerable<string> ids)
+    {
+        if (id is null) return null;
+        var all = ids.ToHashSet(StringComparer.Ordinal);
+        if (all.Contains(id)) return id;
+        var baseId = id.EndsWith("-ar", StringComparison.Ordinal) ? id[..^3] : id;
+        var mapped = string.Equals(language, PackUpdater.Language, StringComparison.OrdinalIgnoreCase) ? baseId : baseId + "-" + language;
+        return all.Contains(mapped) ? mapped : id;
+    }
+
+    /// <summary>
+    /// Paket dilini değiştirir (ayarlardaki çeviri dili). Kütüphane o dilinkiyle değişir, arka planda açılır; elle seçilen
+    /// oyun yeni dildeki paketine geçer. Değiştiyse <see cref="PackLanguageChanged"/>.
+    /// </summary>
+    public void SetPackLanguage(string language)
+    {
+        language = language.ToLowerInvariant();
+        if (language == PackLanguage) return;
+        GamePackLibrary library;
+        lock (_gate)
+        {
+            PackLanguage = language;
+            PacksReady = false;
+            library = CreateLibrary(language);
+            _packLibrary = library;
+            _patches.Clear();
+        }
+        Reload();
+        Task.Run(() =>
+        {
+            try
+            {
+                library.WarmUp();
+                if (!ReferenceEquals(library, _packLibrary)) return;
+                var mapped = MapPackId(_selectedGameId, language, library.Packs.Select(p => p.Id));
+                if (mapped != _selectedGameId) { _selectedGameId = mapped; try { if (mapped is not null) File.WriteAllText(SelectionFile, mapped); } catch { } }
+                library.Pinned = _selectedGameId;
+                PacksReady = true;
+                library.Detected = library.FindByGameName(RunningGame?.Name);
+                UpdateSummaryCache();
+                PatchesUpdated?.Invoke();
+            }
+            catch { }
+        });
+        PackLanguageChanged?.Invoke();
+    }
     private string? _selectedGameId;
     private string _cachedSummary = Localizer.Current["✅ Community game patches are ready (0ms)"];
     public bool IsEnabled { get; set; } = true;
@@ -207,7 +266,8 @@ public sealed class CommunityPatchManager
     public CommunityPatchManager()
     {
         PatchesDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "patches");
-        _packLibrary = new GamePackLibrary(GamePackLibrary.EmbeddedPacks, GamePackLibrary.UserDirectory);
+        // Önceki paket sunucusundan kalan paketler en düşük öncelikte: aynı satır bizim paketimizde varsa onunki.
+        _packLibrary = CreateLibrary(PackLanguage);
         try
         {
             Directory.CreateDirectory(PatchesDirectory);

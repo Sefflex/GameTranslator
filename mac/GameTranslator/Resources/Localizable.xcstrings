@@ -20474,6 +20474,54 @@
           }
         }
       }
+    },
+    "GTA 6 is now fully in Turkish": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 is now fully in Turkish"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 artık tamamen Türkçe"
+          }
+        }
+      }
+    },
+    "Game packs now come from our own server. Every line of GTA 6 has been translated into Turkish, so subtitles appear instantly from the pack.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game packs now come from our own server. Every line of GTA 6 has been translated into Turkish, so subtitles appear instantly from the pack."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun paketlerimiz artık kendi sunucumuzdan geliyor. GTA 6'nın bütün metinleri Türkçeye çevrildi; altyazılar paketten anında gelir."
+          }
+        }
+      }
+    },
+    "Great!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Great!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harika!"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

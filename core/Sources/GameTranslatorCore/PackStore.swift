@@ -15,14 +15,17 @@ public struct RemotePack: Equatable, Sendable {
     public var sha256: String
     public var size: Int64
     public var entries: Int
+    /// Paketin çeviri dili ("tr"); sunucu yazmadıysa Türkçe sayılır.
+    public var lang: String
 
-    public init(id: String, title: String, version: Int64, sha256: String, size: Int64, entries: Int) {
+    public init(id: String, title: String, version: Int64, sha256: String, size: Int64, entries: Int, lang: String = "tr") {
         self.id = id
         self.title = title
         self.version = version
         self.sha256 = sha256
         self.size = size
         self.entries = entries
+        self.lang = lang
     }
 }
 
@@ -43,6 +46,12 @@ public struct PackDownloadError: Error, CustomStringConvertible {
 public protocol PackServer {
     func list() throws -> [RemotePack]
     func download(_ id: String) throws -> Data
+    /// Sunucunun kimliği (adresi). Değişirse (uygulama başka bir paket sunucusuna geçti) yenileme haftayı beklemez.
+    var identity: String { get }
+}
+
+public extension PackServer {
+    var identity: String { "" }
 }
 
 /// Sunucudaki yeni ve güncellenen oyun paketleri (ücretsiz, hesapsız): sunucudan indirilir, SHA-256 ile doğrulanıp
@@ -54,20 +63,40 @@ public protocol PackServer {
 /// biriyle aynıysa indirilmez (uygulamada zaten var); yalnız gerekince ve yenileme başına bir kez hesaplanır.
 public final class PackStore: @unchecked Sendable {
     public static let refreshIntervalMs: Int64 = 7 * 24 * 60 * 60 * 1000
-    /// CouchSubs'ın paket sunucusu (yazarının izniyle; aynı paket biçimi).
-    public static let defaultURL = "https://couchsubs-packs.enmera.workers.dev"
+    /// Varsayılan paket dili (İngilizce → Türkçe). Her depo tek bir dilin paketlerini tutar (`language`); sunucudaki
+    /// başka dillerin paketleri o depoya inmez, sorulmaz ve elde olanları sildirmez.
+    public static let language = "tr"
+
+    /// Sunucu listesinden bir dilin paketleri.
+    public static func usable(_ packs: [RemotePack], language: String = PackStore.language) -> [RemotePack] {
+        packs.filter { $0.lang.lowercased() == language.lowercased() }
+    }
+
+    /// Bu deponun dili (PackTranslation.packLanguage).
+    public let language: String
+    /// GameTranslator'ın paket sunucusu (server/packs).
+    public static let defaultURL = "https://gametranslator-packs.gametranslator-pool.workers.dev"
     private static let manifestName = "packs.state"
+
+    /// Paket adından oyunun adı: "Grand Theft Auto VI (ek satırlar)" ile "Grand Theft Auto VI" aynı oyundur.
+    static func gameName(_ title: String) -> String {
+        var name = title.trimmingCharacters(in: .whitespaces).lowercased()
+        for suffix in [" (ek satırlar)", " (extra lines)"] where name.hasSuffix(suffix) { name = String(name.dropLast(suffix.count)) }
+        return name
+    }
 
     /// Küçük harf hex SHA-256.
     public static func sha256(_ data: Data) -> String { Digest.hex(Digest.sha256(data)) }
 
-    /// `bundled`: sunucudaki sürüm uygulamayla gelenle aynı; dosyası yok.
+    /// `bundled`: sunucudaki sürüm uygulamayla gelenle aynı; dosyası yok. `legacy`: önceki paket sunucusundan inmiş;
+    /// şimdiki sunucu aynı kimlikte paket çıkarana kadar cihazda kalır, listede yok diye silinmez.
     public struct Local: Equatable, Sendable {
         public var id: String
         public var title: String
         public var version: Int64
         public var sha256: String
         public var bundled: Bool = false
+        public var legacy: Bool = false
     }
 
     /// Yenilemenin sonucu: indirilen ve silinen paketler; `skipped` true ise süresi gelmediği için bakılmadı.
@@ -86,7 +115,8 @@ public final class PackStore: @unchecked Sendable {
 
     /// `clock`: Unix zamanı, milisaniye.
     public init(directory: URL, server: PackServer, clock: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-                bundledHashes: @escaping () throws -> Set<String> = { [] }) {
+                bundledHashes: @escaping () throws -> Set<String> = { [] }, language: String = PackStore.language) {
+        self.language = language.lowercased()
         self.directory = directory
         self.server = server
         self.clock = clock
@@ -111,14 +141,39 @@ public final class PackStore: @unchecked Sendable {
 
     public var lastCheck: Int64 { locked { manifest().checked } }
 
+    /// Elde paket var ama son yenileme başka bir sunucudandı (uygulama yeni paket sunucusuna geçti, henüz bakılmadı).
+    /// Paketleri sormadan kurmayan uygulamalar (Mac, Windows) bu geçişi sormadan yapar: aynı oyunların yeni sürümü.
+    public var serverChanged: Bool {
+        locked {
+            let (_, packs, source) = manifest()
+            return !packs.isEmpty && source != server.identity
+        }
+    }
+
+    /// Önceki paket sunucusundan inmiş, şimdiki sunucuda karşılığı olmayan paketler. Kütüphanede en düşük önceliktedir:
+    /// aynı satır şimdiki sunucunun bir paketinde de varsa onunki kullanılır (bkz. GamePackLibrary `lowPriority`).
+    public func legacyIds() -> Set<String> {
+        locked { Set(manifest().packs.filter { $0.legacy && !$0.bundled }.map(\.id)) }
+    }
+
     /// Süresi geldiyse (ya da `force`) sunucuya bakar ve değişen paketleri indirir (bloklar). Liste alınamazsa hata
     /// fırlatır, elde olanlar kalır; inemeyen paket bir sonraki açılışta yeniden denenir.
     @discardableResult
     public func refresh(force: Bool = false) throws -> Refresh {
         try locked { () throws -> Refresh in
-            let (checked, current) = manifest()
-            if !force && !current.isEmpty && clock() - checked < Self.refreshIntervalMs { return Refresh(skipped: true) }
-            let remote = try server.list()
+            let (checked, stored, source) = manifest()
+            // Başka bir sunucudan gelindiyse (uygulama güncellendi, adres değişti) hemen bakılır; oradan inen paketler
+            // önceki sunucunun paketleri sayılır.
+            let switched = source != server.identity
+            let current = switched ? stored.map { local -> Local in
+                var local = local
+                if !local.bundled { local.legacy = true }
+                return local
+            } : stored
+            if !force && !switched && !current.isEmpty && clock() - checked < Self.refreshIntervalMs { return Refresh(skipped: true) }
+            let remote = Self.usable(try server.list(), language: language)
+            // Boş liste sunucu tarafında bir sorundur: hiçbir paket silinmez, bir sonraki açılışta yeniden denenir.
+            if remote.isEmpty { throw PackDownloadError(status: nil, message: "empty list") }
             try files_.createDirectory(at: directory, withIntermediateDirectories: true)
             var kept: [Local] = []
             var downloaded: [String] = []
@@ -131,8 +186,9 @@ public final class PackStore: @unchecked Sendable {
                     kept.append(existing)
                     continue
                 }
-                if let existing, !existing.bundled, sameVersion, isFile(file),
+                if var existing, !existing.bundled, sameVersion, isFile(file),
                    let data = try? Data(contentsOf: file), Self.sha256(data) == pack.sha256.lowercased() {
+                    existing.legacy = false
                     kept.append(existing)
                     continue
                 }
@@ -150,7 +206,8 @@ public final class PackStore: @unchecked Sendable {
                 // Bu paket şimdi inmedi ya da bozuk indi: eski sürümü varsa o kalır, sonraki yenilemede yeniden denenir.
                 func keepOld() {
                     if var existing, !existing.bundled, isFile(file) {
-                        existing.version = -1
+                        // Önceki sunucunun paketi yerinde kalır; yenisi sonraki yenilemede yeniden denenir.
+                        if !existing.legacy { existing.version = -1 }
                         kept.append(existing)
                     }
                 }
@@ -172,11 +229,25 @@ public final class PackStore: @unchecked Sendable {
                 kept.append(Local(id: pack.id, title: pack.title, version: pack.version, sha256: pack.sha256.lowercased()))
                 downloaded.append(pack.id)
             }
-            let removed = current.filter { local in !local.bundled && !remote.contains { $0.id == local.id } }.map(\.id)
+            // Önceki sunucudan inen paketler: şimdiki sunucu aynı oyunun bir paketini sunuyorsa (ek satır paketleri dahil)
+            // kaldırılır; sunmuyorsa cihazda kalır.
+            let servedGames = Set(remote.map { Self.gameName($0.title) })
+            let replacedLegacy = current.filter { local in
+                local.legacy && !local.bundled && !remote.contains { $0.id == local.id } && servedGames.contains(Self.gameName(local.title))
+            }.map(\.id)
+            for local in current where local.legacy && !remote.contains(where: { $0.id == local.id }) && !replacedLegacy.contains(local.id)
+                && isFile(packFile(local.id)) {
+                kept.append(local)
+            }
+            let removed = current.filter { local in !local.bundled && !local.legacy && !remote.contains { $0.id == local.id } }.map(\.id)
+                + replacedLegacy
             for id in removed { try? files_.removeItem(at: packFile(id)) }
-            // Bir paket inemediyse (sürüm -1) bir sonraki açılışta yeniden denensin diye kontrol zamanı ilerletilmez.
-            let retry = kept.contains { $0.version == -1 }
-            try writeManifest(retry ? checked : clock(), kept)
+            // Bir paket inemediyse (sürüm -1, ya da önceki sunucunun paketi yerinde kaldıysa) bir sonraki açılışta
+            // yeniden denensin diye kontrol zamanı ilerletilmez.
+            let retry = kept.contains { $0.version == -1 } ||
+                kept.contains { local in local.legacy && remote.contains { $0.id == local.id } }
+            // Süresi dolmuş sayılır: haftalık süre dolmamış olsa da bir sonraki açılışta bakılır (ör. geçişte paket inemedi).
+            try writeManifest(retry ? clock() - Self.refreshIntervalMs : clock(), kept, source: server.identity)
             return Refresh(downloaded: downloaded, removed: removed)
         }
     }
@@ -205,23 +276,27 @@ public final class PackStore: @unchecked Sendable {
         return 0
     }
 
-    private func manifest() -> (checked: Int64, packs: [Local]) {
+    private func manifest() -> (checked: Int64, packs: [Local], source: String) {
         let url = directory.appendingPathComponent(Self.manifestName)
         guard let data = try? Data(contentsOf: url),
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return (0, []) }
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return (0, [], "") }
         let packs = (json["packs"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.compactMap { item -> Local? in
             guard let id = item["id"] as? String else { return nil }
             let bundled = (item["bundled"] as? Bool) ?? (item["bundled"] as? NSNumber)?.boolValue ?? false
+            let legacy = (item["legacy"] as? Bool) ?? (item["legacy"] as? NSNumber)?.boolValue ?? false
             return Local(id: id, title: item["title"] as? String ?? id, version: Self.int64(item["version"]),
-                         sha256: item["sha256"] as? String ?? "", bundled: bundled)
+                         sha256: item["sha256"] as? String ?? "", bundled: bundled, legacy: legacy)
         }
-        return (Self.int64(json["checked"]), packs)
+        // Eski kayıtlarda "source" yoktur (o zamanki tek sunucu): boş dize, bugünkü sunucudan farklı sayılır.
+        return (Self.int64(json["checked"]), packs, json["source"] as? String ?? "")
     }
 
-    private func writeManifest(_ checked: Int64, _ packs: [Local]) throws {
+    private func writeManifest(_ checked: Int64, _ packs: [Local], source: String) throws {
         let json: [String: Any] = [
             "checked": checked,
-            "packs": packs.map { ["id": $0.id, "title": $0.title, "version": $0.version, "sha256": $0.sha256, "bundled": $0.bundled] as [String: Any] },
+            "source": source,
+            "packs": packs.map { ["id": $0.id, "title": $0.title, "version": $0.version, "sha256": $0.sha256, "bundled": $0.bundled,
+                                  "legacy": $0.legacy] as [String: Any] },
         ]
         let data = try JSONSerialization.data(withJSONObject: json)
         let target = directory.appendingPathComponent(Self.manifestName)
@@ -242,6 +317,8 @@ public final class HTTPPackServer: PackServer, @unchecked Sendable {
         self.session = session
     }
 
+    public var identity: String { baseURL }
+
     public func list() throws -> [RemotePack] {
         let body = try request("\(baseURL)/v1/packs", timeout: 15)
         guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
@@ -255,8 +332,9 @@ public final class HTTPPackServer: PackServer, @unchecked Sendable {
                 if let v = item[key] as? NSNumber { return v.int64Value }
                 return 0
             }
+            let lang = (item["lang"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "tr"
             return RemotePack(id: id, title: item["title"] as? String ?? "", version: number("version"), sha256: sha,
-                              size: number("size"), entries: Int(number("entries")))
+                              size: number("size"), entries: Int(number("entries")), lang: lang)
         }
     }
 

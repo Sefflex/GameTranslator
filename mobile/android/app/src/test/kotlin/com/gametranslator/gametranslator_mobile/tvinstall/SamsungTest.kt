@@ -403,7 +403,7 @@ class SamsungTest {
             assertTrue(error.detail!!.contains("install failed[2]"))
         }
         try {
-            installer(FakeTv(platform = "4.0"), profiles).install(fixture("input.wgt"))
+            installer(FakeTv(platform = "2.4"), profiles).install(fixture("input.wgt"))
             fail()
         } catch (error: TvInstallException) {
             assertEquals(TvError.TOO_OLD, error.error)

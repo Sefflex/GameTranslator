@@ -53,6 +53,11 @@ public final class Store: @unchecked Sendable {
         set { defaults.set(newValue, forKey: "introSeen") }
     }
 
+    /// Sürüm duyurusu `id` gösterildi mi (her duyuru bir kez).
+    public func noticeSeen(_ id: String) -> Bool { defaults.bool(forKey: "notice.\(id)") }
+
+    public func setNoticeSeen(_ id: String) { defaults.set(true, forKey: "notice.\(id)") }
+
     public var screenScale: Double {
         get { min(max(defaults.object(forKey: "screenScale") as? Double ?? 1, Self.screenScaleMin), Self.screenScaleMax) }
         set { defaults.set(min(max(newValue, Self.screenScaleMin), Self.screenScaleMax), forKey: "screenScale") }

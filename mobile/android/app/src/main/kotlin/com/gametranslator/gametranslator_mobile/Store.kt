@@ -264,6 +264,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("introSeen", false)
         set(value) = prefs.edit().putBoolean("introSeen", value).apply()
 
+    /** Sürüm duyurusu [id] gösterildi mi (her duyuru bir kez). */
+    fun noticeSeen(id: String): Boolean = prefs.getBoolean("notice.$id", false)
+
+    fun setNoticeSeen(id: String) = prefs.edit().putBoolean("notice.$id", true).apply()
+
     /** "Bu telefonda göster" ekranındaki yazı ölçeği (1 = varsayılan). */
     var screenScale: Float
         get() = prefs.getFloat("screenScale", 1f).coerceIn(SCREEN_SCALE_MIN, SCREEN_SCALE_MAX)

@@ -208,7 +208,12 @@ public sealed record PackMatch(string Text, IReadOnlyList<SpokenLine> Spoken);
 /// </summary>
 /// <param name="bundled">Uygulamayla gelen paket dosyaları (ad, içerik); verilmezse bu derlemeye gömülü olanlar.</param>
 /// <param name="userDirectory">Denemecilerin yeni paket bıraktığı klasör.</param>
-public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>>? bundled, string? userDirectory)
+/// <param name="lowPriority">
+/// Kullanıcı klasöründe en düşük öncelikli sayılan paket kimlikleri (önceki paket sunucusundan kalanlar): önce yüklenir,
+/// aynı satır başka bir pakette de varsa o kazanır ve oynanan oyun sayılmaz.
+/// </param>
+public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>>? bundled, string? userDirectory,
+    Func<IReadOnlySet<string>>? lowPriority = null)
 {
     /// <param name="BuiltIn">Kullanıcının klasöründen geldiyse false.</param>
     public sealed record Info(string Id, string Title, int Entries, bool BuiltIn);
@@ -216,6 +221,10 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     /// <summary>%LOCALAPPDATA%\GameTranslator\packs</summary>
     public static string UserDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs");
+
+    /// <summary>Bir dilin paket klasörü: Türkçe <see cref="UserDirectory"/>, başka diller "packs-ar" gibi.</summary>
+    public static string UserDirectoryFor(string language) =>
+        string.Equals(language, "tr", StringComparison.OrdinalIgnoreCase) ? UserDirectory : UserDirectory + "-" + language.ToLowerInvariant();
 
     private readonly object gate = new();
     private bool loaded;
@@ -226,6 +235,8 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     /// varsa kapsam o paketlerden biri değilse ilkine geçer; hiç tam eşleşme olmadıysa bulanık arama yapılmaz.
     /// </summary>
     private int? scope;
+    /// <summary>Son yüklemede düşük öncelikli sayılanlar.</summary>
+    private IReadOnlySet<string> lowLoaded = new HashSet<string>();
     /// <summary>Kapsam yalnız o pakette olan bir satırla belirlendi (oynanan oyun kesin).</summary>
     private bool scopeKnown;
     private IReadOnlyList<Info> infos = [];
@@ -357,6 +368,9 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         if (owners.Count == 0) return turkish;
         lock (gate)
         {
+            // Önceki sunucudan kalan paket, satır başka bir pakette de varsa oynanan oyun sayılmaz.
+            var preferred = owners.Where(index => !lowLoaded.Contains(packs[index].Id)).ToList();
+            if (preferred.Count > 0) owners = preferred;
             if (scope is { } chosen && chosen < packs.Count)
             {
                 // Oynanan oyunun paketinde de var: o oyunun çevirisi (birleşik sözlükte başka oyunun çevirisi durabilir).
@@ -480,7 +494,11 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
                 if (IsPackFile(name)) Add(name, data, true);
         if (userDirectory is not null && Directory.Exists(userDirectory))
         {
-            foreach (var file in Directory.EnumerateFiles(userDirectory).Where(f => IsPackFile(Path.GetFileName(f))).Order(StringComparer.Ordinal))
+            // Birleşik sözlükte sonraki kazanır: düşük öncelikliler başa.
+            var low = lowPriority?.Invoke() ?? new HashSet<string>();
+            lowLoaded = low;
+            foreach (var file in Directory.EnumerateFiles(userDirectory).Where(f => IsPackFile(Path.GetFileName(f)))
+                .OrderBy(f => low.Contains(BaseName(Path.GetFileName(f))) ? 0 : 1).ThenBy(f => f, StringComparer.Ordinal))
             {
                 byte[] data;
                 try { data = File.ReadAllBytes(file); }

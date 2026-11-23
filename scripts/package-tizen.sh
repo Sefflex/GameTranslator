@@ -18,6 +18,8 @@ sed -e 's/src="icon.png"/src="panel-icon.png"/' \
     tv/webos/index.html > "$OUT/index.html"
 # Masaüstü uygulamalarına gömülen imzasız paket: GameTranslator kurarken TV'ye özel sertifikayla imzalar.
 VERSION=$(sed -n 's/.* version="\([0-9.]*\)" viewmodes.*/\1/p' tv/tizen/config.xml | head -1)
+# Uygulamanın kendi bildirdiği sürüm (panelde görünür) Tizen paketinin sürümüyle aynı olsun; app.js webOS ile ortaktır.
+sed -i.bak "s/var APP_VERSION = '[0-9.]*';/var APP_VERSION = '$VERSION';/" "$OUT/app.js" && rm -f "$OUT/app.js.bak"
 mkdir -p dist/tv-app
 rm -f dist/tv-app/gametranslator-samsung_*.wgt
 PY=$(command -v python3 || command -v python)

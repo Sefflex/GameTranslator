@@ -102,6 +102,12 @@ public partial class ShellWindow : Window
         if (!force && main == showingMain) return;
         showingMain = main;
         Host.Content = main ? new MainView(controller) : new OnboardingView(controller);
+        // Sürüm duyurusu: ana ekran ilk açıldığında bir kez (pencere çizildikten sonra).
+        if (main && Services.ReleaseNotice.ShouldShow(controller.Settings.TargetLanguage))
+        {
+            Services.ReleaseNotice.MarkSeen();
+            Dispatcher.BeginInvoke(() => Views.NoticeWindow.Open(this), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)

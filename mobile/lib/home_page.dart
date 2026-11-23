@@ -105,6 +105,21 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   Future<void> loadSettings() async {
     final loaded = await Bridge.settings();
     if (mounted) setState(() => settings = loaded);
+    offerNotice(loaded);
+  }
+
+  /// Sürüm duyurusu: ana ekran ilk açıldığında bir kez; yalnız çeviri dili Türkçe olana (GTA 6 paketi Türkçedir).
+  /// Gösterilmeden önce görüldü sayılır. Yeni duyuru için kimlik değişir (Windows ve Mac'teki ReleaseNotice ile aynı).
+  static const noticeId = '2026-11-paket-sunucusu';
+  bool noticeOffered = false;
+
+  Future<void> offerNotice(AppSettings loaded) async {
+    if (noticeOffered || loaded.targetLanguage != 'tr') return;
+    noticeOffered = true;
+    if (await Bridge.noticeSeen(noticeId)) return;
+    await Bridge.setNoticeSeen(noticeId);
+    if (!mounted) return;
+    await noticeApple(context, title: t('notice.packs.title'), message: t('notice.packs.body'), action: t('notice.packs.ok'));
   }
 
   Future<void> refreshPreview() async {

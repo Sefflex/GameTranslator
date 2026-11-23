@@ -15,7 +15,8 @@ public sealed record RemotePack(
     [property: JsonPropertyName("version")] long Version,
     [property: JsonPropertyName("sha256")] string Sha256,
     [property: JsonPropertyName("size")] long? Size = null,
-    [property: JsonPropertyName("entries")] int? Entries = null);
+    [property: JsonPropertyName("entries")] int? Entries = null,
+    [property: JsonPropertyName("lang")] string? Lang = null);
 
 /// <summary>
 /// Sunucudaki yeni ve güncellenen oyun paketleri (ücretsiz, hesapsız): Android'deki PackStore'un Windows karşılığı.
@@ -30,6 +31,26 @@ public sealed partial class PackUpdater : IDisposable
 {
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromDays(7);
 
+    /// <summary>
+    /// Paketlerin kullanıldığı tek dil (İngilizce → Türkçe). Sunucudaki başka dillerin paketleri (lang alanı farklı)
+    /// indirilmez, sorulmaz ve elde olanları sildirmez; dili yazılmamış paket Türkçedir.
+    /// </summary>
+    public const string Language = "tr";
+
+    internal static bool Usable(RemotePack pack) => Usable(pack, Language);
+
+    /// <summary>Paket bu dilin mi (dili yazılmamış paket Türkçedir).</summary>
+    internal static bool Usable(RemotePack pack, string language) =>
+        string.Equals(string.IsNullOrEmpty(pack.Lang) ? Language : pack.Lang, language, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Bu güncelleyicinin dili: yalnız bu dilin paketleri sorulur ve iner (Türkçe, Arapça…).</summary>
+    public string PackLanguage { get; init; } = Language;
+
+    /// <summary>Bir dilin durum dosyası: Türkçe eski adında kalır (packs-remote.json), başka diller packs-remote-ar.json.</summary>
+    public static string StateFileFor(string language) =>
+        string.Equals(language, Language, StringComparison.OrdinalIgnoreCase) ? DefaultStateFile
+            : Path.Combine(Path.GetDirectoryName(DefaultStateFile)!, $"packs-remote-{language.ToLowerInvariant()}.json");
+
     /// <summary>Uygulamayla gelen paketin SHA-256'sı (küçük harf onaltılık); sunucudakiyle aynıysa paket indirilmez.</summary>
     public Func<string, string?>? BundledSha256 { get; init; }
     internal const int MaxPackBytes = 64 * 1024 * 1024;
@@ -41,11 +62,13 @@ public sealed partial class PackUpdater : IDisposable
     private static partial Regex Hex64();
 
     /// <param name="Version">-1: son yenilemede inemedi (eski sürümü duruyor), sonraki açılışta yeniden denenir.</param>
+    /// <param name="Legacy">Önceki paket sunucusundan inmiş: şimdiki sunucu aynı oyunun paketini sunana kadar kalır.</param>
     public sealed record Installed(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("version")] long Version,
-        [property: JsonPropertyName("sha256")] string Sha256);
+        [property: JsonPropertyName("sha256")] string Sha256,
+        [property: JsonPropertyName("legacy")] bool Legacy = false);
 
     /// <summary>Yenilemenin sonucu; <c>Skipped</c>: süresi gelmedi, <c>Failed</c>: liste alınamadı (elde olanlar kaldı).</summary>
     public sealed record Refresh(IReadOnlyList<string> Downloaded, IReadOnlyList<string> Removed, bool Skipped = false, bool Failed = false)
@@ -57,6 +80,8 @@ public sealed partial class PackUpdater : IDisposable
     {
         [JsonPropertyName("checked")] public double Checked { get; set; }
         [JsonPropertyName("packs")] public List<Installed> Packs { get; set; } = [];
+        /// <summary>Son yenilemenin yapıldığı sunucu; eski kayıtlarda yok (o zamanki tek sunucu).</summary>
+        [JsonPropertyName("source")] public string? Source { get; set; }
     }
 
     private sealed record Listing([property: JsonPropertyName("packs")] List<RemotePack>? Packs);
@@ -81,15 +106,50 @@ public sealed partial class PackUpdater : IDisposable
         this.clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 
+    /// <summary>Uygulamanın durum dosyası (%LOCALAPPDATA%\GameTranslator\packs-remote.json).</summary>
+    public static string DefaultStateFile { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs-remote.json");
+
+    private string Identity => baseUrl.AbsoluteUri;
+
     /// <summary>
-    /// Sunucu adresi: <c>COUCHSUBS_PACKS_URL</c> ortam değişkeni ya da derlemedeki <c>GameTranslatorPacksUrl</c> bilgisi
+    /// Elde paket var ama son yenileme başka bir sunucudandı (uygulama yeni paket sunucusuna geçti). Bu geçiş sormadan
+    /// yapılır (<see cref="RefreshAsync"/>): aynı oyunların yeni sürümü.
+    /// </summary>
+    public bool ServerChanged => Load() is var state && state.Packs.Count > 0 && state.Source != Identity;
+
+    /// <summary>
+    /// Önceki paket sunucusundan inmiş, şimdiki sunucuda karşılığı olmayan paketler. Kütüphanede en düşük önceliktedir
+    /// (<see cref="GamePackLibrary"/> lowPriority): aynı satır başka bir pakette de varsa onunki kullanılır.
+    /// </summary>
+    public static IReadOnlySet<string> LegacyIds(string stateFile)
+    {
+        try
+        {
+            var state = JsonSerializer.Deserialize<State>(File.ReadAllText(stateFile));
+            return (state?.Packs ?? []).Where(p => p.Legacy).Select(p => p.Id).ToHashSet();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return new HashSet<string>(); }
+    }
+
+    /// <summary>Paket adından oyunun adı: "Grand Theft Auto VI (ek satırlar)" ile "Grand Theft Auto VI" aynı oyundur.</summary>
+    internal static string GameName(string title)
+    {
+        var name = title.Trim().ToLowerInvariant();
+        foreach (var suffix in new[] { " (ek satırlar)", " (extra lines)" })
+            if (name.EndsWith(suffix, StringComparison.Ordinal)) name = name[..^suffix.Length];
+        return name;
+    }
+
+    /// <summary>
+    /// Sunucu adresi: <c>GAMETRANSLATOR_PACKS_URL</c> ortam değişkeni ya da derlemedeki <c>GameTranslatorPacksUrl</c> bilgisi
     /// (App projesinde MSBuild özelliği <c>GameTranslatorPacksUrl</c>). Hiçbiri yoksa (bugünkü durum) null: paket indirme kapalı.
     /// </summary>
     public static Uri? ConfiguredBaseUrl(string? environment = null, Assembly? assembly = null)
     {
         var fromBuild = (assembly ?? Assembly.GetEntryAssembly())?.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "GameTranslatorPacksUrl")?.Value;
-        foreach (var candidate in new[] { environment ?? Environment.GetEnvironmentVariable("COUCHSUBS_PACKS_URL"), fromBuild })
+        foreach (var candidate in new[] { environment ?? Environment.GetEnvironmentVariable("GAMETRANSLATOR_PACKS_URL"), fromBuild })
         {
             var value = candidate?.Trim();
             if (string.IsNullOrEmpty(value) || !Uri.TryCreate(value, UriKind.Absolute, out var url)) continue;
@@ -151,12 +211,17 @@ public sealed partial class PackUpdater : IDisposable
         try
         {
             var state = Load();
+            // Başka bir sunucudan gelindiyse (uygulama güncellendi, adres değişti) hemen bakılır; oradan inen paketler
+            // önceki sunucunun paketleri sayılır.
+            var switched = state.Source != Identity;
+            if (switched) state.Packs = [.. state.Packs.Select(p => p with { Legacy = true })];
             var now = clock();
             var nowSeconds = now.ToUnixTimeMilliseconds() / 1000.0;
-            if (!force && state.Checked > 0 && nowSeconds - state.Checked < RefreshInterval.TotalSeconds && state.Packs.All(p => p.Version != -1))
+            if (!force && !switched && state.Checked > 0 && nowSeconds - state.Checked < RefreshInterval.TotalSeconds && state.Packs.All(p => p.Version != -1))
                 return new Refresh([], [], Skipped: true);
             var remote = await ListAsync(cancellationToken).ConfigureAwait(false);
-            if (remote is null) return new Refresh([], [], Failed: true);
+            // Boş liste sunucu tarafında bir sorundur: hiçbir paket silinmez, sonraki açılışta yeniden denenir.
+            if (remote is null || remote.Count == 0) return new Refresh([], [], Failed: true);
             Directory.CreateDirectory(directory);
 
             var kept = new List<Installed>();
@@ -167,7 +232,7 @@ public sealed partial class PackUpdater : IDisposable
                 var wanted = pack.Sha256.ToLowerInvariant();
                 var file = PackFile(pack.Id);
                 var decision = Decide(pack, state, out var existing, out var onDisk);
-                if (decision == Decision.Keep) kept.Add(existing!);
+                if (decision == Decision.Keep) kept.Add(existing! with { Legacy = false });
                 if (decision != Decision.Download) continue;
                 var data = await GetAsync($"v1/packs/{pack.Id}", cancellationToken).ConfigureAwait(false);
                 if (data is null || data.Length > MaxPackBytes || Sha256(data) != wanted)
@@ -190,16 +255,23 @@ public sealed partial class PackUpdater : IDisposable
                 downloaded.Add(pack.Id);
             }
 
-            // Sunucudan kalkan paket silinir (yalnız bizim indirdiğimiz ve değişmemişse).
+            // Sunucudan kalkan paket silinir (yalnız bizim indirdiğimiz ve değişmemişse). Önceki sunucudan inen paket ise
+            // şimdiki sunucu aynı oyunun bir paketini sunuyorsa (ek satır paketleri dahil) silinir, sunmuyorsa kalır.
             var remoteIds = remote.Select(p => p.Id).ToHashSet();
+            var servedGames = remote.Select(p => GameName(p.Title)).ToHashSet();
             var removed = new List<string>();
             foreach (var old in state.Packs.Where(p => !remoteIds.Contains(p.Id)))
             {
                 var file = PackFile(old.Id);
+                if (old.Legacy && !servedGames.Contains(GameName(old.Title)))
+                {
+                    if (File.Exists(file)) kept.Add(old);
+                    continue;
+                }
                 if (Sha256OfFile(file) == old.Sha256) TryDelete(file);
                 removed.Add(old.Id);
             }
-            Save(new State { Checked = nowSeconds, Packs = kept });
+            Save(new State { Checked = nowSeconds, Packs = kept, Source = Identity });
             return new Refresh(downloaded, removed);
         }
         finally
@@ -223,7 +295,7 @@ public sealed partial class PackUpdater : IDisposable
     {
         var data = await GetAsync("v1/packs", cancellationToken).ConfigureAwait(false);
         if (data is null) return null;
-        try { return JsonSerializer.Deserialize<Listing>(data)?.Packs ?? []; }
+        try { return [.. (JsonSerializer.Deserialize<Listing>(data)?.Packs ?? []).Where(p => Usable(p, PackLanguage))]; }
         catch (JsonException) { return null; }
     }
 

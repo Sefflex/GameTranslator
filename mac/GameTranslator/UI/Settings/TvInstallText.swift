@@ -18,8 +18,8 @@ enum TvText {
         switch brand {
         case "lg": L("webOS. Ana ekranda \"LG Content Store\" ve alt şeritte renkli uygulama kartları bulunur.",
                      "webOS. The home screen has \"LG Content Store\" and colorful app cards along the bottom.")
-        case "samsung": L("Tizen, 2019 ve sonrası. Ana ekranda \"Samsung TV Plus\" ve \"Smart Hub\" bulunur.",
-                          "Tizen, 2019 and later. The home screen has \"Samsung TV Plus\" and \"Smart Hub\".")
+        case "samsung": L("Tizen, 2017 ve sonrası. Ana ekranda \"Samsung TV Plus\" ve \"Smart Hub\" bulunur.",
+                          "Tizen, 2017 and later. The home screen has \"Samsung TV Plus\" and \"Smart Hub\".")
         default: L("TCL, Sony, Philips, Xiaomi, Vestel, Arçelik, Beko, Grundig… Ana ekranda Google Play ya da \"Google TV\" yazar.",
                    "TCL, Sony, Philips, Xiaomi, Vestel, Arçelik, Beko, Grundig… The home screen shows Google Play or \"Google TV\".")
         }
@@ -80,8 +80,8 @@ enum TvText {
                       "Samsung's server isn't responding or the sign-in expired. Make sure the Mac is online, sign in again and retry."))
         case "TOO_OLD" where brand == "samsung":
             return (L("Bu Samsung TV çok eski", "This Samsung TV is too old"),
-                    L("TV uygulaması Tizen 5.0 (2019 modelleri) ve sonrasında çalışır. TV'nin Ayarlar › Destek › Yazılım Güncelleme ekranından güncellemeyi deneyin.",
-                      "The TV app needs Tizen 5.0 (2019 models) or later. Try updating from the TV's Settings › Support › Software Update."))
+                    L("TV uygulaması Tizen 3.0 (2017 modelleri) ve sonrasında çalışır. TV'nin Ayarlar › Destek › Yazılım Güncelleme ekranından güncellemeyi deneyin.",
+                      "The TV app needs Tizen 3.0 (2017 models) or later. Try updating from the TV's Settings › Support › Software Update."))
         case "TOO_OLD":
             return (L("Bu TV çok eski", "This TV is too old"), L("TV uygulaması bu TV'nin yazılımında çalışmıyor.", "The TV app doesn't run on this TV's software."))
         case "KEY_SERVER_OFF":

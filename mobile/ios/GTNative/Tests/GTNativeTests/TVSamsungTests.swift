@@ -405,7 +405,7 @@ final class TVSamsungTests: XCTestCase {
             XCTAssertEqual((error as? TvInstallError)?.error, .INSTALL_FAILED)
             XCTAssertTrue((error as? TvInstallError)?.detail?.contains("install failed[2]") == true)
         }
-        XCTAssertThrowsError(try installer(FakeTv(platform: "4.0")).install(TVFixtures.samsung("input.wgt"))) { error in
+        XCTAssertThrowsError(try installer(FakeTv(platform: "2.4")).install(TVFixtures.samsung("input.wgt"))) { error in
             XCTAssertEqual((error as? TvInstallError)?.error, .TOO_OLD)
         }
     }

@@ -824,7 +824,7 @@ class _TvInstallPageState extends State<TvInstallPage> {
     final current = kind!;
     final failure = result != null && !result!.ok ? result : null;
     final text = failure == null ? null : tvErrorText(failure.error, current);
-    final old = current == TvKind.samsung && (check?.year ?? 9999) < 2019;
+    final old = current == TvKind.samsung && (check?.year ?? 9999) < 2017;
     return [
       progress(totalSteps - 1, t('tv.install.title')),
       Group(

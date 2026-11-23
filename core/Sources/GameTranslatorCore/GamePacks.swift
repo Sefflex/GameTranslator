@@ -188,10 +188,17 @@ public final class GamePackLibrary: @unchecked Sendable {
     /// Kapsam yalnız o pakette olan bir satırla belirlendi (oynanan oyun kesin).
     private var scopeKnown = false
 
+    /// Kullanıcı klasöründe olup en düşük öncelikli sayılan paket kimlikleri (önceki paket sunucusundan kalanlar).
+    private let lowPriority: (() -> Set<String>)?
+    /// Son yüklemede düşük öncelikli sayılanlar (kilit altında).
+    private var lowLoaded: Set<String> = []
+
     /// `bundled`: uygulamayla gelen paket dosyaları (ad, okuyucu). `userDirectory`: denemecilerin yeni paket bıraktığı klasör.
-    public init(bundled: (() -> [BundledFile])?, userDirectory: URL?) {
+    /// `lowPriority`: kullanıcı klasöründeki bu kimlikler önce yüklenir; aynı satır başka bir pakette de varsa o kazanır.
+    public init(bundled: (() -> [BundledFile])?, userDirectory: URL?, lowPriority: (() -> Set<String>)? = nil) {
         self.bundled = bundled
         self.userDirectory = userDirectory
+        self.lowPriority = lowPriority
     }
 
     /// Klasördeki paket dosyaları uygulamayla gelen paketler sayılır (ör. uygulama paketindeki "packs" klasörü).
@@ -301,10 +308,14 @@ public final class GamePackLibrary: @unchecked Sendable {
             return (pack[number] ?? pack.segment(number)).map { PackMatch($0, packId: pack.id) }
         }
         guard let found = Self.lookup(current, number, disabled: off) else { return nil }
-        let owners = current.indices.filter { !off.contains(current[$0].pack.id) && current[$0].pack.contains(number) }
-        guard let first = owners.first else { return found }
+        var owners = current.indices.filter { !off.contains(current[$0].pack.id) && current[$0].pack.contains(number) }
+        guard !owners.isEmpty else { return found }
         return locked { () -> PackMatch? in
             guard generation == version else { return found }
+            // Önceki sunucudan kalan paket, satır başka bir pakette de varsa oynanan oyun sayılmaz.
+            let preferred = owners.filter { !lowLoaded.contains(current[$0].pack.id) }
+            if !preferred.isEmpty { owners = preferred }
+            let first = owners[0]
             if let chosen = scope, chosen < current.count {
                 // Oynanan oyunun paketinde de var: o oyunun çevirisi.
                 if owners.contains(chosen) {
@@ -415,7 +426,12 @@ public final class GamePackLibrary: @unchecked Sendable {
             add(file.name, data, builtIn: true)
         }
         if let userDirectory {
-            for file in Self.files(in: userDirectory) {
+            // Arama listenin sonundan başlar: düşük öncelikliler başa.
+            let low = lowPriority?() ?? []
+            lowLoaded = low
+            let files = Self.files(in: userDirectory)
+            let ordered = files.filter { low.contains(Self.baseName($0.name)) } + files.filter { !low.contains(Self.baseName($0.name)) }
+            for file in ordered {
                 guard let data = try? file.read() else { continue }
                 add(file.name, data, builtIn: false)
             }

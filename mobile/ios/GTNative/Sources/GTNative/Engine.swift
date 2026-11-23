@@ -116,6 +116,8 @@ public final class Engine: @unchecked Sendable {
     private let packLock = NSLock()
     private var packs: GamePackLibrary?
     private var packStore: PackStore?
+    /// `packs` ve `packStore`'un dili (çeviri dili değişince yeniden kurulur).
+    private var packsLanguage = PackStore.language
     /// Paketler açıldı mı (açılış ve sunucudan inen paketlerle yeniden yükleme sürerken false). Hazır değilken paket
     /// aranmaz, satır doğrudan çeviri motoruna gider: paketlerin açılması (zayıf telefonda saniyeler) çeviriyi bekletmesin.
     private var packsReady = false
@@ -455,6 +457,8 @@ public final class Engine: @unchecked Sendable {
             if now.engine != before.engine || now.deepLKey != before.deepLKey || now.sourceLanguage != before.sourceLanguage
                 || now.targetLanguage != before.targetLanguage || now.glossary != before.glossary || now.packsEnabled != before.packsEnabled {
                 buildPipeline()
+                // Çeviri dili değişti: o dilin paketleri (ilk kez ya da süresi geldiyse) iner.
+                if now.targetLanguage != before.targetLanguage || now.sourceLanguage != before.sourceLanguage { refreshPacks() }
             }
             if now.region != before.region || now.autoRegion != before.autoRegion {
                 readQueue.async { self.scheduler.reset() }
@@ -536,6 +540,8 @@ public final class Engine: @unchecked Sendable {
         // Türkçeye özgü parçalar (paketler, sözlük, kısa ünlemler, cihaz üstü çevirinin Türkçe düzeltmeleri) yalnız
         // İngilizce→Türkçede çalışır.
         let turkishExtras = PackTranslation.applies(sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage)
+        // Oyun paketleri İngilizce→Türkçe ve İngilizce→Arapça (her dilin kendi paketleri).
+        let packLanguage = PackTranslation.packLanguage(sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage)
         let glossary = turkishExtras ? s.parsedGlossary : Glossary.empty
         if !glossary.isEmpty { log(2, "terim sözlüğü: \(glossary.count) terim") }
         let offline: TextTranslating = turkishExtras ? FreeTranslator(inner: onDevice, glossary: glossary) : onDevice
@@ -588,13 +594,13 @@ public final class Engine: @unchecked Sendable {
             if changed { self.notifyChanged() }
         }
         // Ek alanların paketi: önce tuş çubuğu sözlüğü ("OPEN ✕" → "Aç ✕"), sonra oyun paketi (yalnız oyun bilindiğinde).
-        let regionLibrary = s.packsEnabled && turkishExtras ? packLibrary() : nil
-        regionPackLookup = !turkishExtras ? nil : { text in
-            if let prompt = UiPrompts.translate(text) { return PackMatch(prompt) }
+        let regionLibrary = s.packsEnabled ? packLanguage.flatMap { packLibrary($0) } : nil
+        regionPackLookup = packLanguage == nil ? nil : { text in
+            if turkishExtras, let prompt = UiPrompts.translate(text) { return PackMatch(prompt) }
             guard let library = regionLibrary, self.isPacksReady(), library.gameKnown else { return nil }
             return PackTranslation.match(library, text)
         }
-        if s.packsEnabled && turkishExtras, let library = packLibrary() {
+        if s.packsEnabled, let packLanguage, let library = packLibrary(packLanguage) {
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 let started = Date()
                 let infos = library.infos
@@ -644,30 +650,61 @@ public final class Engine: @unchecked Sendable {
 
     // MARK: - Oyun paketleri
 
-    private func packLibrary() -> GamePackLibrary? {
+    /// Bir dilin paket kütüphanesi. Uygulamayla gelen paketler Türkçedir; başka dillerin paketleri yalnız sunucudan iner.
+    private func packLibrary(_ language: String) -> GamePackLibrary? {
         packLock.withLock {
+            if packsLanguage != language {
+                packs = nil
+                packStore = nil
+                packsLanguage = language
+            }
             if let packs { return packs }
-            guard let folder = bundledPacks else {
+            let turkish = language == PackStore.language
+            let folder = turkish ? bundledPacks : nil
+            if turkish && folder == nil {
                 log(1, "uygulamada oyun paketi yok")
                 return nil
             }
-            let library = GamePackLibrary(bundled: { GamePackLibrary.files(in: folder) }, userDirectory: remotePacks().folder)
+            let store = remotePacks()
+            // Önceki paket sunucusundan kalan paketler en düşük öncelikte: aynı satır bizim paketimizde varsa onunki.
+            let library = GamePackLibrary(bundled: { folder.map { GamePackLibrary.files(in: $0) } ?? [] }, userDirectory: store.folder,
+                                          lowPriority: { store.legacyIds() })
             packs = library
             return library
+        }
+    }
+
+    /// Ayarlardaki çeviri dilinin paket dili (paketi olmayan dilde Türkçe deposu: eskisi gibi yenilenir, kullanılmaz).
+    private func settingsPackLanguage() -> String {
+        PackTranslation.packLanguage(sourceLanguage: settings.sourceLanguage, targetLanguage: settings.targetLanguage) ?? PackStore.language
+    }
+
+    /// Ayarlardaki dilin deposunu seçer (dil değiştiyse açık kütüphane bırakılır, sonraki kurulumda yeniden açılır).
+    private func selectPackLanguage() {
+        let language = settingsPackLanguage()
+        packLock.withLock {
+            guard packsLanguage != language else { return }
+            packs = nil
+            packStore = nil
+            packsLanguage = language
         }
     }
 
     /// Sunucudan inen paketlerin deposu (uygulamada olanlar inmez: özetleri uygulamadaki dosyalardan hesaplanır).
     private func remotePacks() -> PackStore {
         if let packStore { return packStore }
-        let bundled = bundledPacks
-        let created = PackStore(directory: filesDirectory.appendingPathComponent("packs-remote", isDirectory: true), server: HTTPPackServer(),
+        let language = packsLanguage
+        let turkish = language == PackStore.language
+        let bundled = turkish ? bundledPacks : nil
+        // Türkçe paketler eski klasörde kalır (güncellemede yeniden inmesin); başka diller kendi klasöründe.
+        let folder = turkish ? "packs-remote" : "packs-remote-\(language)"
+        let created = PackStore(directory: filesDirectory.appendingPathComponent(folder, isDirectory: true), server: HTTPPackServer(),
                                 bundledHashes: {
             guard let bundled else { return [] }
             return Set(try FileManager.default.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil)
                 .filter { GamePackLibrary.isPackFile($0.lastPathComponent) }
                 .map { PackStore.sha256(try Data(contentsOf: $0)) })
-        })
+        }, language: language)
         packStore = created
         return created
     }
@@ -680,10 +717,12 @@ public final class Engine: @unchecked Sendable {
 
     /// Sunucudaki yeni ya da güncellenmiş paketler (indirmez). Sunucuya ulaşılamazsa nil.
     public func pendingPackUpdates() async -> [RemotePack]? {
+        selectPackLanguage()
         let store = packLock.withLock { remotePacks() }
-        let bundledFolder = bundledPacks
+        let bundledFolder = store.language == PackStore.language ? bundledPacks : nil
         return await Task.detached(priority: .utility) { () -> [RemotePack]? in
-            guard let remote = try? HTTPPackServer().list() else { return nil }
+            // Yalnız çeviri dilinin paketleri sorulur (başka dillerin paketleri hiç inmez).
+            guard let remote = (try? HTTPPackServer().list()).map({ PackStore.usable($0, language: store.language) }) else { return nil }
             var bundled: [String: String] = [:]
             if let folder = bundledFolder {
                 for file in GamePackLibrary.files(in: folder) {
@@ -700,6 +739,7 @@ public final class Engine: @unchecked Sendable {
 
     /// Bekleyen paketleri indirir, doğrular ve hemen kullanmaya başlar (çeviri durmaz). Başarısızsa false.
     public func installPackUpdates() async -> Bool {
+        selectPackLanguage()
         let store = packLock.withLock { remotePacks() }
         let result = await Task.detached(priority: .utility) { () -> PackStore.Refresh? in try? store.refresh(force: true) }.value
         guard let result else {
@@ -717,7 +757,13 @@ public final class Engine: @unchecked Sendable {
     }
 
     private func refreshPacks() {
-        guard settings.packsEnabled, autoRefreshPacks else { return }
+        // Mac'te paketler sorularak kurulur; ama uygulama yeni paket sunucusuna geçtiyse elde olan oyunların yeni sürümü
+        // sormadan iner (aynı oyunlar, başka sunucu).
+        selectPackLanguage()
+        // Türkçe dışındaki bir dilin paketleri ilk kez sormadan iner: kullanıcı o dili kendisi seçti.
+        let current = packLock.withLock { remotePacks() }
+        let firstOfLanguage = current.language != PackStore.language && current.installed().isEmpty
+        guard settings.packsEnabled, autoRefreshPacks || current.serverChanged || firstOfLanguage else { return }
         let begin = packLock.withLock { () -> Bool in
             if packRefreshing { return false }
             packRefreshing = true
@@ -729,7 +775,7 @@ public final class Engine: @unchecked Sendable {
             defer { self.packLock.withLock { self.packRefreshing = false } }
             do {
                 let store = self.packLock.withLock { self.remotePacks() }
-                let result = try store.refresh()
+                let result = try store.refresh(force: firstOfLanguage)
                 if !result.skipped { self.log(2, "paket sunucusu: \(result.downloaded.count) indirildi, \(result.removed.count) kaldırıldı") }
                 if !result.downloaded.isEmpty || !result.removed.isEmpty, let library = self.packLock.withLock({ self.packs }) {
                     self.stateLock.withLock { self.packsReady = false }
@@ -961,8 +1007,13 @@ public final class Engine: @unchecked Sendable {
     /// Oynanan oyun GTA VI mı: PS5'in bildirdiği oyun, PS5'e göre seçilen paket ya da son paket eşleşmesi.
     func isGta6() -> Bool {
         if Self.isGta6(name: stateLock.withLock({ runningGame })) { return true }
-        if let detected = packLock.withLock({ packs })?.detected, detected == "gta-6" { return true }
-        return lastPackId == "gta-6"
+        if let detected = packLock.withLock({ packs })?.detected, Self.isGta6Pack(detected) { return true }
+        return lastPackId.map(Self.isGta6Pack) ?? false
+    }
+
+    /// GTA VI paketleri: "gta-6" (Türkçe) ve dillerin kendi paketleri ("gta-6-ar").
+    static func isGta6Pack(_ id: String) -> Bool {
+        id == "gta-6" || id.hasPrefix("gta-6-")
     }
 
     static func isGta6(name: String) -> Bool {

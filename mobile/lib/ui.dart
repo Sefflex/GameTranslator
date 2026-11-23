@@ -712,6 +712,19 @@ Future<bool> confirmApple(BuildContext context, {required String title, required
   return result ?? false;
 }
 
+/// Tek düğmeli iOS bilgi penceresi (ör. sürüm duyurusu).
+Future<void> noticeApple(BuildContext context, {required String title, required String message, required String action}) =>
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: Text(title, style: const TextStyle(fontFamily: 'Inter')),
+        content: Padding(padding: const EdgeInsets.only(top: 4), child: Text(message, style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, height: 1.35))),
+        actions: [
+          CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.of(context).pop(), child: Text(action, style: const TextStyle(fontFamily: 'Inter'))),
+        ],
+      ),
+    );
+
 /// Ekranın altında kısa süre görünen bildirim.
 void toast(BuildContext context, String text) {
   ScaffoldMessenger.of(context)

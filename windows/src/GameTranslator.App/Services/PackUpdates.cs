@@ -30,9 +30,13 @@ public static class PackUpdates
     private static PackUpdater? Create()
     {
         if (PackUpdater.ConfiguredBaseUrl() is not { } url) return null;
+        // Paketler çeviri dilinindir: Türkçe uygulamayla gelenler + indirilenler, başka diller kendi klasöründe.
+        var language = CommunityPatchManager.Shared.PackLanguage;
+        if (language != PackUpdater.Language)
+            return new PackUpdater(url, GamePackLibrary.UserDirectoryFor(language), PackUpdater.StateFileFor(language)) { PackLanguage = language };
         var bundled = GamePackLibrary.EmbeddedPacks().ToDictionary(pack => GamePackLibrary.BaseName(pack.Name),
             pack => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pack.Data)));
-        return new PackUpdater(url, GamePackLibrary.UserDirectory, Path.Combine(AppPaths.Data, "packs-remote.json"))
+        return new PackUpdater(url, GamePackLibrary.UserDirectory, PackUpdater.DefaultStateFile)
         {
             BundledSha256 = id => bundled.GetValueOrDefault(id),
         };
@@ -46,6 +50,17 @@ public static class PackUpdates
         {
             using var updater = Create();
             if (updater is null) return;
+            // Uygulama yeni paket sunucusuna geçti: eldeki oyunların yeni sürümü sormadan iner (aynı oyunlar, başka sunucu);
+            // sonraki yeni ve güncellenen paketler yine sorulur.
+            // Türkçe dışındaki bir dilin paketleri ilk kez sormadan iner: kullanıcı o dili kendisi seçti.
+            var firstOfLanguage = updater.PackLanguage != PackUpdater.Language && !File.Exists(PackUpdater.StateFileFor(updater.PackLanguage));
+            if (updater.ServerChanged || firstOfLanguage)
+            {
+                var switched = await updater.RefreshAsync(force: true).ConfigureAwait(false);
+                if (switched.Changed) CommunityPatchManager.Shared.Reload();
+                SubtitleLog.Write(switched.Failed ? "yeni paket sunucusuna ulaşılamadı: sonraki açılışta yeniden"
+                    : "yeni paket sunucusu: " + string.Join(", ", switched.Downloaded.Select(id => "+" + id).Concat(switched.Removed.Select(id => "-" + id))));
+            }
             var found = await updater.CheckAsync().ConfigureAwait(false);
             if (found is null) return; // sunucuya ulaşılamadı: sonraki bakışta yeniden
             lock (Gate) pending = found = [.. found.Where(p => !Postponed.Contains(Mark(p)))];

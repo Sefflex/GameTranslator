@@ -21,11 +21,9 @@ public sealed class LinePool : IDisposable
 {
     /// <summary>Açık; ayarlarda kullanıcı kapatabilir (kapatınca kuyruk da silinir).</summary>
     public const bool EnabledByDefault = true;
-    /// <summary>Sunucu adresi; denemede <c>COUCHSUBS_POOL_URL</c> ortam değişkeniyle değiştirilir.</summary>
-    public static readonly Uri DefaultEndpoint = new("https://couchsubs-pool.enmera.workers.dev/v1/lines");
     /// <summary>
-    /// GameTranslator'ın kendi havuzu (server/pool): aynı satırlar CouchSubs'a giderken buraya da gider
-    /// (<see cref="Mirror"/>); denemede <c>GAMETRANSLATOR_POOL_URL</c> ile değiştirilir.
+    /// GameTranslator'ın kendi havuzu (server/pool); satırların gittiği tek yer. Denemede <c>GAMETRANSLATOR_POOL_URL</c>
+    /// ile değiştirilir.
     /// </summary>
     public static readonly Uri OwnEndpoint = new("https://gametranslator-pool.gametranslator-pool.workers.dev/v1/lines");
 
@@ -71,9 +69,7 @@ public sealed class LinePool : IDisposable
         [property: JsonPropertyName("platform")] string Platform,
         [property: JsonPropertyName("lines")] IReadOnlyList<Line> Lines);
 
-    public static Uri Endpoint =>
-        Environment.GetEnvironmentVariable("COUCHSUBS_POOL_URL") is { Length: > 0 } value && Uri.TryCreate(value, UriKind.Absolute, out var url)
-            ? url : DefaultEndpoint;
+    public static Uri Endpoint => OwnEndpointOrOverride;
 
     private readonly object gate = new();
     private readonly SemaphoreSlim sending = new(1, 1);

@@ -43,15 +43,21 @@ public sealed class LiveServices : IAppServices
     public IXboxService? Xbox { get; } = XboxBridge.Installed ? new XboxService() : null;
 
     public string? HistoryFile { get; } = Path.Combine(AppPaths.Data, "history.json");
-    /// <summary>Satırlar CouchSubs havuzuna ve GameTranslator'ın kendi havuzuna (ayrı kuyruk, pool-gametranslator.json) gider.</summary>
-    public LinePool? Pool { get; } = new(Path.Combine(AppPaths.Data, "pool.json"), PoolAppName)
+    /// <summary>Satırlar yalnız GameTranslator'ın kendi havuzuna gider (kuyruk: pool-gametranslator.json).</summary>
+    public LinePool? Pool { get; } = OwnPool();
+
+    private static LinePool OwnPool()
     {
-        Mirror = new LinePool(Path.Combine(AppPaths.Data, "pool-gametranslator.json"), PoolAppName, LinePool.OwnEndpointOrOverride)
+        // Eski sürümlerin CouchSubs havuzu kuyruğu: içindekiler hiçbir yere gönderilmez, dosya silinir.
+        try { File.Delete(Path.Combine(AppPaths.Data, "pool.json")); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return new LinePool(Path.Combine(AppPaths.Data, "pool-gametranslator.json"), PoolAppName, LinePool.OwnEndpointOrOverride)
         {
-            // Capture kart, ekran ve Xbox'ta oyun PS5'e sorulamaz: elle seçilen ad bizim havuza yine gider
+            // Capture kart, ekran ve Xbox'ta oyun PS5'e sorulamaz: elle seçilen ad yine gider
             AcceptsNameOnlyGames = true,
-        },
-    };
+        };
+    }
 
     private static string PoolAppName =>
         "GameTranslator " + AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(LiveServices).Assembly);

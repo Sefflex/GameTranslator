@@ -136,12 +136,14 @@ Uygulama güncellemeleri Sparkle ile gelir. Her güncelleme dosyası EdDSA (Ed25
 uygulama imzayı `mac/project.yml`'deki `SUPublicEDKey` ile doğrular:
 
 ```
-SUPublicEDKey: GRsdOlnDQSm2yPnUTF/VoD/0202u2J0GPmJ8CCzVdfc=
+SUPublicEDKey: DNirrGdrv4TKJbTVRaZ2pbZAihELgIOuifDeolvDBas=
 ```
 
-**Bu açık anahtarın eşi olan özel anahtar bu Mac'te yok** (ne anahtar zincirinde ne de eski betiğin kullandığı
-`~/Library/Application Support/GameTranslator-release/sparkle-ed25519.pem` yolunda). Önceki Mac sürümlerini çıkaran
-kişide olmalı. `package-mac.sh` imzayı `SUPublicEDKey` ile doğrulamadan appcast yazmaz.
+Özel anahtarın yedeği bu Mac'te `~/Desktop/GameTranslator-iOS-imza/sparkle-private-key.txt` (chmod 600). Anahtar
+zincirinde değil; sürüm şöyle hazırlanır:
+`SPARKLE_KEY_FILE=~/Desktop/GameTranslator-iOS-imza/sparkle-private-key.txt scripts/package-mac.sh`.
+`package-mac.sh` imzayı `SUPublicEDKey` ile doğrulamadan appcast yazmaz. (1.8.49'a kadar depodaki `project.yml`
+eski bir açık anahtarı gösteriyordu; yayımlanan 1.8.49 bu anahtarla çıktı, 1.8.50'de depo düzeltildi.)
 
 Sparkle araçları ilk derlemeden sonra burada olur:
 `build/mac/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/` (`generate_keys`, `sign_update`).

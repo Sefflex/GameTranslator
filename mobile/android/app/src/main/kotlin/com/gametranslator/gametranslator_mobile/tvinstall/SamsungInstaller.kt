@@ -96,7 +96,7 @@ class SamsungInstaller(
         onProgress("reading")
         val capabilities = parseCapability(cancel.guard { client.runRaw("capability:") })
         val platform = capabilities["platform_version"]?.trim().orEmpty()
-        if (platform.isNotEmpty() && Versions.isNewer("5.0", platform)) throw TvInstallException(TvError.TOO_OLD, "Tizen $platform")
+        if (platform.isNotEmpty() && Versions.isNewer("3.0", platform)) throw TvInstallException(TvError.TOO_OLD, "Tizen $platform")
         val toolPath = capabilities["sdk_toolpath"]?.trim()?.ifEmpty { null } ?: "/opt/usr/apps/tmp"
 
         val duid = readDuid(client)

@@ -11,16 +11,16 @@
     <ApplicationIcon>Assets\GameTranslator.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <Version>1.8.49</Version>
-    <AssemblyVersion>1.8.49.0</AssemblyVersion>
-    <FileVersion>1.8.49.0</FileVersion>
+    <Version>1.8.50</Version>
+    <AssemblyVersion>1.8.50.0</AssemblyVersion>
+    <FileVersion>1.8.50.0</FileVersion>
     <!-- Velopack kurulum ve güncelleme kancaları WPF başlamadan çalışmalı (Program.Main). -->
     <StartupObject>GameTranslator.App.Program</StartupObject>
   </PropertyGroup>
 
   <!-- Paket sunucusu (CouchSubs'ın, izinle): yeni ve düzeltilmiş paketler buradan iner (PackUpdater). Boş verilirse kapalı. -->
   <PropertyGroup>
-    <GameTranslatorPacksUrl Condition="'$(GameTranslatorPacksUrl)' == ''">https://couchsubs-packs.enmera.workers.dev</GameTranslatorPacksUrl>
+    <GameTranslatorPacksUrl Condition="'$(GameTranslatorPacksUrl)' == ''">https://gametranslator-packs.gametranslator-pool.workers.dev</GameTranslatorPacksUrl>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="GameTranslatorPacksUrl" Value="$(GameTranslatorPacksUrl)" />

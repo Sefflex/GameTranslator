@@ -11,6 +11,7 @@ final class PackStoreTests: XCTestCase {
         var downloads: [String] = []
         var status: Int?
         var listFails = false
+        var identity = ""
 
         init(_ packs: [RemotePack], _ files: [String: Data]) {
             self.packs = packs
@@ -85,6 +86,196 @@ final class PackStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("gta-v.json.gz"), encoding: .utf8), "gta v2")
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("rdr2.json.gz").path))
         XCTAssertEqual(store.installed().map(\.version), [2])
+    }
+
+    func testSwitchingServerChecksTheNewServerAtOnce() throws {
+        let dir = directory()
+        var now: Int64 = 1_000
+        let old = FakeServer([remote("gta-6", gta)], ["gta-6": gta])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { now }).refresh()
+        // Uygulama güncellendi, adres değişti: haftanın dolmasını beklemeden yeni sunucuya bakılır.
+        now += 60_000
+        let ours = Data("gta ours".utf8)
+        let new = FakeServer([remote("gta-6", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        let store = PackStore(directory: dir, server: new, clock: { now })
+        let result = try store.refresh()
+        XCTAssertFalse(result.skipped)
+        XCTAssertEqual(result.downloaded, ["gta-6"])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("gta-6.json.gz"), encoding: .utf8), "gta ours")
+        // Sonraki açılışta yine haftalık kural geçerli.
+        now += 60_000
+        XCTAssertTrue(try store.refresh().skipped)
+    }
+
+    func testPacksFromThePreviousServerStayUntilTheNewServerHasThem() throws {
+        let dir = directory()
+        var now: Int64 = 1_000
+        let old = FakeServer([remote("gta-6", gta), remote("rdr2", rdr)], ["gta-6": gta, "rdr2": rdr])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { now }).refresh()
+        let ours = Data("gta ours".utf8)
+        let new = FakeServer([remote("gta-6", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        let store = PackStore(directory: dir, server: new, clock: { now })
+        let first = try store.refresh()
+        XCTAssertEqual(first.downloaded, ["gta-6"])
+        XCTAssertEqual(first.removed, [], "eski sunucudan inen rdr2 cihazda kalır")
+        XCTAssertEqual(names(store.files()), ["gta-6.json.gz", "rdr2.json.gz"])
+        // Haftalık yenilemede de kalır.
+        now += PackStore.refreshIntervalMs
+        XCTAssertEqual(try store.refresh().removed, [])
+        XCTAssertEqual(names(store.files()), ["gta-6.json.gz", "rdr2.json.gz"])
+        // Yeni sunucu kendi rdr2 paketini çıkarınca onunki iner; sonra listeden kalkarsa artık silinir.
+        let ourRdr = Data("rdr ours".utf8)
+        new.packs.append(remote("rdr2", ourRdr))
+        new.files["rdr2"] = ourRdr
+        XCTAssertEqual(try store.refresh(force: true).downloaded, ["rdr2"])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("rdr2.json.gz"), encoding: .utf8), "rdr ours")
+        new.packs.removeAll { $0.id == "rdr2" }
+        XCTAssertEqual(try store.refresh(force: true).removed, ["rdr2"])
+    }
+
+    func testFailedDownloadAfterServerSwitchRetriesOnNextLaunch() throws {
+        let dir = directory()
+        var now: Int64 = 1_000
+        let old = FakeServer([remote("gta-6", gta)], ["gta-6": gta])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { now }).refresh()
+        let ours = Data("gta ours".utf8)
+        let new = FakeServer([remote("gta-6", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        new.status = 503
+        let store = PackStore(directory: dir, server: new, clock: { now })
+        XCTAssertTrue(store.serverChanged)
+        now += 60_000
+        XCTAssertEqual(try store.refresh().downloaded, [])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("gta-6.json.gz"), encoding: .utf8), "gta", "eski paket yerinde")
+        // İnternet geldi: bir sonraki açılışta (haftayı beklemeden) yeniden denenir.
+        new.status = nil
+        now += 60_000
+        XCTAssertEqual(try store.refresh().downloaded, ["gta-6"])
+        XCTAssertFalse(store.serverChanged)
+        XCTAssertEqual(store.legacyIds(), [])
+    }
+
+    func testPreviousServerPacksHaveTheLowestPriority() throws {
+        let dir = directory()
+        let line = "Dispatch, we got them, they're pinned in!"
+        let key = try XCTUnwrap(PackKey.key(line))
+        func bare(_ text: String) -> Data { Data("{\"\(key)\": \"\(text)\"}".utf8) }
+        let theirs = bare("eski çeviri")
+        let old = FakeServer([remote("gta-6", theirs), remote("pool-gta-6", theirs)], ["gta-6": theirs, "pool-gta-6": theirs])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { 1_000 }).refresh()
+        let ours = bare("bizim çeviri")
+        let new = FakeServer([remote("gta-6", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        let store = PackStore(directory: dir, server: new, clock: { 2_000 })
+        try store.refresh()
+        XCTAssertEqual(store.legacyIds(), ["pool-gta-6"])
+        // "pool-gta-6" ada göre sonra gelir; yine de önceki sunucunun paketi olduğu için bizimki kazanır.
+        let library = GamePackLibrary(bundled: nil, userDirectory: dir, lowPriority: { store.legacyIds() })
+        XCTAssertEqual(library.find(line), "bizim çeviri")
+    }
+
+    func testPreviousServerPackNeverBecomesThePlayedGameOverOurs() throws {
+        let dir = directory()
+        let onlyOld = "Where the hell did you park the boat?"
+        let shared = "Dispatch, we got them, they're pinned in!"
+        let a = try XCTUnwrap(PackKey.key(onlyOld)), b = try XCTUnwrap(PackKey.key(shared))
+        let theirs = Data("{\"\(a)\": \"tekne nerede\", \"\(b)\": \"eski çeviri\"}".utf8)
+        let old = FakeServer([remote("pool-gta-6", theirs)], ["pool-gta-6": theirs])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { 1_000 }).refresh()
+        let ours = Data("{\"\(b)\": \"bizim çeviri\"}".utf8)
+        let new = FakeServer([remote("gta-6", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        let store = PackStore(directory: dir, server: new, clock: { 2_000 })
+        try store.refresh()
+        let library = GamePackLibrary(bundled: nil, userDirectory: dir, lowPriority: { store.legacyIds() })
+        // İlk satır yalnız eski pakette: oradan gelir (bizde yok). Ardından iki pakette de olan satır bizimkinden.
+        XCTAssertEqual(library.find(onlyOld), "tekne nerede")
+        XCTAssertEqual(library.find(shared), "bizim çeviri")
+        XCTAssertEqual(library.find(shared), "bizim çeviri")
+    }
+
+    func testPreviousServerPacksOfAGameWeServeAreRemoved() throws {
+        let dir = directory()
+        func pack(_ id: String, _ title: String, _ data: Data) -> RemotePack {
+            RemotePack(id: id, title: title, version: 1, sha256: PackStore.sha256(data), size: Int64(data.count), entries: 1)
+        }
+        let extra = Data("extra".utf8)
+        let old = FakeServer([pack("gta-6", "Grand Theft Auto VI", gta), pack("pool-gta-6", "Grand Theft Auto VI (ek satırlar)", extra),
+                              pack("red-dead-redemption-2", "Red Dead Redemption 2", rdr), pack("pool-rdr-2", "Red Dead Redemption 2 (ek satırlar)", extra)],
+                             ["gta-6": gta, "pool-gta-6": extra, "red-dead-redemption-2": rdr, "pool-rdr-2": extra])
+        old.identity = "https://old.example"
+        try PackStore(directory: dir, server: old, clock: { 1_000 }).refresh()
+        let ours = Data("gta ours".utf8)
+        let new = FakeServer([pack("gta-6", "Grand Theft Auto VI", ours)], ["gta-6": ours])
+        new.identity = "https://new.example"
+        let store = PackStore(directory: dir, server: new, clock: { 2_000 })
+        let result = try store.refresh()
+        // GTA 6 bizde var: önceki sunucunun GTA 6 paketlerinin hepsi gider. RDR2 bizde yok: onunkiler kalır.
+        XCTAssertEqual(result.removed, ["pool-gta-6"])
+        XCTAssertEqual(names(store.files()), ["gta-6.json.gz", "red-dead-redemption-2.json.gz", "pool-rdr-2.json.gz"])
+        XCTAssertEqual(store.legacyIds(), ["red-dead-redemption-2", "pool-rdr-2"])
+        // Sonra RDR2 paketimizi çıkarınca onun eski paketleri de gider.
+        new.packs.append(pack("red-dead-redemption-2", "Red Dead Redemption 2", Data("rdr ours".utf8)))
+        new.files["red-dead-redemption-2"] = Data("rdr ours".utf8)
+        XCTAssertEqual(try store.refresh(force: true).removed, ["pool-rdr-2"])
+        XCTAssertEqual(store.legacyIds(), [])
+    }
+
+    func testPacksInOtherLanguagesAreIgnored() throws {
+        let dir = directory()
+        let arabic = Data("gta ar".utf8)
+        var ar = remote("gta-6-ar", arabic)
+        ar.lang = "ar"
+        let server = FakeServer([remote("gta-6", gta), ar], ["gta-6": gta, "gta-6-ar": arabic])
+        let store = PackStore(directory: dir, server: server, clock: { 1_000 })
+        XCTAssertEqual(try store.refresh().downloaded, ["gta-6"])
+        XCTAssertEqual(server.downloads, ["gta-6"], "Arapça paket inmez")
+        XCTAssertEqual(PackStore.usable(server.packs).map(\.id), ["gta-6"])
+        // Yalnız başka dilde paket kalırsa elde olan Türkçe paket silinmez.
+        server.packs = [ar]
+        XCTAssertThrowsError(try store.refresh(force: true))
+        XCTAssertEqual(names(store.files()), ["gta-6.json.gz"])
+    }
+
+    func testArabicStoreDownloadsOnlyArabicPacks() throws {
+        let arabic = Data("gta ar".utf8)
+        var ar = remote("gta-6-ar", arabic)
+        ar.lang = "ar"
+        let server = FakeServer([remote("gta-6", gta), ar], ["gta-6": gta, "gta-6-ar": arabic])
+        let store = PackStore(directory: directory(), server: server, clock: { 1_000 }, language: "ar")
+        XCTAssertEqual(try store.refresh().downloaded, ["gta-6-ar"])
+        XCTAssertEqual(server.downloads, ["gta-6-ar"], "Türkçe paket Arapça depoya inmez")
+        XCTAssertEqual(names(store.files()), ["gta-6-ar.json.gz"])
+        XCTAssertEqual(PackStore.usable(server.packs, language: "ar").map(\.id), ["gta-6-ar"])
+    }
+
+    func testPackLanguageFollowsTheTargetLanguage() {
+        XCTAssertEqual(PackTranslation.packLanguage(sourceLanguage: "en", targetLanguage: "tr"), "tr")
+        XCTAssertEqual(PackTranslation.packLanguage(sourceLanguage: "en", targetLanguage: "ar"), "ar")
+        XCTAssertNil(PackTranslation.packLanguage(sourceLanguage: "en", targetLanguage: "de"))
+        XCTAssertNil(PackTranslation.packLanguage(sourceLanguage: "ja", targetLanguage: "tr"))
+        XCTAssertFalse(PackTranslation.applies(sourceLanguage: "en", targetLanguage: "ar"), "Türkçe sözlük Arapçada çalışmaz")
+    }
+
+    func testEmptyListRemovesNothing() throws {
+        let dir = directory()
+        var now: Int64 = 1_000
+        let server = FakeServer([remote("gta-6", gta), remote("rdr2", rdr)], ["gta-6": gta, "rdr2": rdr])
+        let store = PackStore(directory: dir, server: server, clock: { now })
+        try store.refresh()
+        let checked = store.lastCheck
+        server.packs = []
+        now += PackStore.refreshIntervalMs
+        XCTAssertThrowsError(try store.refresh())
+        XCTAssertEqual(store.files().count, 2)
+        XCTAssertEqual(store.lastCheck, checked, "bir sonraki açılışta yeniden denenir")
     }
 
     func testCorruptDownloadIsNeverInstalled() throws {

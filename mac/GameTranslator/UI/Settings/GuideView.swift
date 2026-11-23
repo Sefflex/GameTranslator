@@ -262,7 +262,7 @@ enum GuideContent {
                         "A separate GameTranslator TV app shows subtitles on the TV. It isn't in the stores, so it's installed once from the Mac (Connection › TV app).")),
                 .table([
                     ("LG", L("webOS 4 ve üstü", "webOS 4 and later")),
-                    ("Samsung", L("Tizen, 2019 ve sonrası", "Tizen, 2019 and later")),
+                    ("Samsung", L("Tizen, 2017 ve sonrası", "Tizen, 2017 and later")),
                     ("Android TV / Google TV", L("Sony, TCL, Philips, Xiaomi, Vestel, Arçelik, Beko, Grundig ve diğerleri", "Sony, TCL, Philips, Xiaomi, Vestel, Arçelik, Beko, Grundig and others")),
                     (L("Desteklenmeyen", "Not supported"), L("Vestel/Arçelik/Beko/Grundig'in Linux modelleri, Philips Saphi, Titan OS", "Linux models from Vestel/Arçelik/Beko/Grundig, Philips Saphi, Titan OS")),
                 ]),

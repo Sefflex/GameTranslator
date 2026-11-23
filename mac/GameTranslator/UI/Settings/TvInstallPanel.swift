@@ -307,9 +307,9 @@ struct TvInstallPanel: View {
             }
             Text(verbatim: state.text).font(.csCallout).foregroundStyle(state.ok ? Color.csSuccess : Color.csSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if brand == "samsung", let year = check?.year, year < 2019 {
-                NoticeBox(text: L("Bu TV \(year) modeli görünüyor. TV uygulaması 2019 ve sonrası Samsung TV'lerde (Tizen 5.0+) çalışır; yine de deneyebilirsiniz.",
-                                  "This TV looks like a \(year) model. The TV app runs on 2019 and later Samsung TVs (Tizen 5.0+); you can still try."))
+            if brand == "samsung", let year = check?.year, year < 2017 {
+                NoticeBox(text: L("Bu TV \(year) modeli görünüyor. TV uygulaması 2017 ve sonrası Samsung TV'lerde (Tizen 3.0+) çalışır; yine de deneyebilirsiniz.",
+                                  "This TV looks like a \(year) model. The TV app runs on 2017 and later Samsung TVs (Tizen 3.0+); you can still try."))
             }
 
             DisclosureGroup(brand == "android" ? L("Hata ayıklamayı açma adımları", "Steps to turn on debugging")

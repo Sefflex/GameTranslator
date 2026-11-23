@@ -165,9 +165,18 @@ public enum SpeakerPrefix {
 /// Hattın oyun paketi araması (Android: PackTranslation): baştaki konuşmacı işareti ("- ", ">>") ayrılır, gövde pakette
 /// aranır (`PackLookup`: etiket, satır, cümle ve bulanık arama), işaret Türkçenin başına olduğu gibi geri konur.
 public enum PackTranslation {
-    /// Paketler yalnız İngilizce oyunlar ve Türkçe çeviri içindir.
+    /// Türkçeye özgü parçalar (sözlük, kısa ünlemler, tuş çubuğu sözlüğü) yalnız İngilizce → Türkçede çalışır.
     public static func applies(sourceLanguage: String, targetLanguage: String) -> Bool {
         sourceLanguage == "en" && targetLanguage == "tr"
+    }
+
+    /// Paketi olan çeviri dilleri (sunucudaki paketlerin "lang" alanı).
+    public static let packLanguages: Set<String> = ["tr", "ar"]
+
+    /// Oyun paketlerinin dili: İngilizce oyun ve paketi olan bir çeviri dili (Türkçe, Arapça); yoksa nil (paket yok).
+    public static func packLanguage(sourceLanguage: String, targetLanguage: String) -> String? {
+        let target = targetLanguage.lowercased()
+        return sourceLanguage == "en" && packLanguages.contains(target) ? target : nil
     }
 
     public static func match(_ text: String, lookup: (String) -> PackMatch?) -> PackMatch? {

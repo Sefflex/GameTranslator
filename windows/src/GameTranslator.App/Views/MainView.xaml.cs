@@ -1591,7 +1591,8 @@ public partial class MainView : UserControl
         var turkishUi = Localizer.Current.Language == "tr";
         var notes = new List<string>();
         var language = Languages.OrDefault(s.TargetLanguage);
-        if (!controller.TurkishExtras)
+        // Arapçanın da hazır paketleri var: not yalnız paketi olmayan dillerde (sözlük ve dublaj zaten Türkçeye özgü).
+        if (controller.PackLanguage is null)
             notes.Add(Localizer.Current["Ready-made game packs, the term glossary and Turkish dubbing are only used when translating English games into Turkish; for this language pair every line goes through the translation engine."]);
         if (!controller.EngineCoversTarget)
         {

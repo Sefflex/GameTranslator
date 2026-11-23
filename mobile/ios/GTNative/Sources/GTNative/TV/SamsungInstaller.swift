@@ -100,7 +100,7 @@ final class SamsungInstaller {
         onProgress("reading")
         let capabilities = Self.parseCapability(try cancel.guarded { try client.runRaw("capability:") })
         let platform = (capabilities["platform_version"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !platform.isEmpty && Versions.isNewer("5.0", platform) { throw TvInstallError(.TOO_OLD, "Tizen \(platform)") }
+        if !platform.isEmpty && Versions.isNewer("3.0", platform) { throw TvInstallError(.TOO_OLD, "Tizen \(platform)") }
         let toolPath = capabilities["sdk_toolpath"].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
             ?? "/opt/usr/apps/tmp"
 

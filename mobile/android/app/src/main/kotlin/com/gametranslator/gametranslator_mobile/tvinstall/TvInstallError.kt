@@ -15,7 +15,7 @@ enum class TvError {
     /** LG: TV anahtarı kabul etmedi (geliştirici modu yeniden açılmış, anahtar değişmiş). */
     KEY_REFUSED,
     INSTALL_FAILED,
-    /** Samsung: TV Tizen 5.0'dan (2019) eski. */
+    /** Samsung: TV Tizen 3.0'dan (2017) eski. */
     TOO_OLD,
     /** Samsung hesabıyla giriş tamamlanmadı. */
     SIGN_IN_FAILED,

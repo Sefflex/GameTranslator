@@ -135,6 +135,11 @@ class MainActivity : FlutterActivity() {
                 store.introSeen = call.arguments as? Boolean ?: true
                 result.success(null)
             }
+            "noticeSeen" -> result.success(store.noticeSeen(call.arguments as? String ?: ""))
+            "setNoticeSeen" -> {
+                store.setNoticeSeen(call.arguments as? String ?: "")
+                result.success(null)
+            }
             "forgetConsole" -> {
                 store.console = null
                 result.success(null)

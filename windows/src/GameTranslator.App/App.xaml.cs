@@ -100,6 +100,9 @@ public partial class App : Application
         window.Show();
         // Güçlü okuyucunun modelleri kurulumda yok; ilk açılışta arka planda iner.
         LiveServices.DownloadReaderModelsInBackground();
+        // Paketler çeviri dilinindir (Türkçe, Arapça): dil değişince o dilin paketlerine bakılır.
+        if (controller.PackLanguage is { } packLanguage) GameTranslator.Translation.CommunityPatchManager.Shared.SetPackLanguage(packLanguage);
+        GameTranslator.Translation.CommunityPatchManager.Shared.PackLanguageChanged += () => _ = Task.Run(Services.PackUpdates.CheckAsync);
         // Yeni ya da güncellenen oyun paketi var mı: varsa ana ekranda sorulur, sormadan inmez
         _ = Task.Run(Services.PackUpdates.CheckAsync);
     }

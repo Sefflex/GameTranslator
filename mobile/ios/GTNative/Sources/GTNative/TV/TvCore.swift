@@ -31,7 +31,7 @@ enum TvError: String, Sendable {
     /// LG: TV anahtarı kabul etmedi (geliştirici modu yeniden açılmış, anahtar değişmiş).
     case KEY_REFUSED
     case INSTALL_FAILED
-    /// Samsung: TV Tizen 5.0'dan (2019) eski.
+    /// Samsung: TV Tizen 3.0'dan (2017) eski.
     case TOO_OLD
     /// Samsung hesabıyla giriş tamamlanmadı.
     case SIGN_IN_FAILED

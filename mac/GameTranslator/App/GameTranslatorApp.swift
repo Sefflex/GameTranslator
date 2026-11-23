@@ -94,6 +94,19 @@ enum Section: String, CaseIterable, Identifiable {
 final class Navigation {
     var section: Section = .home
     var showAbout = false
+    var showNotice = false
+}
+
+/// Sürüm duyurusu: ana pencere ilk açıldığında bir kez (kurulum sihirbazı bittikten sonra). Yeni duyuru için `id`
+/// değişir. Yalnız çeviri dili Türkçe olana gösterilir: GTA 6 paketi Türkçedir (Windows: Services/ReleaseNotice).
+enum ReleaseNotice {
+    private static let id = "notice.2026-11-paket-sunucusu"
+
+    static func shouldShow(targetLanguage: String) -> Bool {
+        targetLanguage.lowercased() == "tr" && !UserDefaults.standard.bool(forKey: id)
+    }
+
+    static func markSeen() { UserDefaults.standard.set(true, forKey: id) }
 }
 
 struct RootView: View {
@@ -118,6 +131,21 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $navigation.showAbout) { AboutView().appSurface() }
+        .alert(L("GTA 6 artık tamamen Türkçe", "GTA 6 is now fully in Turkish"), isPresented: $navigation.showNotice) {
+            Button(L("Harika!", "Great!")) {}
+        } message: {
+            Text(L("Oyun paketlerimiz artık kendi sunucumuzdan geliyor. GTA 6'nın bütün metinleri Türkçeye çevrildi; altyazılar paketten anında gelir.",
+                   "Game packs now come from our own server. Every line of GTA 6 has been translated into Turkish, so subtitles appear instantly from the pack."))
+        }
+        .onAppear { offerNotice() }
+        .onChange(of: model.setupComplete) { _, _ in offerNotice() }
+    }
+
+    /// Ana pencere açıksa ve duyuru görülmediyse bir kez gösterir (gösterilir gösterilmez görüldü sayılır).
+    private func offerNotice() {
+        guard model.setupComplete, ReleaseNotice.shouldShow(targetLanguage: model.settings.targetLanguage) else { return }
+        ReleaseNotice.markSeen()
+        navigation.showNotice = true
     }
 }
 

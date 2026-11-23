@@ -63,7 +63,7 @@ object ExtraAreas {
     /** GTA 6 mı oynanıyor: PS5'in bildirdiği oyun adı ya da eşleşen paketin kimliği / adı. */
     fun isGta6(runningGame: String?, packGame: String?): Boolean {
         val names = listOfNotNull(runningGame, packGame).map { it.lowercase(java.util.Locale.ROOT) }
-        return names.any { it.contains("grand theft auto vi") || it.contains("gta vi") || it.contains("gta 6") || it == "gta-6" || it == "gta6" }
+        return names.any { it.contains("grand theft auto vi") || it.contains("gta vi") || it.contains("gta 6") || it == "gta-6" || it.startsWith("gta-6-") || it == "gta6" }
     }
 
     /**

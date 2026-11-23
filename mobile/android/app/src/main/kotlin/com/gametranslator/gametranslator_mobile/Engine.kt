@@ -435,7 +435,11 @@ object Engine : Native.SessionListener {
             if (now.sharePool != before.sharePool) pool?.setEnabled(now.sharePool)
             if (now.engine != before.engine || now.deepLKey != before.deepLKey || now.sourceLanguage != before.sourceLanguage
                 || now.targetLanguage != before.targetLanguage || now.glossary != before.glossary
-                || now.packsEnabled != before.packsEnabled) buildPipeline()
+                || now.packsEnabled != before.packsEnabled) {
+                buildPipeline()
+                // Çeviri dili değişti: o dilin paketleri (ilk kez ya da süresi geldiyse) iner.
+                if (now.targetLanguage != before.targetLanguage || now.sourceLanguage != before.sourceLanguage) refreshPacks(app)
+            }
             if (now.region != before.region || now.autoRegion != before.autoRegion) {
                 scheduler.reset()
                 pipeline?.reset()
@@ -525,13 +529,15 @@ object Engine : Native.SessionListener {
         val app = appContext
         // Ek alanların paketi: önce tuş çubuğu sözlüğü ("OPEN ✕" → "Aç ✕"; motora gitmez), sonra oyun paketi. Görev yazısı
         // gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
-        val regionLibrary = if (app != null && s.packsEnabled && turkishExtras) packLibrary(app) else null
-        regionPackLookup = if (!turkishExtras) null else { text ->
-            UiPrompts.translate(text)?.let { PackMatch(it) }
+        // Oyun paketleri İngilizce→Türkçe ve İngilizce→Arapça (her dilin kendi paketleri); tuş çubuğu sözlüğü yalnız Türkçe.
+        val packLanguage = PackTranslation.packLanguage(s.sourceLanguage, s.targetLanguage)
+        val regionLibrary = if (app != null && s.packsEnabled && packLanguage != null) packLibrary(app, packLanguage) else null
+        regionPackLookup = if (packLanguage == null) null else { text ->
+            (if (turkishExtras) UiPrompts.translate(text)?.let { PackMatch(it) } else null)
                 ?: regionLibrary?.takeIf { packsReady.get() && it.gameKnown }?.let { library -> PackTranslation.match(library, text) }
         }
-        if (app != null && s.packsEnabled && PackTranslation.applies(s.sourceLanguage, s.targetLanguage)) {
-            val library = packLibrary(app)
+        if (app != null && s.packsEnabled && packLanguage != null) {
+            val library = packLibrary(app, packLanguage)
             // Paketler ayrı iş parçacığında açılır (14 paket, orta telefonda 5–10 sn): çeviri iş parçacığında açılınca
             // ilk satırların hepsi paketlerin bitmesini bekliyor, altyazı geç geliyordu. Paketler hazır olana kadar
             // satırlar çeviri motoruna gider.
@@ -665,23 +671,50 @@ object Engine : Native.SessionListener {
     private val packLoader = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-pack-load").apply { isDaemon = true } }
     private var packs: GamePackLibrary? = null
     private var packStore: PackStore? = null
+    /** [packs] ve [packStore]'un dili (çeviri dili değişince yeniden kurulur). */
+    private var packsLanguage = PackStore.LANGUAGE
     private val packRefreshing = AtomicBoolean(false)
 
     /** Uygulamayla gelen (assets/packs) ve sunucudan inen paketler; ilk aramada açılır, uygulama boyunca bellekte kalır. */
-    private fun packLibrary(app: Context): GamePackLibrary = synchronized(packLock) {
-        packs ?: GamePackLibrary({
-            (app.assets.list("packs") ?: emptyArray()).map { name -> name to { app.assets.open("packs/$name").use { it.readBytes() } } }
-        }, store(app).folder).also { packs = it }
+    private fun packLibrary(app: Context, language: String): GamePackLibrary = synchronized(packLock) {
+        selectPackLanguage(language)
+        packs ?: store(app).let { store ->
+            val turkish = language == PackStore.LANGUAGE
+            // Uygulamayla gelen paketler Türkçedir; başka dillerin paketleri yalnız sunucudan iner. Önceki paket sunucusundan
+            // kalan paketler en düşük öncelikte: aynı satır bizim paketimizde varsa onunki.
+            GamePackLibrary({
+                if (!turkish) emptyList()
+                else (app.assets.list("packs") ?: emptyArray()).map { name -> name to { app.assets.open("packs/$name").use { it.readBytes() } } }
+            }, store.folder, lowPriority = { store.legacyIds() })
+        }.also { packs = it }
     }
 
+    /** Dil değiştiyse açık kütüphane ve depo bırakılır; sonraki aramada o dilinkiler açılır. */
+    private fun selectPackLanguage(language: String) = synchronized(packLock) {
+        if (packsLanguage != language) {
+            packs = null
+            packStore = null
+            packsLanguage = language
+            packsReady.set(false)
+        }
+    }
+
+    /** Ayarlardaki çeviri dilinin paket dili (paketi olmayan dilde Türkçe deposu: eskisi gibi yenilenir, kullanılmaz). */
+    private fun settingsPackLanguage(): String =
+        PackTranslation.packLanguage(settings.sourceLanguage, settings.targetLanguage) ?: PackStore.LANGUAGE
+
     private fun store(app: Context): PackStore = synchronized(packLock) {
+        val language = packsLanguage
+        val turkish = language == PackStore.LANGUAGE
         // Uygulamadaki paketlerin .gz özetleri derlemede yazılır (build.gradle.kts: copyGamePacks); AGP varlıkları açtığı
-        // için telefonda dosyadan hesaplanamaz.
-        packStore ?: PackStore(File(app.filesDir, "packs-remote"), HttpPackServer(PackStore.DEFAULT_URL), bundledHashes = {
-            app.assets.open("packs-sha256.txt").bufferedReader().use { reader ->
-                reader.readLines().mapNotNull { it.substringBefore(' ').trim().lowercase().takeIf { hash -> hash.length == 64 } }.toSet()
-            }
-        }).also { packStore = it }
+        // için telefonda dosyadan hesaplanamaz. Türkçe paketler eski klasörde kalır; başka diller kendi klasöründe.
+        packStore ?: PackStore(File(app.filesDir, if (turkish) "packs-remote" else "packs-remote-$language"),
+            HttpPackServer(PackStore.DEFAULT_URL), bundledHashes = {
+                if (!turkish) emptySet()
+                else app.assets.open("packs-sha256.txt").bufferedReader().use { reader ->
+                    reader.readLines().mapNotNull { it.substringBefore(' ').trim().lowercase().takeIf { hash -> hash.length == 64 } }.toSet()
+                }
+            }, language = language).also { packStore = it }
     }
 
     /**
@@ -690,9 +723,12 @@ object Engine : Native.SessionListener {
      */
     private fun refreshPacks(app: Context) {
         if (!settings.packsEnabled || !packRefreshing.compareAndSet(false, true)) return
+        selectPackLanguage(settingsPackLanguage())
         Thread({
             try {
-                val result = store(app).refresh()
+                val target = store(app)
+                // Türkçe dışındaki bir dilin paketleri ilk kez hemen iner: kullanıcı o dili kendisi seçti.
+                val result = target.refresh(force = target.language != PackStore.LANGUAGE && target.installed().isEmpty())
                 if (!result.skipped) log(2, "paket sunucusu: ${result.downloaded.size} indirildi, ${result.removed.size} kaldırıldı")
                 if (result.downloaded.isNotEmpty() || result.removed.isNotEmpty()) {
                     val library = synchronized(packLock) { packs }
