@@ -67,6 +67,8 @@
                         <RadioButton x:Name="TabLanguages" Content="{t:T 'Languages and Sound'}" Tag="&#xE774;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
                         <RadioButton x:Name="TabModels" Content="{t:T 'Translation and Packs'}" Tag="&#xE8C1;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
                         <RadioButton x:Name="TabSystem" Content="{t:T 'Connection'}" Tag="&#xE703;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
+                        <RadioButton x:Name="TabSmooth" Content="{t:T 'Smooth Screen (NVIDIA)'}" Tag="&#xE7F4;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
+                        <RadioButton x:Name="TabSmoothAmd" Content="{t:T 'Smooth Screen (AMD)'}" Tag="&#xE7F4;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
                         <RadioButton x:Name="TabHistory" Content="{t:T 'Subtitle history'}" Tag="&#xE81C;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
                         <RadioButton x:Name="TabGuide" Content="{t:T 'Guide'}" Tag="&#xE897;" Checked="OnTabChanged" Style="{StaticResource NavItem}" GroupName="settingsNav" />
                     </StackPanel>
@@ -117,23 +119,6 @@
                             </StackPanel>
 
                             <!-- Hazır Şablonlar (Presets) -->
-                            <!-- Tek tıkla oyuna göre en iyi okuma: altyazı otomatik + o oyunun ek alanları -->
-                            <Border Background="{DynamicResource accentSoftBrush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="{t:T 'Use for GTA 6'}" Tag="Gta6" Click="OnGamePresetClick" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{t:T 'Best reading for GTA 6 in one click'}" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Border Background="{DynamicResource warningBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{t:T 'EXPERIMENTAL'}" FontSize="10.5" FontWeight="Bold" Foreground="Black" />
-                                        </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="{t:T 'Subtitles are found automatically; the quest text at the bottom, the hint box at the top left and phone messages are also translated.'}"
-                                                   Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-
                             <WrapPanel Margin="0,0,0,6">
                 <Button x:Name="PresetAuto" Content="{t:T 'Automatic (Recommended)'}" Tag="Auto" Click="OnPresetClick" Style="{StaticResource PillButton}" Margin="0,0,6,6" 
                                         ToolTip="{t:T 'The app finds where the subtitles are by itself and ignores menus, hints and on-screen indicators.'}" />
@@ -273,20 +258,45 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Sürekli okunan ek alanlar (en çok 3): görev yazısı, ipucu kutusu, telefon mesajı, bildirim (CouchSubs / Nino) -->
+                            <!-- Oyun profili (GTA 6): altyazı alanı, görev yazısı, ipucu kutusu ve mesaj kartı o oyuna göre ayarlanır -->
                             <Border Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,4,0,10">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{t:T 'Also translate other text on screen'}" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
-                                        <Border Background="{DynamicResource warningBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{t:T 'EXPERIMENTAL'}" FontSize="10.5" FontWeight="Bold" Foreground="Black" />
-                                        </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
+                                        <TextBlock Text="{t:T 'Game profile'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <ComboBox x:Name="ProfileChoice" MinWidth="160" SelectionChanged="OnProfileChoice">
+                                            <ComboBoxItem Content="{t:T 'None'}" Tag="" />
+                                            <ComboBoxItem Content="GTA 6" Tag="gta6" />
+                                        </ComboBox>
                                     </StackPanel>
-                                    <TextBlock Text="{t:T 'Pick up to 3 areas. Their translation shows on the TV and in OBS in a small box over the original text, with controller buttons as icons. Needs TV app 1.0.12. This is new: if something looks wrong, turn the areas off. Subtitle translation is not affected.'}"
-                                               Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8" />
-                                    <!-- Hazır alanların ve hazır olmayan (elle seçilmiş) açık alanların kutuları kodda kurulur -->
-                                    <WrapPanel x:Name="ExtraAreaList" />
-                                    <!-- Ek alanların görünümü: TV, OBS ve bilgisayar ekranında aynı -->
+                                    <TextBlock Text="{t:T 'The GTA 6 profile sets the subtitle area, the mission text, the help box and the message card for GTA 6. Extra areas you drew yourself are not used while the profile is on; they come back when you turn it off.'}"
+                                               FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                    <!-- TV uygulaması GTA 6'nın yeni ekranlarını (telefon, menü) gösteremeyecek kadar eskiyse -->
+                                    <TextBlock x:Name="TvOutdatedHint" Text="{t:T 'The TV app is out of date: update it to get the new GTA 6 screens. Subtitles and extra areas keep working.'}"
+                                               Visibility="Collapsed" FontSize="12" Foreground="{DynamicResource warningBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                    <!-- Yalnız GTA 6 profili seçiliyken -->
+                                    <StackPanel x:Name="Gta6ProfileOptions" Margin="12,2,0,0" Visibility="Collapsed">
+                                        <CheckBox x:Name="Gta6HudCheck" Content="{t:T 'Translate mission and help texts'}" Margin="0,0,0,4" Cursor="Hand" Checked="OnGta6Option" Unchecked="OnGta6Option" />
+                                        <CheckBox x:Name="Gta6CardCheck" Content="{t:T 'Translate the message card (bottom right)'}" Margin="0,0,0,4" Cursor="Hand" Checked="OnGta6Option" Unchecked="OnGta6Option" />
+                                        <CheckBox x:Name="Gta6ColumnCheck" Content="{t:T 'Show the phone as a simple see-through column'}" Margin="0,0,0,4" Cursor="Hand" Checked="OnGta6Option" Unchecked="OnGta6Option" />
+                                        <!-- Capiche: GTA 6 Türkçe seslendirme (ayrı proje); oyun penceresini paylaşarak çalışır -->
+                                        <TextBlock Text="{t:T 'Capiche (@kovayaro) is a separate project that gives every GTA 6 character a Turkish voice. The button opens Capiche in your browser and opens the GameTranslator game window; in Capiche press Start and share the &quot;GameTranslator – Game window&quot;. Keep the game window open (it can stay behind other windows, but do not minimize it).'}"
+                                                   FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,10,0,6" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <Button Content="{t:T 'Capiche: Turkish dub'}" Style="{StaticResource PrimaryButton}" Click="OnCapiche" />
+                                            <Button Content="{t:T 'Support Capiche'}" Style="{StaticResource PillButton}" Margin="8,0,0,0" ToolTip="ko-fi.com/kovayaro" Click="OnCapicheDonate" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Ekrandaki yazı çevirilerinin (görev yazısı, ipucu kutusu) görünümü: TV, OBS ve bilgisayar ekranında aynı -->
+                            <Border x:Name="RegionLookCard" Background="{DynamicResource cardBrush}" BorderBrush="{DynamicResource hairlineBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,4,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{t:T 'Look of on-screen text translations'}" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{t:T 'Mission text and the help box are translated in a box over the original on the TV and in OBS.'}"
+                                               Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
                                     <Grid Margin="0,10,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -325,15 +335,6 @@
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                                                Text="{t:T 'The controller whose button icons the game shows in the extra areas. Automatic: Xbox for the Xbox source, PlayStation for PS5 Remote Play, and for capture cards and screen capture it is decided from the icons on screen.'}" />
-                                    <TextBlock x:Name="ExtraAreaFull" Text="{t:T 'Up to 3 areas can be read at once. Turn one off first.'}" Style="{StaticResource HintText}"
-                                               FontSize="12" Foreground="{DynamicResource warningBrush}" Visibility="Collapsed" Margin="0,4,0,0" />
-                                    <!-- Bir ek alanın boyutu ayarlanırken: mavi kutu ve kaydırıcılar o alanı değiştirir -->
-                                    <Border x:Name="ExtraEditBar" Background="{DynamicResource accentSoftBrush}" CornerRadius="6" Padding="10,6" Margin="0,8,0,0" Visibility="Collapsed">
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="{t:T 'Done'}" Click="OnExtraEditDone" Style="{StaticResource PillButton}" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ExtraEditText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource textPrimaryBrush}" FontSize="12.5" Margin="0,0,10,0" />
-                                        </DockPanel>
-                                    </Border>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1143,6 +1144,114 @@
                         </StackPanel>
 
                         <!-- ========================================================= -->
+                        <!-- AKICI EKRAN: yakalama kartı görüntüsü ara karelerle        -->
+                        <!-- (NVIDIA ve AMD sekmeleri aynı paneli kullanır)             -->
+                        <!-- ========================================================= -->
+                        <StackPanel x:Name="PanelSmooth" Visibility="Collapsed">
+                        <TextBlock x:Name="SmoothTitle" Text="{t:T 'Smooth Screen (NVIDIA)'}" FontWeight="Bold" FontSize="30" Foreground="{DynamicResource textPrimaryBrush}" />
+                        <TextBlock x:Name="SmoothIntro" Text="{t:T 'For capture card players: your NVIDIA graphics card adds a new frame between every two frames of the game, so a 30 fps game plays at 60 fps on your computer screen. The sound of the card plays along, and the Turkish subtitles stay on top. It does not work with Remote Play.'}"
+                                   Style="{StaticResource HintText}" FontSize="13.5" TextWrapping="Wrap" Margin="0,4,0,16" />
+
+                        <!-- Ekran kartı ve NVIDIA bileşeni (lisans kabul edilince NVIDIA'dan iner) -->
+                        <TextBlock Text="{t:T 'Graphics card'}" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
+                        <Border Style="{StaticResource Glass}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock x:Name="SmoothGpuText" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="SmoothNeedsText" Text="{t:T 'Needs an NVIDIA GeForce RTX 40 or RTX 50 series card and an up-to-date driver.'}"
+                                           Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,10" />
+                                <StackPanel x:Name="SmoothNvidiaComponent">
+                                    <TextBlock x:Name="SmoothRuntimeText" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <StackPanel x:Name="SmoothDownloadPanel">
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox x:Name="SmoothLicenseCheck" VerticalAlignment="Top" Checked="OnSmoothLicense" Unchecked="OnSmoothLicense" />
+                                            <TextBlock Grid.Column="1" Text="{t:T 'I accept the NVIDIA Software License Agreement and the NVIDIA AI product terms. The component is downloaded directly from NVIDIA and is not part of GameTranslator.'}"
+                                                       TextWrapping="Wrap" FontSize="12.5" Margin="8,2,0,0" Foreground="{DynamicResource textPrimaryBrush}" />
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="22,0,0,10">
+                                            <Button Content="{t:T 'NVIDIA license'}" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnSmoothLicenseLink" />
+                                            <Button Content="{t:T 'AI product terms'}" Style="{StaticResource PillButton}" Click="OnSmoothTermsLink" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="SmoothDownloadButton" Content="{t:T 'Download the NVIDIA component'}" Style="{StaticResource PrimaryButton}" IsEnabled="False" Click="OnSmoothDownload" />
+                                            <TextBlock x:Name="SmoothDownloadText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12.5" Foreground="{DynamicResource textSecondaryBrush}" />
+                                        </StackPanel>
+                                        <ProgressBar x:Name="SmoothDownloadProgress" Height="4" Margin="0,10,0,0" Minimum="0" Maximum="1" Visibility="Collapsed" />
+                                    </StackPanel>
+                                    <Button x:Name="SmoothRemoveButton" Content="{t:T 'Remove the NVIDIA component'}" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnSmoothRemove" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Kart, ses, ekran, kalite, ses gecikmesi, büyütme -->
+                        <TextBlock Text="{t:T 'Capture card and screen'}" Style="{StaticResource SectionText}" Margin="14,0,0,7" />
+                        <Border Style="{StaticResource Glass}" Margin="0,0,0,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="{t:T 'Capture card'}" VerticalAlignment="Center" Margin="0,0,14,8" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <ComboBox x:Name="SmoothDeviceChoice" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8" MinHeight="28" SelectionChanged="OnSmoothSetting" />
+                                <TextBlock Grid.Row="1" Text="{t:T 'Sound of the card'}" VerticalAlignment="Center" Margin="0,0,14,8" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <ComboBox x:Name="SmoothAudioChoice" Grid.Row="1" Grid.Column="1" Margin="0,0,0,8" MinHeight="28" SelectionChanged="OnSmoothSetting" />
+                                <TextBlock Grid.Row="2" Text="{t:T 'Screen'}" VerticalAlignment="Center" Margin="0,0,14,8" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <ComboBox x:Name="SmoothMonitorChoice" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8" MinHeight="28" SelectionChanged="OnSmoothSetting" />
+                                <TextBlock Grid.Row="3" Text="{t:T 'Quality'}" VerticalAlignment="Center" Margin="0,0,14,8" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <ComboBox x:Name="SmoothQualityChoice" Grid.Row="3" Grid.Column="1" Margin="0,0,0,8" MinHeight="28" SelectionChanged="OnSmoothSetting">
+                                    <ComboBoxItem Content="{t:T 'Fast'}" Tag="0" />
+                                    <ComboBoxItem Content="{t:T 'Balanced (Recommended)'}" Tag="1" />
+                                    <ComboBoxItem Content="{t:T 'Best'}" Tag="2" />
+                                </ComboBox>
+                                <TextBlock Grid.Row="4" Text="{t:T 'Sound delay'}" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <Grid Grid.Row="4" Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="SmoothAudioOffset" Minimum="-150" Maximum="250" SmallChange="10" LargeChange="50" TickFrequency="10" IsSnapToTickEnabled="True"
+                                            IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSmoothAudioOffset" />
+                                    <TextBlock x:Name="SmoothAudioOffsetText" Grid.Column="1" MinWidth="64" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource textSecondaryBrush}" />
+                                </Grid>
+                                <TextBlock Grid.Row="5" Text="{t:T 'Sharper picture'}" VerticalAlignment="Top" Margin="0,12,14,0" Foreground="{DynamicResource textPrimaryBrush}" />
+                                <Grid Grid.Row="5" Grid.Column="1" Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox x:Name="SmoothUpscaleCheck" VerticalAlignment="Top" Checked="OnSmoothUpscale" Unchecked="OnSmoothUpscale" />
+                                    <TextBlock Grid.Column="1" Text="{t:T 'When the card sends a smaller picture than your screen (for example 1080p on a 4K screen), the graphics card enlarges it with AI so it stays sharp. A card that sends 4K is shown in 4K.'}"
+                                               TextWrapping="Wrap" FontSize="12.5" Margin="8,2,0,0" Foreground="{DynamicResource textSecondaryBrush}" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Başlat / durdur ve anlık ölçümler -->
+                        <Border Style="{StaticResource Glass}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="SmoothStartButton" Content="{t:T 'Start Smooth Screen'}" Style="{StaticResource PrimaryButton}" Click="OnSmoothStart" />
+                                    <TextBlock x:Name="SmoothStateText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="13" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" MaxWidth="460" />
+                                </StackPanel>
+                                <TextBlock x:Name="SmoothStatsText" FontSize="12.5" Foreground="{DynamicResource textSecondaryBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBlock Text="{t:T 'The picture opens full screen on the chosen screen; press Esc to close it. It adds about 30 ms of delay, so it suits story games better than competitive ones. Translation keeps working with the same card.'}"
+                                           Style="{StaticResource HintText}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+                        </StackPanel>
+
+                        <!-- ========================================================= -->
                         <!-- 5. SEKME: HIZLI REHBER                                     -->
                         <!-- ========================================================= -->
                         <StackPanel x:Name="PanelGuide" Visibility="Collapsed">
@@ -1248,6 +1357,21 @@
                         </Grid>
                         <ProgressBar x:Name="PackProgress" Height="4" IsIndeterminate="True" Margin="0,8,0,0" Visibility="Collapsed" />
                     </StackPanel>
+                </Border>
+
+                <!-- Oyun profili önerisi (AppController.ProfileSuggested) -->
+                <Border x:Name="ProfileBanner" Visibility="Collapsed" Background="{DynamicResource accentSoftBrush}" CornerRadius="16" Padding="18,12" Margin="0,24,0,0">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,200,0">
+                            <TextBlock x:Name="ProfileBannerTitle" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource textPrimaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{t:T 'Phone messages, speaker names, mission texts and game screens are translated the GTA 6 way.'}"
+                                       FontSize="12" Foreground="{DynamicResource textSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="{t:T 'Not now'}" Style="{StaticResource AppleLink}" VerticalAlignment="Center" Margin="0,0,16,0" Click="OnProfileLater" />
+                            <Button Content="{t:T 'Turn on'}" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Padding="16,7" Click="OnProfileAccept" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
 
 
@@ -1361,6 +1485,9 @@
                                     </Button>
                                     <Button Style="{StaticResource AppleLink}" Click="OnOcrShortcut" Margin="0,0,26,0">
                                         <TextBlock><Run Text="{t:T 'Read area'}" /><Run Text=": " /><Run x:Name="HomePresetText" Text="{t:T 'Automatic'}" /><Run Text=" ›" /></TextBlock>
+                                    </Button>
+                                    <Button x:Name="HomeProfileLink" Style="{StaticResource AppleLink}" Click="OnProfileShortcut" Margin="0,0,26,0">
+                                        <TextBlock><Run Text="{t:T 'Game profile'}" /><Run Text=": " /><Run x:Name="HomeProfileText" Text="{t:T 'None'}" /><Run Text=" ›" /></TextBlock>
                                     </Button>
                                     <Button Style="{StaticResource AppleLink}" Click="OnDisplayShortcut">
                                         <TextBlock><Run Text="{t:T 'Appearance on the TV'}" /><Run Text=" ›" /></TextBlock>

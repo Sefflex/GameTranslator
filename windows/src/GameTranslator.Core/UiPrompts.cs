@@ -37,10 +37,22 @@ public static partial class UiPrompts
         ["SIT"] = "Otur", ["STAND UP"] = "Kalk", ["SLEEP"] = "Uyu", ["SHOWER"] = "Duş al", ["TURN OFF"] = "Kapat",
         ["TURN ON"] = "Aç", ["WATCH"] = "İzle", ["LISTEN"] = "Dinle", ["DRIVE"] = "Sür", ["GET IN"] = "Bin",
         ["GET OUT"] = "İn", ["STEAL"] = "Çal", ["HACK"] = "Hackle", ["LOOT"] = "Yağmala", ["COLLECT"] = "Topla",
+        // GTA 6 telefonu ve harita ipuçları.
+        ["SEND"] = "Gönder", ["VIEW COMMENTS"] = "Yorumları gör", ["SET WAYPOINT"] = "Yol noktası koy", ["LEGEND"] = "Açıklama",
     };
 
     /// <summary>Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez).</summary>
     public static bool IsCommand(string words) => Commands.ContainsKey(words.Trim());
+
+    /// <summary>
+    /// Tek komutun Türkçesi: yalnız büyük harfli yazılmışsa ("SEND"; sıradan cümledeki "Send" değişmez). Sözlükte
+    /// yoksa null. Simgeleri ayrı tutulan ipucu satırları için.
+    /// </summary>
+    public static string? Lookup(string words)
+    {
+        words = words.Trim();
+        return words.Length > 0 && words == words.ToUpperInvariant() && Commands.TryGetValue(words, out var turkish) ? turkish : null;
+    }
 
     [GeneratedRegex(@"\b([lr])([123])\b")]
     private static partial Regex LowerShoulder();

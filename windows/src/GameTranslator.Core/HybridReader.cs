@@ -33,6 +33,8 @@ public sealed partial class HybridReader(ITextReader fast, ITextReader strong, F
     private int lastStrongMs;
     /// <summary>Son güçlü okuma (ad satırı aranır).</summary>
     private Reading lastStrongReading = Reading.Empty;
+    /// <summary>Oyun paketinde aranacak en kısa okuma; kısa satırlar pakette rastlantıyla eşleşebilir.</summary>
+    public const int KnownMinLength = 12;
 
     /// <summary>Okuma bozuk mu (yazım denetimi); verilmezse yalnız <see cref="OcrNoise.LooksGarbled"/>.</summary>
     public Func<string, bool>? LooksMisread { get; set; }
@@ -57,6 +59,16 @@ public sealed partial class HybridReader(ITextReader fast, ITextReader strong, F
     public Func<string, bool>? NeedsStrong { get; set; }
     /// <summary>Güçlü okuyucunun her okuması (konuşmacı adlarını doğrulamak için).</summary>
     public Action<Reading>? StrongRead { get; set; }
+    /// <summary>
+    /// Hızlı okuyucu boş döndüğünde güçlü okuyucu aralıklı denensin mi. Kapalıysa boş okuma boş kalır; okuma hattında
+    /// ayrı bir yedek okuyucu (<see cref="SubtitlePipeline.SpareReader"/>) varken güçlü okuyucu boşa çalışmasın diye.
+    /// </summary>
+    public bool ProbeWhenEmpty { get; set; } = true;
+    /// <summary>
+    /// Okuma oyunun çeviri paketinde var mı (null: paket yok). Pakette olan satır doğru okunmuştur: yazım denetimi
+    /// bozuk saysa da (oyuna özgü adlar) güçlü okuyucu çalışmaz.
+    /// </summary>
+    public Func<string, bool>? Known { get; set; }
 
     public string Read(Frame image) => ReadLines(image, deep: true).Text;
 
@@ -69,7 +81,7 @@ public sealed partial class HybridReader(ITextReader fast, ITextReader strong, F
         if (text.Length == 0)
         {
             // Hızlı okuyucu boş: çoğu zaman ekranda altyazı yoktur. Güçlü okuyucu seyrek denenir.
-            if (now() - lastProbe < ProbeEveryMs) return quick;
+            if (!ProbeWhenEmpty || now() - lastProbe < ProbeEveryMs) return quick;
             lastProbe = now();
             var probed = Strong(image, deep);
             // Güçlü okuyucu boş sahnede de bir şeyler "okur" (dokudan "MEEEEEI", tek harfler, başka yazı sisteminden
@@ -111,6 +123,12 @@ public sealed partial class HybridReader(ITextReader fast, ITextReader strong, F
         quick = Tidy(quick);
         text = quick.Text.Trim();
         if (!Misread(text)) return quick;
+        // Paketteki satır bozuk görünse de doğrudur; güçlü okuyucu beklenmez.
+        if (InPack(text))
+        {
+            remembered = (asked, null, now());
+            return quick;
+        }
 
         var result = Decide(quick, text, image, deep);
         // Ad satırını yalnız güçlü okuyucu görüyorsa (FF7) bozuk okuma yolunda da ad onun okumasından alınır.
@@ -242,6 +260,18 @@ public sealed partial class HybridReader(ITextReader fast, ITextReader strong, F
         if (a == b) return true;
         var (left, right) = (TextMatch.Normalize(a), TextMatch.Normalize(b));
         return left.Length >= 6 && right.Length >= 6 && TextMatch.IsSimilar(left, right, 0.75);
+    }
+
+    /// <summary>
+    /// Okuma pakette mi. Çöp gibi okunan satır sorulmaz; ad satırını yalnız güçlü okuyucunun gördüğü oyunda da
+    /// sorulmaz (ad güçlü okumadan alınır). Paket araması hata verirse yok sayılır.
+    /// </summary>
+    private bool InPack(string text)
+    {
+        if (Known is not { } known || text.Length < KnownMinLength || OcrNoise.LooksGarbled(text) || nameRowsSeen >= NameRowsToTrust)
+            return false;
+        try { return known(text); }
+        catch { return false; }
     }
 
     private bool Misread(string text) => OcrNoise.LooksGarbled(text) || (LooksMisread?.Invoke(text) ?? false);

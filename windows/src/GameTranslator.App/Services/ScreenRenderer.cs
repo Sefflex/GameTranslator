@@ -55,10 +55,21 @@ public static class ScreenRenderer
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowUpdatePreview("1.8.0"); return v; }, 640, 720, Path.Combine(folder, $"guncelleme-{suffix}-{language}.png"));
                 // Ana ekran, yeni oyun paketi bandıyla
                 Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowPackPreview(); return v; }, 1120, 820, Path.Combine(folder, $"paket-bandi-{suffix}-{language}.png"));
+                // GTA 6 profili seçili Okuma Alanı sekmesi (Capiche düğmeleri)
+                Save(() =>
+                {
+                    var controller = Demo(OnboardingStep.Done);
+                    controller.Settings = controller.Settings.WithGameProfile("gta6");
+                    var v = new MainView(controller);
+                    v.ShowTab("alan");
+                    return v;
+                }, 1180, 1500, Path.Combine(folder, $"gta6-capiche-{suffix}-{language}.png"));
+                // Sürüm duyurusu penceresinin içeriği (pencere açılmadan)
+                Save(() => { var w = new NoticeWindow(); var content = (FrameworkElement)w.Content; w.Content = null; return content; }, 500, 760, Path.Combine(folder, $"duyuru-{suffix}-{language}.png"));
                 // İlk ekrandaki dil düğmesinin açtığı kutu
                 Save(() => Controls.LanguageButton.BuildPanel(new UserSettings { TargetLanguage = "ja" }, _ => { }, _ => { }), 460, 520, Path.Combine(folder, $"dil-kutusu-{suffix}-{language}.png"));
-                // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan)
-                foreach (var tab in new[] { "alan", "modeller", "rehber", "diller", "gecmis" })
+                // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan), Diller, Geçmiş, Akıcı ekran (NVIDIA ve AMD)
+                foreach (var tab in new[] { "alan", "modeller", "rehber", "diller", "gecmis", "akici", "akici-amd" })
                 {
                     var name = tab;
                     Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));

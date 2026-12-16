@@ -45,6 +45,12 @@ public sealed class Reading
 
     public IReadOnlyList<TextLine> Lines { get; }
 
+    /// <summary>
+    /// İki okuma (düz ve işlenmiş görüntü) birbirini tutmadı, seçilen kesin değil: dengeleyici bu okumayı göstermeden
+    /// önce daha çok kare bekler.
+    /// </summary>
+    public bool Unsure { get; init; }
+
     /// <summary>Satırları ayrı ayrı bilinmeyen okuyucular için: her satır sonu bir satırdır.</summary>
     public static Reading FromText(string text) =>
         new(text.Replace("\r\n", "\n").Split('\n').Select(line => new TextLine(line.Trim())));
@@ -304,6 +310,9 @@ public static class ButtonPrompts
 
         // "R2 Swing", "△ Pick up", "L1 R1 Spartan Rage"
         if (Buttons.Contains(first)) return words <= 5;
+        // İçinde en az iki düğme simgesi olan, cümle gibi bitmeyen satır yan yana dizilmiş ipuçlarıdır (simge başta
+        // olmasa da).
+        if (tokens.Count(Buttons.Contains) >= 2 && words <= 10 && !SubtitleStabilizer.EndsSentence(line)) return true;
         if (MisreadButtons.Contains(first) && tokens.Count >= 2 && words <= 6 && !SubtitleStabilizer.EndsSentence(line)) return true;
         // "PHOTO MODE L1 + R1": düğme sonda, önünde kısa ve noktalamasız bir eylem adı.
         if (Buttons.Contains(tokens[^1]) && words <= 4 && !SubtitleStabilizer.EndsSentence(line)) return true;

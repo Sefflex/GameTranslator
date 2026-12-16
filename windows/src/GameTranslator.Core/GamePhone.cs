@@ -93,6 +93,27 @@ public static class GamePhone
         return lines.Any(l => IsSeparator(l.Text));
     }
 
+    /// <summary>
+    /// Telefon ekranının kaba yeri, tam karenin okumasından: telefon ekranı ortaya yakın, dar bir yazı sütunudur. Ortası
+    /// yatayda %30–80 arasında kalan dar (karenin dörtte birinden kısa) satırların ortanca ortası bulunur; ortası buna
+    /// 0,06'dan yakın ve iki yanı 0,15 içinde kalan en az dört satırın kutusu, en az karenin dörtte biri yüksekse ekrandır.
+    /// </summary>
+    public static TextBox? ScreenArea(Reading reading)
+    {
+        var boxes = reading.Lines
+            .Where(l => l.Box is { } b && b.Right - b.Left <= 0.25 && l.Text.Count(char.IsLetterOrDigit) >= 2)
+            .Select(l => l.Box!.Value)
+            .Where(b => (b.Left + b.Right) / 2 is >= 0.3 and <= 0.8)
+            .ToList();
+        if (boxes.Count < 4) return null;
+        var centers = boxes.Select(b => (b.Left + b.Right) / 2).Order().ToList();
+        var middle = centers[centers.Count / 2];
+        var column = boxes.Where(b => Math.Abs(((b.Left + b.Right) / 2) - middle) <= 0.06 && b.Left >= middle - 0.15 && b.Right <= middle + 0.15).ToList();
+        if (column.Count < 4) return null;
+        var area = column.Skip(1).Aggregate(column[0], (a, b) => a.Union(b));
+        return area.Bottom - area.Top >= 0.25 ? area : null;
+    }
+
     /// <summary>Okunmamış mesajların üstündeki ayraç ve konum kartı yüklenirken çıkan "Locating...".</summary>
     internal static bool IsSeparator(string text)
     {

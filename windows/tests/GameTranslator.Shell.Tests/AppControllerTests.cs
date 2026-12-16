@@ -460,7 +460,8 @@ public class AppControllerRunTests
         Assert.Equal("en", controller.ActiveSourceLanguage);
         controller.Settings = controller.Settings with { SourceLanguage = "ja" };
         Assert.Equal("ja", controller.ActiveSourceLanguage);
-        Assert.Equal(["en", "ja"], services.ReaderLanguages);
+        // 1.9.4: her hat bir de yedek okuyucu kurar (derin okuma arka planda onunla yapılır), dil başına iki okuyucu.
+        Assert.Equal(["en", "en", "ja", "ja"], services.ReaderLanguages);
         controller.Dispose();
     }
 

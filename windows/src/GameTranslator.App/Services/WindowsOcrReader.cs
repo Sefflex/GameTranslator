@@ -60,21 +60,32 @@ public sealed class WindowsOcrReader : ITextReader, IIconReader
     public Reading ReadLines(Frame image, bool deep) => deep ? ReadingFallback.FirstLines(image, Recognize) : Recognize(image);
 
     /// <summary>
-    /// Kare hem olduğu gibi hem de yalnız beyaz yazısı bırakılarak okunur; daha sözcüğe benzeyen okuma seçilir.
-    /// Parlak sahnelerde ikincisi, renkli altyazılarda birincisi kazanır.
+    /// Kare hem olduğu gibi hem de yalnız beyaz yazısı bırakılarak okunur; daha sözcüğe benzeyen okuma seçilir
+    /// (OcrNoise.Pick). Parlak sahnelerde ikincisi, renkli altyazılarda birincisi kazanır. İkisi arasında karar
+    /// verilemediyse okuma "emin değil" (Unsure) işaretlenir.
     /// </summary>
     private Reading Recognize(Frame image)
     {
         var raw = RecognizeOnce(image);
-        // Ek alanın okuyucusu (simge tanıma açık) yalnız olduğu gibi okur: beyaz yazı süzgeci oyunun renkli yazdığı sözcüğü
-        // ("Fly to a drop point" içinde pembe "drop point") siliyordu; oyunun kutuları koyu zeminli olduğu için gerekmiyor.
-        if (ReadsIcons || image.Width < 40 || image.Height < 40) return WithIcons(raw, image).Reading;
+        if (image.Width < 40 || image.Height < 40) return WithIcons(raw, image).Reading;
+        // Ek alanın okuyucusu (simge tanıma açık) beyaz yazı süzgecini kullanmaz: süzgeç oyunun renkli yazdığı sözcüğü
+        // ("Fly to a drop point" içinde pembe "drop point") siliyordu. Onun yerine renkli yazı beyaza çevrilerek de okunur
+        // ve daha sözcüğe benzeyen okuma alınır.
+        if (ReadsIcons)
+        {
+            var colored = RecognizeOnce(TextImage.ColoredTextAsWhite(image));
+            return OcrNoise.Pick(raw.Reading.Text, colored.Reading.Text).Second
+                ? WithIcons(colored, image).Reading
+                : WithIcons(raw, image).Reading;
+        }
         var whiteText = RecognizeOnce(TextImage.WhiteTextOnly(image));
         // Renkli konuşmacı adı beyaz okumada düşer; seçilen okuma adsızsa ad öteki okumadan alınır. Simgeler yalnız seçilen
         // okumada ve her zaman özgün kareden aranır (beyaz yazı süzgeci renkli simgeyi siler).
-        return OcrNoise.Score(whiteText.Reading.Text) > OcrNoise.Score(raw.Reading.Text)
+        var (second, unsure) = OcrNoise.Pick(raw.Reading.Text, whiteText.Reading.Text);
+        var reading = second
             ? SpeakerMerge.WithSpeakerFrom(WithIcons(whiteText, image).Reading, raw.Reading)
             : SpeakerMerge.WithSpeakerFrom(WithIcons(raw, image).Reading, whiteText.Reading);
+        return unsure ? new Reading(reading.Lines) { Unsure = true } : reading;
     }
 
     /// <summary>Bir okuma ve her satırının sözcükleri (yerleriyle; simge tanıma için).</summary>

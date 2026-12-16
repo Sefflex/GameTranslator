@@ -31,6 +31,12 @@ public class LocalizationCoverageTests
         ("Dubbing.cs", "Merhaba, oyundaki karakterleri", "Türkçe dublaj sesinin deneme cümlesi: seslendirilen metin, arayüz değil"),
         ("AppController.cs", "elendi(", "altyazi.log'a yazılan aday dökümünün etiketi (günlük satırı)"),
         ("MainView.Guide.cs", "GameTranslator's TV app installs on LG", "rehberin İngilizce katalog anahtarı; 'ç' marka adından (Arçelik), ekranda text[...] ile çevrilir"),
+        // 1.9.4
+        ("DesktopPhonePanel.cs", "önerilen", "oyundaki telefonun Türkçe liste başlığı: ekranda okunan yazıyla karşılaştırılır, arayüz değil"),
+        ("AppController.cs", "açık zeminde koyu yazı", "altyazi.log'a yazılan 'altyazı sayılmadı' nedeni (günlük satırı)"),
+        ("AppController.cs", "telefon açıkken üstte", "altyazi.log'a yazılan 'altyazı sayılmadı' nedeni (günlük satırı)"),
+        ("AppController.cs", "ortada değil", "altyazi.log'a yazılan 'altyazı sayılmadı' nedeni (günlük satırı)"),
+        ("InstallDataRescue.cs", "kurulum: {entryName} eski kurulumdan", "kurulum verisi kurtarmanın günlük satırı (log?.Invoke)"),
     ];
 
     /// <summary>Günlük çağrıları: geliştirici günlüğü çevrilmez.</summary>

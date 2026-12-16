@@ -49,6 +49,22 @@
         }
       }
     },
+    "Game profile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game profile"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun profili"
+          }
+        }
+      }
+    },
     "Later": {
       "localizations": {
         "en": {
@@ -129,6 +145,38 @@
         }
       }
     },
+    "Not now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi değil"
+          }
+        }
+      }
+    },
+    "Phone messages, speaker names, mission texts and game screens are translated the GTA 6 way.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone messages, speaker names, mission texts and game screens are translated the GTA 6 way."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefon mesajları, konuşmacı adları, görev yazıları ve oyun ekranları GTA 6'ya göre çevrilir."
+          }
+        }
+      }
+    },
     "Some packs could not be downloaded. Try again?": {
       "localizations": {
         "en": {
@@ -189,6 +237,182 @@
           "stringUnit": {
             "state": "translated",
             "value": "İzin ver"
+          }
+        }
+      }
+    },
+    "The GTA 6 profile sets the subtitle area, the mission text, the help box and the message card for GTA 6. Extra areas you drew yourself are not used while the profile is on; they come back when you turn it off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The GTA 6 profile sets the subtitle area, the mission text, the help box and the message card for GTA 6. Extra areas you drew yourself are not used while the profile is on; they come back when you turn it off."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6 profili altyazı alanını, görev yazısını, yardım kutusunu ve mesaj kartını GTA 6'ya göre ayarlar. Profil açıkken elle çizdiğin ek alanlar kullanılmaz; profili kapatınca geri gelir."
+          }
+        }
+      }
+    },
+    "The TV app is out of date: update it to get the new GTA 6 screens. Subtitles and extra areas keep working.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV app is out of date: update it to get the new GTA 6 screens. Subtitles and extra areas keep working."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV uygulaması güncel değil: yeni GTA 6 ekranları için TV uygulamasını güncelleyin. Altyazı ve ek alanlar çalışmaya devam eder."
+          }
+        }
+      }
+    },
+    "Translate mission and help texts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate mission and help texts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görev ve yardım yazılarını çevir"
+          }
+        }
+      }
+    },
+    "Show the phone as a simple see-through column": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the phone as a simple see-through column"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonu sade, yarı saydam bir sütun olarak göster"
+          }
+        }
+      }
+    },
+    "The game profile handles the areas of this game (mission text, help box, message card, phone). No need to add any.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The game profile handles the areas of this game (mission text, help box, message card, phone). No need to add any."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oyunun alanlarını oyun profili yönetiyor (görev yazısı, ipucu kutusu, mesaj kartı, telefon). Ek alan eklemen gerekmiyor."
+          }
+        }
+      }
+    },
+    "Add an area anyway": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add an area anyway"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yine de alan ekle"
+          }
+        }
+      }
+    },
+    "Look of on-screen text translations": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look of on-screen text translations"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran yazısı çevirilerinin görünümü"
+          }
+        }
+      }
+    },
+    "Mission text and the help box are translated in a box over the original on the TV and in OBS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mission text and the help box are translated in a box over the original on the TV and in OBS."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görev yazısı ve ipucu kutusu TV'de ve OBS'de özgün yazının üstünde bir kutuda çevrilir."
+          }
+        }
+      }
+    },
+    "Translate the message card (bottom right)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate the message card (bottom right)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesaj kartını çevir (sağ alt)"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aç"
+          }
+        }
+      }
+    },
+    "Turn on the %@ profile?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on the %@ profile?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ profili açılsın mı?"
           }
         }
       }
@@ -11979,6 +12203,22 @@
         }
       }
     },
+    "Turkish dub by Capiche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turkish dub by Capiche"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche ile Türkçe dublaj"
+          }
+        }
+      }
+    },
     "Mute PC Sound": {
       "localizations": {
         "en": {
@@ -13191,6 +13431,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Başlat"
+          }
+        }
+      }
+    },
+    "Start Capiche dub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Capiche dub"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche dublajını başlat"
+          }
+        }
+      }
+    },
+    "Support Capiche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support Capiche"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche'ye bağış yap"
           }
         }
       }
@@ -16503,6 +16775,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Soluk görünen konsolda uzak özellikler kapalı: Xbox'ta Ayarlar › Cihazlar ve bağlantılar › Uzak özellikler › \"Uzak özellikleri etkinleştir\"."
+          }
+        }
+      }
+    },
+    "A different voice for every GTA 6 character, made by Capiche (@kovayaro). Capiche opens inside GameTranslator and sees the game directly; start the translation, then press Start in Capiche.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A different voice for every GTA 6 character, made by Capiche (@kovayaro). Capiche opens inside GameTranslator and sees the game directly; start the translation, then press Start in Capiche."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6'nın her karakterine ayrı Türkçe ses; Capiche'nin (@kovayaro) yapımı. Capiche GameTranslator'ın içinde açılır ve oyunu doğrudan görür: çeviriyi başlatın, sonra Capiche'de Başlat'a basın."
           }
         }
       }
@@ -20599,6 +20887,1094 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oyundaki telefonda sohbet açılınca her mesajın çevirisi TV'de kendi balonunun üstünde çıkar."
+          }
+        }
+      }
+    },
+    "Capiche could not be opened. Make sure Microsoft Edge WebView2 is installed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche could not be opened. Make sure Microsoft Edge WebView2 is installed."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche açılamadı. Microsoft Edge WebView2'nin kurulu olduğundan emin olun."
+          }
+        }
+      }
+    },
+    "NEW IN 1.9": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEW IN 1.9"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.9 İLE YENİ"
+          }
+        }
+      }
+    },
+    "Turkish dubbing is here!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turkish dubbing is here!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Türkçe dublaj geldi!"
+          }
+        }
+      }
+    },
+    "Every GTA 6 character now speaks Turkish with their own voice. The dub is made by Capiche (@kovayaro) and runs right inside GameTranslator.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every GTA 6 character now speaks Turkish with their own voice. The dub is made by Capiche (@kovayaro) and runs right inside GameTranslator."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTA 6'daki her karakter artık kendi sesiyle Türkçe konuşuyor. Dublaj Capiche'nin (@kovayaro) yapımı ve doğrudan GameTranslator'ın içinde çalışıyor."
+          }
+        }
+      }
+    },
+    "How to turn it on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to turn it on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasıl açılır?"
+          }
+        }
+      }
+    },
+    "On the main screen, choose GTA 6 in the Game profile box.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the main screen, choose GTA 6 in the Game profile box."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ana ekranda Oyun profili kutusundan GTA 6'yı seçin."
+          }
+        }
+      }
+    },
+    "Right below it, under Turkish dub by Capiche, press Start Capiche dub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right below it, under Turkish dub by Capiche, press Start Capiche dub."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemen altındaki \"Capiche ile Türkçe dublaj\" bölümünde \"Capiche dublajını başlat\" düğmesine basın."
+          }
+        }
+      }
+    },
+    "Start the translation, then press Start in Capiche. That is all: no window to pick.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the translation, then press Start in Capiche. That is all: no window to pick."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviriyi başlatın, sonra Capiche'de Başlat'a basın. Bu kadar: pencere seçmeye gerek yok."
+          }
+        }
+      }
+    },
+    "Enjoying it? You can support Capiche with the Support Capiche button in the same place.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enjoying it? You can support Capiche with the Support Capiche button in the same place."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beğendiyseniz aynı yerdeki \"Capiche'ye bağış yap\" düğmesiyle Capiche'ye destek olabilirsiniz."
+          }
+        }
+      }
+    },
+    "Try it now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try it now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemen dene"
+          }
+        }
+      }
+    },
+    "Capiche (@kovayaro) is a separate project that gives every GTA 6 character a Turkish voice. The button opens Capiche in your browser and opens the GameTranslator game window; in Capiche press Start and share the \"GameTranslator – Game window\". Keep the game window open (it can stay behind other windows, but do not minimize it).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche (@kovayaro) is a separate project that gives every GTA 6 character a Turkish voice. The button opens Capiche in your browser and opens the GameTranslator game window; in Capiche press Start and share the \"GameTranslator – Game window\". Keep the game window open (it can stay behind other windows, but do not minimize it)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche (@kovayaro), GTA 6'daki her karaktere Türkçe ses veren ayrı bir projedir. Düğme Capiche'yi tarayıcında, GameTranslator'ın oyun penceresini de yanında açar; Capiche'de Başlat'a basıp \"GameTranslator – Oyun penceresi\"ni paylaş. Oyun penceresini açık tut (başka pencerelerin arkasında kalabilir ama simge durumuna küçültme)."
+          }
+        }
+      }
+    },
+    "Capiche: Turkish dub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche: Turkish dub"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche: Türkçe dublaj"
+          }
+        }
+      }
+    },
+    "NEW: LINK TO CAPICHE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEW: LINK TO CAPICHE"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YENİ: CAPICHE BAĞLANTISI"
+          }
+        }
+      }
+    },
+    "Capiche (@kovayaro) is a separate project that gives every GTA 6 character a Turkish voice. You can now open it from GameTranslator with one button.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche (@kovayaro) is a separate project that gives every GTA 6 character a Turkish voice. You can now open it from GameTranslator with one button."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capiche (@kovayaro), GTA 6'daki her karaktere Türkçe ses veren ayrı bir projedir. Artık GameTranslator'dan tek düğmeyle açabilirsin."
+          }
+        }
+      }
+    },
+    "Right below it, press Capiche: Turkish dub. Capiche opens in your browser, and the GameTranslator game window opens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right below it, press Capiche: Turkish dub. Capiche opens in your browser, and the GameTranslator game window opens."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemen altındaki \"Capiche: Türkçe dublaj\" düğmesine bas. Capiche tarayıcında, GameTranslator'ın oyun penceresi de yanında açılır."
+          }
+        }
+      }
+    },
+    "Start the translation. In Capiche press Start and share the GameTranslator – Game window.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the translation. In Capiche press Start and share the GameTranslator – Game window."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviriyi başlat. Capiche'de Başlat'a bas ve \"GameTranslator – Oyun penceresi\"ni paylaş."
+          }
+        }
+      }
+    },
+    "Game window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game window"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun penceresi"
+          }
+        }
+      }
+    },
+    "Start the translation to see the game here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start the translation to see the game here."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyunu burada görmek için çeviriyi başlatın."
+          }
+        }
+      }
+    },
+    "Smooth Screen (NVIDIA)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth Screen (NVIDIA)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıcı Ekran (NVIDIA)"
+          }
+        }
+      }
+    },
+    "For capture card players: your NVIDIA graphics card adds a new frame between every two frames of the game, so a 30 fps game plays at 60 fps on your computer screen. The sound of the card plays along, and the Turkish subtitles stay on top. It does not work with Remote Play.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For capture card players: your NVIDIA graphics card adds a new frame between every two frames of the game, so a 30 fps game plays at 60 fps on your computer screen. The sound of the card plays along, and the Turkish subtitles stay on top. It does not work with Remote Play."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card ile oynayanlar için: NVIDIA ekran kartın oyunun her iki karesinin arasına yeni bir kare ekler, böylece 30 fps oyun bilgisayar ekranında 60 fps oynar. Kartın sesi de birlikte çalar, Türkçe altyazılar üstte kalır. Remote Play ile çalışmaz."
+          }
+        }
+      }
+    },
+    "Graphics card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphics card"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartı"
+          }
+        }
+      }
+    },
+    "Needs an NVIDIA GeForce RTX 40 or RTX 50 series card and an up-to-date driver.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs an NVIDIA GeForce RTX 40 or RTX 50 series card and an up-to-date driver."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA GeForce RTX 40 ya da RTX 50 serisi bir kart ve güncel sürücü gerekir."
+          }
+        }
+      }
+    },
+    "I accept the NVIDIA Software License Agreement and the NVIDIA AI product terms. The component is downloaded directly from NVIDIA and is not part of GameTranslator.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I accept the NVIDIA Software License Agreement and the NVIDIA AI product terms. The component is downloaded directly from NVIDIA and is not part of GameTranslator."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA Yazılım Lisans Sözleşmesi'ni ve NVIDIA yapay zekâ ürün şartlarını kabul ediyorum. Bileşen doğrudan NVIDIA'dan iner, GameTranslator'ın parçası değildir."
+          }
+        }
+      }
+    },
+    "NVIDIA license": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA license"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA lisansı"
+          }
+        }
+      }
+    },
+    "AI product terms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI product terms"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yapay zekâ ürün şartları"
+          }
+        }
+      }
+    },
+    "Download the NVIDIA component": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the NVIDIA component"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA bileşenini indir"
+          }
+        }
+      }
+    },
+    "Remove the NVIDIA component": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the NVIDIA component"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA bileşenini kaldır"
+          }
+        }
+      }
+    },
+    "Capture card and screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card and screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card ve ekran"
+          }
+        }
+      }
+    },
+    "Capture card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card"
+          }
+        }
+      }
+    },
+    "Sound of the card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound of the card"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartın sesi"
+          }
+        }
+      }
+    },
+    "Quality": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalite"
+          }
+        }
+      }
+    },
+    "Balanced (Recommended)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced (Recommended)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dengeli (Önerilen)"
+          }
+        }
+      }
+    },
+    "Best": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En iyi"
+          }
+        }
+      }
+    },
+    "Sound delay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound delay"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses gecikmesi"
+          }
+        }
+      }
+    },
+    "Start Smooth Screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Smooth Screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıcı Ekranı başlat"
+          }
+        }
+      }
+    },
+    "Stop Smooth Screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Smooth Screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıcı Ekranı durdur"
+          }
+        }
+      }
+    },
+    "The picture opens full screen on the chosen screen; press Esc to close it. It adds about 30 ms of delay, so it suits story games better than competitive ones. Translation keeps working with the same card.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture opens full screen on the chosen screen; press Esc to close it. It adds about 30 ms of delay, so it suits story games better than competitive ones. Translation keeps working with the same card."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görüntü seçtiğin ekranda tam ekran açılır; kapatmak için Esc'ye bas. Yaklaşık 30 ms gecikme ekler, bu yüzden rekabetçi oyunlardan çok hikâye oyunlarına uygundur. Çeviri aynı kartla çalışmaya devam eder."
+          }
+        }
+      }
+    },
+    "Download the NVIDIA component first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the NVIDIA component first."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce NVIDIA bileşenini indir."
+          }
+        }
+      }
+    },
+    "No NVIDIA graphics card was found.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No NVIDIA graphics card was found."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA ekran kartı bulunamadı."
+          }
+        }
+      }
+    },
+    "NVIDIA frame generation needs an RTX 40 or RTX 50 series card.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA frame generation needs an RTX 40 or RTX 50 series card."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA ara kare üretimi RTX 40 ya da RTX 50 serisi kart ister."
+          }
+        }
+      }
+    },
+    "The NVIDIA component is missing or damaged. Download it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The NVIDIA component is missing or damaged. Download it again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA bileşeni eksik ya da bozuk. Yeniden indir."
+          }
+        }
+      }
+    },
+    "The capture card could not be opened. Check the USB cable and close other apps using the card (OBS, the card's own app).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The capture card could not be opened. Check the USB cable and close other apps using the card (OBS, the card's own app)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card açılamadı. USB kablosunu kontrol et ve kartı kullanan diğer uygulamaları (OBS, kartın kendi uygulaması) kapat."
+          }
+        }
+      }
+    },
+    "Smooth Screen could not start.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth Screen could not start."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıcı Ekran başlatılamadı."
+          }
+        }
+      }
+    },
+    "Automatic (the card's sound)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic (the card's sound)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatik (kartın sesi)"
+          }
+        }
+      }
+    },
+    "No sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sound"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses yok"
+          }
+        }
+      }
+    },
+    "Auto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatik"
+          }
+        }
+      }
+    },
+    "Checking the graphics card…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the graphics card…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran kartına bakılıyor…"
+          }
+        }
+      }
+    },
+    "NVIDIA RTX graphics card found": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA RTX graphics card found"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA RTX ekran kartı bulundu"
+          }
+        }
+      }
+    },
+    "The NVIDIA component is installed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The NVIDIA component is installed."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA bileşeni kurulu."
+          }
+        }
+      }
+    },
+    "The NVIDIA component (about %@ MB) is needed once. It comes from NVIDIA's own server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The NVIDIA component (about %@ MB) is needed once. It comes from NVIDIA's own server."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA bileşeni (yaklaşık %@ MB) bir kez gerekir. NVIDIA'nın kendi sunucusundan iner."
+          }
+        }
+      }
+    },
+    "Running. Press Esc on the picture to close it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running. Press Esc on the picture to close it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışıyor. Kapatmak için görüntüdeyken Esc'ye bas."
+          }
+        }
+      }
+    },
+    "Game %@ fps → screen %@ fps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game %@ fps → screen %@ fps"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oyun %@ fps → ekran %@ fps"
+          }
+        }
+      }
+    },
+    "delay %@ ms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "delay %@ ms"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gecikme %@ ms"
+          }
+        }
+      }
+    },
+    "sound %@ ms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sound %@ ms"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ses %@ ms"
+          }
+        }
+      }
+    },
+    "Downloading from NVIDIA…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading from NVIDIA…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA'dan iniyor…"
+          }
+        }
+      }
+    },
+    "Download failed. Check the internet connection and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download failed. Check the internet connection and try again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İndirme başarısız. İnternet bağlantını kontrol edip yeniden dene."
+          }
+        }
+      }
+    },
+    "Starting… (loading the NVIDIA model)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting… (loading the NVIDIA model)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlıyor… (NVIDIA modeli yükleniyor)"
+          }
+        }
+      }
+    },
+    "Smooth Screen (AMD)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth Screen (AMD)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıcı Ekran (AMD)"
+          }
+        }
+      }
+    },
+    "For capture card players: your AMD graphics card adds a new frame between every two frames of the game, so a 30 fps game plays at 60 fps on your computer screen. The sound of the card plays along, and the Turkish subtitles stay on top. It does not work with Remote Play.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For capture card players: your AMD graphics card adds a new frame between every two frames of the game, so a 30 fps game plays at 60 fps on your computer screen. The sound of the card plays along, and the Turkish subtitles stay on top. It does not work with Remote Play."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture card ile oynayanlar için: AMD ekran kartın oyunun her iki karesinin arasına yeni bir kare ekler, böylece 30 fps oyun bilgisayar ekranında 60 fps oynar. Kartın sesi de birlikte çalar, Türkçe altyazılar üstte kalır. Remote Play ile çalışmaz."
+          }
+        }
+      }
+    },
+    "Needs an AMD Radeon graphics card and AMD Software: Adrenalin 24.6.1 or newer. It comes with the AMD driver; there is nothing to download.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs an AMD Radeon graphics card and AMD Software: Adrenalin 24.6.1 or newer. It comes with the AMD driver; there is nothing to download."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMD Radeon ekran kartı ve AMD Software: Adrenalin 24.6.1 ya da daha yenisi gerekir. AMD sürücüsüyle gelir, indirilecek bir şey yok."
+          }
+        }
+      }
+    },
+    "No AMD graphics card was found.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No AMD graphics card was found."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMD ekran kartı bulunamadı."
+          }
+        }
+      }
+    },
+    "The AMD driver's video component (AMF) is missing or too old. Install AMD Software: Adrenalin 24.6.1 or newer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AMD driver's video component (AMF) is missing or too old. Install AMD Software: Adrenalin 24.6.1 or newer."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMD sürücüsünün video bileşeni (AMF) yok ya da çok eski. AMD Software: Adrenalin 24.6.1 ya da daha yenisini kur."
+          }
+        }
+      }
+    },
+    "This AMD graphics card does not support AMD frame generation (AMF FRC).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This AMD graphics card does not support AMD frame generation (AMF FRC)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu AMD ekran kartı AMD ara kare üretimini (AMF FRC) desteklemiyor."
+          }
+        }
+      }
+    },
+    "AMD frame generation could not start.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMD frame generation could not start."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMD ara kare üretimi başlatılamadı."
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlıyor…"
+          }
+        }
+      }
+    },
+    "Sharper picture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharper picture"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha keskin görüntü"
+          }
+        }
+      }
+    },
+    "When the card sends a smaller picture than your screen (for example 1080p on a 4K screen), the graphics card enlarges it with AI so it stays sharp. A card that sends 4K is shown in 4K.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the card sends a smaller picture than your screen (for example 1080p on a 4K screen), the graphics card enlarges it with AI so it stays sharp. A card that sends 4K is shown in 4K."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kart ekranından küçük görüntü gönderiyorsa (örneğin 4K ekranda 1080p), ekran kartı onu yapay zekâyla büyütür, görüntü keskin kalır. 4K gönderen kartın görüntüsü 4K gösterilir."
+          }
+        }
+      }
+    },
+    "Translation could not start: pair your PS5 in Connection, or choose the capture card as the picture source.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation could not start: pair your PS5 in Connection, or choose the capture card as the picture source."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çeviri başlatılamadı: PS5'ini Bağlantı bölümünden eşleştir ya da görüntü kaynağı olarak capture card'ı seç."
           }
         }
       }

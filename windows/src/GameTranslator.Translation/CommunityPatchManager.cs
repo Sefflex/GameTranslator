@@ -236,6 +236,9 @@ public sealed class CommunityPatchManager
     /// <summary>PS5'te çalışan oyunun paketi varsa onun kimliği (elle seçim yoksa paket ilk satırdan kullanılır).</summary>
     public string? DetectedGameId => _packLibrary.Detected;
 
+    /// <summary>Altyazıların eşleştiği paketin kimliği (son tam eşleşme); oyun bildirilmese de oynanan oyunu gösterir.</summary>
+    public string? MatchedGameId => _packLibrary.SearchScope;
+
     /// <summary>Oyun belli (elle seçildi ya da PS5 bildirdi ve paketi var): paket oyunun tanınmasını beklemeden kullanılır.</summary>
     public bool GameKnown => _selectedGameId is not null || _packLibrary.Detected is not null;
 

@@ -170,7 +170,8 @@ public static class WindowCaptureService
                     int h = mi.rcMonitor.Height;
                     string primaryLabel = isPrimary ? " " + Localizer.Current["(Main Display)"] : "";
                     string name = $"🖥️ {Localizer.Current.Format("Monitor %@", index + 1)}: {w}x{h}{primaryLabel}";
-                    var work = new GameTranslator.Shell.MonitorArea(index, mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Width, mi.rcWork.Height,
+                    // Altyazı monitörün tamamına göre yerleşir (görev çubuğunun yeri çıkarılmaz; bkz. DesktopSubtitleOverlay.WorkArea).
+                    var work = new GameTranslator.Shell.MonitorArea(index, mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Width, mi.rcMonitor.Height,
                         MonitorScale(hMon), isPrimary);
                     list.Add(new DisplayMonitorInfo(index, name, mi.rcMonitor.Left, mi.rcMonitor.Top, w, h, isPrimary, work));
                     index++;

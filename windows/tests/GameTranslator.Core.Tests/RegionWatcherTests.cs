@@ -351,7 +351,10 @@ public class RegionWatcherTests
         Assert.Equal(["Fly to a drop"], translator.Calls);
     }
 
-    /// <summary>Neredeyse aynı okuma ekrandakini değiştirmez; daha çok tuş simgesi bulan okuma değiştirir.</summary>
+    /// <summary>
+    /// Neredeyse aynı okuma ekrandakini değiştirmez; daha çok tuş simgesi bulan okuma değiştirir. (1.9.4: cümle gibi
+    /// bitmeyen, iki simgeli satır tuş ipucu çubuğu sayılır ve ek alanda çevrilmez; örnek bu yüzden noktayla biten bir cümle.)
+    /// </summary>
     [Fact]
     public async Task NearlyIdenticalReadingKeepsTheShownTextUnlessItFindsMoreIcons()
     {
@@ -363,15 +366,23 @@ public class RegionWatcherTests
             await watcher.PassAsync(Shade(shade), [Quest]);
             await watcher.PassAsync(Shade(shade), [Quest]);
         }
-        await Show("ADD MARKER □ SET DESTINATION EXIT ○", 10);
-        await Show("ADD MARKER □ SET DESTINATIPN EXIT ○", 70);
+        await Show("Aim at the target with □ first.", 10);
+        await Show("Aim at the target with □ firts.", 70);
         Assert.Single(server.Sent);
         // (Sahte çevirmenin "TR: …" çevirisi aslına çok benzediği için kutu boş gönderilir; sayılan, gönderim sayısıdır.)
-        await Show("ADD MARKER □ SET DESTINATION ✕ EXIT ○", 130);
+        await Show("Aim at the target with □ and ✕ first.", 130);
         Assert.Equal(2, server.Sent.Count);
         Assert.Equal(2, translator.Calls.Count);
-        await Show("ADD MARKER □ SET DESTINATION EXIT ○", 190);
+        await Show("Aim at the target with □ first.", 190);
         Assert.Equal(2, server.Sent.Count);
+    }
+
+    /// <summary>1.9.4: iki ya da daha çok tuş simgesi taşıyan, cümle gibi bitmeyen satır tuş ipucu çubuğudur.</summary>
+    [Fact]
+    public void RowOfButtonHintsIsAPrompt()
+    {
+        Assert.True(ButtonPrompts.IsPrompt("ADD MARKER □ SET DESTINATION EXIT ○"));
+        Assert.False(ButtonPrompts.IsPrompt("Aim at the target with □ and ✕ first."));
     }
 
     [Fact]

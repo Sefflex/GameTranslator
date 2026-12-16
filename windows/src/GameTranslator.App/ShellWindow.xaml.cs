@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using GameTranslator.App.Services;
 using GameTranslator.App.Views;
+using GameTranslator.RemotePlay;
 using GameTranslator.Shell;
 using Microsoft.Win32;
 
@@ -43,16 +44,40 @@ public partial class ShellWindow : Window
         controller.LiveSubtitleShown += overlayHandler;
         controller.SubtitlesCleared += DesktopSubtitleOverlay.Clear;
         // Sürekli okunan ek alanlar da bilgisayar ekranında, oyundaki yazının üstünde (TV ve OBS ile aynı görünüm)
+        // Oyun profili açıkken telefon mesajı ayrı kutuda değil, telefon panelinde gösterilir.
         Action<string, string, GameTranslator.Core.TextBox?, double?> regionHandler = (id, text, box, line) =>
-            DesktopRegionOverlay.Show(id, text, box, line, controller.Settings.EffectivePcStyle);
+        {
+            if (id is not "phone_message" || controller.Settings.ActiveProfile is null)
+                DesktopRegionOverlay.Show(id, text, box, line, controller.Settings.EffectivePcStyle);
+        };
         controller.RegionShown += regionHandler;
         controller.RegionsCleared += DesktopRegionOverlay.Clear;
+        // Oyun profilinin telefonu, düğme ipuçları, sohbet ve menü de bilgisayar ekranında kendi panellerinde çıkar.
+        Action<PhonePanelView?> phoneHandler = view => DesktopRegionOverlay.ShowPhone(view, controller.Settings.EffectivePcStyle);
+        controller.PhoneShown += phoneHandler;
+        Action<IReadOnlyList<GameTranslator.Core.ButtonHint>> hintHandler = hints => DesktopRegionOverlay.ShowHints(hints, controller.Settings.EffectivePcStyle);
+        controller.HintsShown += hintHandler;
+        Action<ChatView?> chatHandler = chat => DesktopRegionOverlay.ShowChat(chat, controller.Settings.EffectivePcStyle, controller.ServerPort);
+        controller.ChatShown += chatHandler;
+        Action<string?> menuHandler = json => DesktopRegionOverlay.ShowMenu(json, controller.ServerPort);
+        controller.MenuShown += menuHandler;
         DesktopSubtitleOverlay.Bar = controller.Settings.PcBar;
         DesktopRegionOverlay.Offsets = controller.Settings.PcRegionOffsets ?? new Dictionary<string, Shell.PcOffset>();
         DesktopSubtitleOverlay.Initialize();
         // Seçilen monitör açılışta da uygulanır: eskiden yalnız listeden seçilince uygulanıyor, her açılışta altyazı ana
         // ekranın ölçeğiyle hesaplanıp yukarı kayıyordu.
         Loaded += (_, _) => DesktopSubtitleOverlay.ApplyTarget(controller.Settings.DesktopWindowName);
+        // Akıcı ekran yakalama kartını tutuyorsa görüntü ondan alınır. Remote Play seçili ama konsol yoksa (ör. kartla
+        // oynanırken) okuma akıcı ekranın kartından ya da bulunan ilk yakalama kartından yapılır.
+        controller.SourceOverride = () =>
+        {
+            if (SmoothScreen.OwnsCard) return new CaptureDeviceStreamSession(SmoothScreen.DeviceName);
+            var settings = controller.Settings;
+            if (settings.VideoSource != VideoSourceType.RemotePlay || controller.Console is not null) return (IStreamSession?)null;
+            var device = SmoothScreenPlan.DeviceFor(settings.SmoothScreen, settings)
+                ?? CaptureDeviceStreamSession.List().FirstOrDefault(d => d.LooksLikeCaptureCard)?.Name;
+            return device == null ? null : new CaptureDeviceStreamSession(device);
+        };
         Closed += (_, _) =>
         {
             controller.PcResultReady -= PcResultWindow.Display;
@@ -60,6 +85,10 @@ public partial class ShellWindow : Window
             controller.SubtitlesCleared -= DesktopSubtitleOverlay.Clear;
             controller.RegionShown -= regionHandler;
             controller.RegionsCleared -= DesktopRegionOverlay.Clear;
+            controller.PhoneShown -= phoneHandler;
+            controller.HintsShown -= hintHandler;
+            controller.ChatShown -= chatHandler;
+            controller.MenuShown -= menuHandler;
             DesktopSubtitleOverlay.Clear();
             DesktopRegionOverlay.Clear();
             hotkeys?.Dispose();
@@ -109,7 +138,7 @@ public partial class ShellWindow : Window
         if (main && Services.ReleaseNotice.ShouldShow(controller.Settings.TargetLanguage))
         {
             Services.ReleaseNotice.MarkSeen();
-            Dispatcher.BeginInvoke(() => Views.NoticeWindow.Open(this), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(() => Views.NoticeWindow.Open(this, controller), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
     }
 

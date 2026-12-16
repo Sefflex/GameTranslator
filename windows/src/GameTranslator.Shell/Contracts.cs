@@ -3,6 +3,7 @@
 using System.Text.Json.Serialization;
 using GameTranslator.Core;
 using GameTranslator.Core.LgTv;
+using GameTranslator.Core.Profiles;
 using GameTranslator.RemotePlay;
 
 namespace GameTranslator.Shell;
@@ -120,11 +121,27 @@ public sealed record UserSettings
     /// uygulaması ya da tarayıcı) alınır. Varsayılan kapalı: uygulama akışı kendisi açar (PS5'teki gibi).
     /// </summary>
     public bool XboxExternalWindow { get; init; }
+    /// <summary>Akıcı Ekran (capture card görüntüsünü bilgisayarda gecikmesiz gösterme) ayarları; null ise hiç açılmamış.</summary>
+    public SmoothScreenSettings? SmoothScreen { get; init; }
     /// <summary>
     /// Ek alanlarda tanınan tuş simgelerinin kumandası. Otomatik: Xbox kaynağında Xbox, Remote Play'de PlayStation;
     /// yakalama kartı ve masaüstünde ekrandaki simgelerin biçiminden (bkz. <see cref="ButtonLayoutVote"/>).
     /// </summary>
     public ButtonLayout ButtonLayout { get; init; } = ButtonLayout.Auto;
+    /// <summary>Seçili oyun profilinin kimliği (ör. "gta6"; bkz. <see cref="GameProfiles"/>); null ise profil yok.</summary>
+    public string? GameProfile { get; init; }
+    /// <summary>GTA 6 profilinin ayrı ayrı açılıp kapatılabilen parçaları.</summary>
+    public Gta6Options Gta6 { get; init; } = new();
+    /// <summary>Kullanıcının "Hayır" dediği profil önerileri; bunlar bir daha önerilmez.</summary>
+    public IReadOnlyList<string>? DismissedProfiles { get; init; }
+    /// <summary>Profil kendi altyazı bölgesini koymadan önceki bölge; profil kapanınca geri konur.</summary>
+    public CropRegion? RegionBeforeProfile { get; init; }
+    /// <summary>Profil seçilmeden önceki <see cref="AutoRegion"/>; profil kapanınca geri konur.</summary>
+    public bool? AutoRegionBeforeProfile { get; init; }
+
+    /// <summary>Seçili oyun profili; kimlik bilinmiyorsa ya da profil yoksa null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public GameProfile? ActiveProfile => GameProfiles.Find(GameProfile);
 
     /// <summary>Kaynağa göre çözülmüş tuş seçimi (Otomatik yakalama kartında / masaüstünde Otomatik kalır).</summary>
     public ButtonLayout EffectiveButtonLayout => ButtonLayoutVote.Resolve(ButtonLayout, VideoSource switch
@@ -136,6 +153,28 @@ public sealed record UserSettings
 
     /// <summary>Ek bölgenin sayısı; <see cref="ExtraRegion"/> 1..ExtraRegionCount arasında çalışır.</summary>
     public const int ExtraRegionCount = 3;
+
+    /// <summary>
+    /// Oyun profilini seçer (null ya da bilinmeyen kimlik profili kapatır). Önceki profilin değiştirdiği altyazı bölgesi
+    /// önce geri konur; yeni profilin kendi altyazı bölgesi varsa kullanıcınınki saklanıp onunki kullanılır.
+    /// </summary>
+    public UserSettings WithGameProfile(string? id)
+    {
+        var profile = GameProfiles.Find(id);
+        var restored = RegionBeforeProfile is { } before
+            ? this with { Region = before, AutoRegion = AutoRegionBeforeProfile ?? AutoRegion, RegionBeforeProfile = null, AutoRegionBeforeProfile = null }
+            : this with { AutoRegionBeforeProfile = null };
+        if (profile is null) return restored with { GameProfile = null };
+        var chosen = restored with { GameProfile = profile.Id };
+        if (profile.Subtitle is not { } subtitle) return chosen;
+        return chosen with
+        {
+            RegionBeforeProfile = restored.Region,
+            AutoRegionBeforeProfile = restored.AutoRegion,
+            AutoRegion = subtitle.Auto,
+            Region = subtitle.Region ?? restored.Region,
+        };
+    }
 
     /// <summary>1, 2 ya da 3 numaralı ek bölge; kapalıysa null.</summary>
     public CropRegion? ExtraRegion(int slot) => slot switch { 1 => ExtraRegion1, 2 => ExtraRegion2, 3 => ExtraRegion3, _ => null };
@@ -203,16 +242,71 @@ public sealed record UserSettings
         .WithExtraRegion(2, ExtraAreaPreset.HelpBox.Region()).WithExtraLive(2, true)
         .WithExtraRegion(3, ExtraAreaPreset.PhoneMessage.Region()).WithExtraLive(3, true);
 
-    /// <summary>Sürekli okunan ek bölgeler (açık ve "Sürekli oku" seçili olanlar).</summary>
-    public IReadOnlyList<WatchedArea> WatchedAreas() =>
-        [.. Enumerable.Range(1, ExtraRegionCount)
-            .Where(ExtraLive)
-            .Select(slot => ExtraRegion(slot) is { } region ? new WatchedArea("area" + slot, "Alan " + slot, region) : null)
-            .OfType<WatchedArea>()];
+    /// <summary>Sürekli okunan alanlar: seçili oyun profilinin açık alanları; profil yoksa hiçbiri.</summary>
+    public IReadOnlyList<WatchedArea> WatchedAreas()
+    {
+        if (ActiveProfile is not { } profile) return [];
+        return [.. profile.Areas.Where(AreaEnabled).Select(area => new WatchedArea(area.Id, ProfileAreaName(profile, area), area.Region))];
+    }
+
+    /// <summary>Profil alanı GTA 6 seçeneklerine göre açık mı (görev ve ipucu HUD'a, telefon mesajı mesaj kartına bağlı).</summary>
+    private bool AreaEnabled(ProfileArea area) => area.Kind switch
+    {
+        "objective" or "help" => Gta6.Hud,
+        "phone_message" => Gta6.MessageCard,
+        _ => true,
+    };
+
+    /// <summary>Alanın günlükte ve arayüzde görünen adı.</summary>
+    private static string ProfileAreaName(GameProfile profile, ProfileArea area) => (profile.Id, area.Kind) switch
+    {
+        ("gta6", "objective") => "GTA 6 gorev",
+        ("gta6", "help") => "GTA 6 yardim",
+        ("gta6", "phone_message") => "GTA 6 mesaj",
+        _ => profile.Name + " " + area.Id,
+    };
+
+    /// <summary>
+    /// Altyazı okumasından çıkarılacak alanlar: sürekli okunanlar ve profilin kapalı alanları da (kapalı HUD yazısı
+    /// altyazı sanılmasın).
+    /// </summary>
+    public IReadOnlyList<WatchedArea> SubtitleExclusions()
+    {
+        var watched = WatchedAreas();
+        if (ActiveProfile is not { } profile) return watched;
+        return [.. watched, .. profile.Areas.Where(area => watched.All(w => w.Id != area.Id))
+            .Select(area => new WatchedArea(area.Id, ProfileAreaName(profile, area), area.Region))];
+    }
 }
 
 /// <summary>Bilgisayar ekranında bir kutunun kendi yerinden kayması, ekrana oranla (sağa ve aşağı artı).</summary>
 public sealed record PcOffset(double X, double Y);
+
+/// <summary>GTA 6 profilinin parçaları; her biri ayarlardan ayrı kapatılabilir.</summary>
+/// <param name="SpeakerNames">Altyazıdaki konuşmacı adı Türkçede rolüyle yazılır ve rengi oyundakine göre tutulur.</param>
+/// <param name="Hud">Görev ve ipucu yazıları ile ekranın altındaki tuş ipuçları çevrilir.</param>
+/// <param name="MessageCard">Sağ alttaki telefon mesajı kartı (bildirim) çevrilir.</param>
+/// <param name="Chat">Telefon sohbeti seçeneği; bu sürümde hiçbir yerde okunmuyor (ayar dosyasında yeri dursun diye).</param>
+/// <param name="Pages">Telefon sayfaları seçeneği; bu sürümde hiçbir yerde okunmuyor.</param>
+/// <param name="SceneFilter">Oyun sahnesindeki yazılar (<see cref="SceneText"/>) altyazı okumasından çıkarılır.</param>
+/// <param name="NumberGuard">Sayı koruması seçeneği; bu sürümde hiçbir yerde okunmuyor (çeviriler hep korumalı).</param>
+/// <param name="PhoneColumn">Telefon çevirisi telefonun üstüne değil, yanında ayrı bir sütunda gösterilir.</param>
+public sealed record Gta6Options(bool SpeakerNames = true, bool Hud = true, bool MessageCard = true, bool Chat = true, bool Pages = true,
+    bool SceneFilter = true, bool NumberGuard = true, bool PhoneColumn = false);
+
+/// <summary>Bilgisayar ekranında gösterilecek telefon mesajı balonu (TV'ye giden sohbet balonunun aynısı).</summary>
+/// <param name="Sender">Mesajı gönderenin adı; okunamadıysa null.</param>
+/// <param name="Box">Oyundaki bildirim kutusunun yeri, ekrana oranla.</param>
+/// <param name="Background">Oyundaki kutunun zemin rengi (CSS "rgb(…)").</param>
+/// <param name="Foreground">Oyundaki kutunun yazı rengi.</param>
+/// <param name="Line">Oyundaki satır yüksekliği, ekrana oranla.</param>
+/// <param name="Badge">Kutudaki uygulama işaretinin resminin yolu (sunucudaki /chat/…).</param>
+public sealed record ChatView(string? Sender, string Text, TextBox Box, string? Background, string? Foreground, double? Line, string? Badge);
+
+/// <summary>Bilgisayar ekranında gösterilecek çevrilmiş telefon ekranı (TV'ye giden telefon panelinin aynısı).</summary>
+/// <param name="Screen">Oyundaki telefon ekranının yeri, ekrana oranla.</param>
+/// <param name="Column">Panel telefonun üstüne değil, yanındaki sütuna çizilir.</param>
+public sealed record PhonePanelView(TextBox Screen, IReadOnlyList<SubtitleServer.PhonePanelPiece> Pieces, string? Background, string? Foreground, bool Column);
 
 /// <summary>
 /// Bilgisayarda (şeffaf katman ve oyun penceresi) altyazının arkasındaki bar. Yerleşim ne olursa olsun buradaki

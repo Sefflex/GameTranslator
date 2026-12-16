@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+using System.IO;
 using Velopack;
 
 namespace GameTranslator.App;
@@ -13,7 +14,23 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        try { VelopackApp.Build().Run(); } catch { }
+        // Kurulumdan hemen sonra: kurulum klasörünün yanında kalan eski kurulumdaki ayar ve veriler yeni klasöre alınır
+        // (InstallDataRescue). Kayıt dosyası ancak kurulum klasörü uygulama verisi klasörüyle aynıysa yazılır.
+        try
+        {
+            VelopackApp.Build().OnAfterInstallFastCallback(_ =>
+            {
+                try
+                {
+                    var root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+                    if (root is null) return;
+                    var logs = string.Equals(Path.GetFullPath(root).TrimEnd('\\'), Services.AppPaths.Data.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+                    Shell.InstallDataRescue.Run(root, logs ? Core.SubtitleLog.Write : null);
+                }
+                catch { }
+            }).Run();
+        }
+        catch { }
 
         // Güncelleme sınaması (pencere açılmaz): --update-check <dosya> yeni sürüm var mı yazar; --update-install <dosya>
         // indirip kurar ve yeniden başlatmadan çıkar. Sonuç dosyaya yazılır (pencere uygulamasının konsol çıktısı yoktur).

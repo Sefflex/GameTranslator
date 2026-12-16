@@ -61,7 +61,8 @@ public static partial class OcrNoise
     [GeneratedRegex(@"^(?<name>\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2}) (?:(?=[^\s:;]{0,2}[^\p{L}\d\s:;])[^\s:;]{1,3}|[Oo0])\s*[:;]")]
     private static partial Regex SpeakerIcon();
 
-    [GeneratedRegex(@"^(?<name>\p{Lu}\p{L}[\p{L}.’'-]*(?<![’'])(?: \p{Lu}\p{L}[\p{L}.’'-]*(?<![’'])){0,2}):(?=\s|$)")]
+    // Dört sözcüğe kadar ad; araya "&" girebilir ("JASON & LUCIA:").
+    [GeneratedRegex(@"^(?<name>\p{Lu}\p{L}[\p{L}.’'-]*(?<![’'])(?: (?:&|\p{Lu}\p{L}[\p{L}.’'-]*(?<![’']))){0,3}):(?=\s|$)")]
     private static partial Regex SpeakerLabel();
 
     /// <summary>Düzgün okunmuş hâli görülen konuşmacı adları ("Spider-Man:") ve kaç kez görüldükleri.</summary>
@@ -225,6 +226,22 @@ public static partial class OcrNoise
             score += clean ? letters.Length : -2 * letters.Length;
         }
         return score;
+    }
+
+    /// <summary>
+    /// Aynı karenin iki okumasından hangisi seçilsin (<paramref name="first"/>: olduğu gibi, <paramref name="second"/>:
+    /// işlenmiş görüntü). İkincisi ancak puanı açıkça (3) yüksekse ya da ilki hiç harf okumadıysa seçilir; eşite yakın
+    /// puanda ilk okuma kalır. Unsure: iki okuma ne birbirini içeriyor ne birbirine benziyor; hangisinin doğru olduğu
+    /// kesin değil (<see cref="Reading.Unsure"/>).
+    /// </summary>
+    public static (bool Second, bool Unsure) Pick(string first, string second)
+    {
+        int firstScore = Score(first), secondScore = Score(second);
+        var useSecond = secondScore >= firstScore + 3 || (!first.Any(char.IsLetter) && secondScore >= 6);
+        string a = TextMatch.Normalize(first), b = TextMatch.Normalize(second);
+        var unsure = a.Length > 0 && b.Length > 0 && !a.Contains(b, StringComparison.Ordinal) && !b.Contains(a, StringComparison.Ordinal) &&
+                     !TextMatch.IsSimilar(a, b);
+        return (useSecond, unsure);
     }
 
     /// <summary>

@@ -117,10 +117,11 @@ public sealed class DesktopSubtitleOverlay : Window
         _ => Cursors.SizeAll,
     };
 
-    internal static Rect WorkArea() => _targetMonitorRect ?? new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
-        SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+    /// <summary>Altyazının yerleştiği alan: seçilen monitörün tamamı, yoksa ana ekranın tamamı. Görev çubuğunun yeri
+    /// çıkarılmaz: altyazı, tam ekran oyunun kapladığı alana göre yerleşir.</summary>
+    internal static Rect WorkArea() => _targetMonitorRect ?? new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
 
-    /// <summary>Altyazının çıkacağı monitörün çalışma alanı, ölçekli birimde (DIP). null: ana ekranın çalışma alanı.</summary>
+    /// <summary>Altyazının çıkacağı monitörün alanı, ölçekli birimde (DIP). null: ana ekranın tamamı.</summary>
     public static void SetTargetMonitor(double left, double top, double width, double height)
     {
         _targetMonitorRect = width > 0 && height > 0 ? new Rect(left, top, width, height) : null;

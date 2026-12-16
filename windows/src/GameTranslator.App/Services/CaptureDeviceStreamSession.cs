@@ -75,16 +75,27 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
         info.SourceKind == MediaFrameSourceKind.Color &&
         info.MediaStreamType is MediaStreamType.VideoRecord or MediaStreamType.VideoPreview;
 
+    /// <summary>Akıcı ekran kartı açtı: kartı aynı anda iki yerden açmamak için bu oturum kartı bırakır.</summary>
+    private void OnSmoothOwnership(bool owns)
+    {
+        if (owns) lost?.TrySetResult(SmoothReason);
+    }
+
     public void Start()
     {
         if (running) return;
         running = true;
         streaming = false;
+        SmoothScreen.CardOwnershipChanged += OnSmoothOwnership;
         cts = new CancellationTokenSource();
         StateChanged?.Invoke(SessionState.Connecting);
         var token = cts.Token;
         _ = Task.Run(() => RunAsync(token));
     }
+
+    /// <summary>Akıcı ekran kartı aldığında kopma nedeni olarak verilir: bu durumda hata gösterilmez, kareler akıcı
+    /// ekrandan alınmaya başlar.</summary>
+    private const string SmoothReason = "smooth-screen";
 
     /// <summary>Aygıt koptuğunda tamamlanır; tek döngü (RunAsync) bunu bekler. Eskiden kopma yeni bir döngü başlatıyordu,
     /// kart başka uygulamadayken döngüler çoğalıp saniyede onlarca kez açmayı deniyordu.</summary>
@@ -94,7 +105,14 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
     {
         while (running && !token.IsCancellationRequested)
         {
+            if (SmoothScreen.OwnsCard)
+            {
+                await FromSmoothScreenAsync(token);
+                continue;
+            }
             var signal = lost = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // Kontrolle "lost" ataması arasında akıcı ekran kartı almış olabilir; o zaman sinyal hiç gelmezdi.
+            if (SmoothScreen.OwnsCard) continue;
             try
             {
                 await OpenAsync(signal);
@@ -102,6 +120,7 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
                 var reason = await signal.Task.WaitAsync(token);
                 await CloseAsync();
                 streaming = false;
+                if (reason == SmoothReason) continue;
                 StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.Network, reason));
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -112,11 +131,53 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
             {
                 await CloseAsync();
                 streaming = false;
+                // Kart akıcı ekranda açık olduğu için açılamadıysa hata değildir.
+                if (SmoothScreen.OwnsCard) continue;
                 SubtitleLog.Write($"yakalama kartı açılamadı: {error.Message}");
                 StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.NotFound, error.Message));
             }
+            if (SmoothScreen.OwnsCard) continue;
             try { await Task.Delay(3000, token); } catch (OperationCanceledException) { return; }
             if (running) StateChanged?.Invoke(SessionState.Connecting);
+        }
+    }
+
+    /// <summary>Akıcı ekran kartı tutarken kareler ondan (SmoothScreen.FrameTap) alınır; kart bırakılınca döner ve
+    /// oturum kartı yeniden kendisi açar.</summary>
+    private async Task FromSmoothScreenAsync(CancellationToken token)
+    {
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        SmoothScreen.CardOwnershipChanged += OnOwnership;
+        SmoothScreen.FrameTap += OnFrame;
+        SubtitleLog.Write("yakalama kartı: kareler akıcı ekrandan alınıyor");
+        try
+        {
+            if (SmoothScreen.OwnsCard) await released.Task.WaitAsync(token);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            SmoothScreen.CardOwnershipChanged -= OnOwnership;
+            SmoothScreen.FrameTap -= OnFrame;
+            streaming = false;
+        }
+
+        void OnFrame(Frame frame)
+        {
+            if (!running) return;
+            delivered++;
+            if (!streaming)
+            {
+                streaming = true;
+                StateChanged?.Invoke(SessionState.Streaming);
+            }
+            WatchForBlack(frame, Environment.TickCount64);
+            FrameReceived?.Invoke(frame);
+        }
+
+        void OnOwnership(bool owns)
+        {
+            if (!owns) released.TrySetResult();
         }
     }
 
@@ -339,6 +400,7 @@ public sealed class CaptureDeviceStreamSession : IStreamSession
     {
         if (!running) return;
         running = false;
+        SmoothScreen.CardOwnershipChanged -= OnSmoothOwnership;
         cts?.Cancel();
         _ = Task.Run(CloseAsync);
         StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.Stopped));

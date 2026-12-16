@@ -33,6 +33,12 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
     /// </summary>
     public Func<string, string?>? Phrasebook { get; init; }
 
+    /// <summary>
+    /// Konuşmacı adının Türkçesi (oyun profilindeki rol adları: adı olmayan konuşmacılar); null ya da boş dönerse ad
+    /// olduğu gibi kalır.
+    /// </summary>
+    public Func<string, string?>? SpeakerRole { get; set; }
+
     public bool Prefetches => inner.Prefetches;
     public void Prefetch(string text) => inner.Prefetch(text);
     public IReadOnlyList<SpokenLine> SpokenLines(string text) => inner.SpokenLines(text);
@@ -102,6 +108,7 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
         }
         // Bozuk okunmuş ad ("Minnir") oyunda sık geçen doğrusuna ("Mimir") çevrilir.
         if (speaker is not null) lock (gate) speaker = CapsName(names.Canonical(speaker));
+        if (speaker is not null && SpeakerRole?.Invoke(speaker) is { Length: > 0 } role) speaker = role;
         if (body.Length == 0) return speaker is null ? "" : speaker + ":";
         string translated;
         if (Phrasebook?.Invoke(body) is { } ready) translated = ready;
@@ -267,7 +274,8 @@ public sealed partial class ContinuationTranslator(ITextTranslator inner, Func<l
         return (name, body);
     }
 
-    [GeneratedRegex(@"^(?<name>\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){0,2}):\s")]
+    // Dört sözcüğe kadar ad; araya "&" girebilir ("JASON & LUCIA:").
+    [GeneratedRegex(@"^(?<name>\p{Lu}[\p{L}.’'-]*(?: (?:&|\p{Lu}[\p{L}.’'-]*)){0,3}):\s")]
     private static partial Regex SpeakerLabel();
 
     [GeneratedRegex(@"^\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){0,2}:$")]

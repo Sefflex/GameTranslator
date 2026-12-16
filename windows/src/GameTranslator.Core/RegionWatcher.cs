@@ -98,6 +98,8 @@ public sealed class RegionWatcher
     {
         /// <summary>Oyunun renkli yazdığı sözcükler; çeviride aynı renkte gösterilir.</summary>
         public IReadOnlyList<ColoredPhrase> Colored { get; init; } = [];
+        /// <summary>Çevrilmeden olduğu gibi gösterilecek parçaların sırası (<see cref="KeepAsIs"/>).</summary>
+        public IReadOnlyList<int> Kept { get; init; } = [];
     }
 
     private readonly ITextReader reader;
@@ -111,6 +113,8 @@ public sealed class RegionWatcher
     private int session;
     private int passes;
     private int reads;
+    /// <summary>Alan ekranın kenarına bu kadar yakınsa kenara değen satır alanın dışına taşmış sayılmaz (ekranın dışı yok).</summary>
+    private const double ScreenEdge = 0.02;
 
     /// <summary>Oyun paketi: satırın hazır Türkçesi (ana altyazıyla aynı arama).</summary>
     public Func<string, PackMatch?>? PackLookup { get; set; }
@@ -127,6 +131,15 @@ public sealed class RegionWatcher
     public bool PrefetchesTranslations { get; set; }
     /// <summary>Ek alanda çevrilmeyecek satır (altyazının alana düşen satırı); verilmezse hepsi çevrilir.</summary>
     public Func<string, bool>? SkipLine { get; set; }
+    /// <summary>Okumayı alana göre düzenler (oyun profili: ipucu kutusu, telefon mesajı kartı); verilmezse olduğu gibi kalır.</summary>
+    public Func<WatchedArea, Reading, Reading>? ShapeReading { get; set; }
+    /// <summary>
+    /// Okumanın kaçırmış olabileceği satırın yeri (alana oranla; null: yok). Bu şerit ayrıca okunur, bulunan ilk satır
+    /// okumanın başına eklenir (telefon mesajında gönderen adı).
+    /// </summary>
+    public Func<WatchedArea, Reading, CropRegion?>? RetryStrip { get; set; }
+    /// <summary>Çevrilmeyip olduğu gibi gösterilecek parça (ör. mesajı gönderenin adı); verilmezse hepsi çevrilir.</summary>
+    public Func<WatchedArea, string, bool>? KeepAsIs { get; set; }
     /// <summary>Her okumanın süresi (ms; ölçüm için).</summary>
     public Action<long>? ReadMeasured { get; set; }
     public int Passes => Volatile.Read(ref passes);
@@ -224,7 +237,37 @@ public sealed class RegionWatcher
         ReadMeasured?.Invoke(now() - clock);
         if (SkipLine is { } skip && reading.Lines.Any(line => skip(line.Text)))
             reading = new Reading(reading.Lines.Where(line => !skip(line.Text)).ToList());
+        if (RetryStrip?.Invoke(area, reading) is { } strip && crop.Width > 8 && crop.Height > 8)
+        {
+            try
+            {
+                int x = (int)(strip.Left * crop.Width), y = (int)(strip.Top * crop.Height);
+                int width = (int)((strip.Right - strip.Left) * crop.Width), height = (int)((strip.Bottom - strip.Top) * crop.Height);
+                if (width >= 8 && height >= 8)
+                {
+                    // Şeridin satır kutuları alana oranla yeniden hesaplanır.
+                    var found = reader.ReadLines(crop.Crop(x, y, width, height), false).Lines
+                        .Where(line => line.Text.Count(char.IsLetterOrDigit) >= 2)
+                        .Select(line => line with
+                        {
+                            Box = line.Box is { } b
+                                ? new TextBox(strip.Left + (b.Left * (strip.Right - strip.Left)), strip.Top + (b.Top * (strip.Bottom - strip.Top)),
+                                              strip.Left + (b.Right * (strip.Right - strip.Left)), strip.Top + (b.Bottom * (strip.Bottom - strip.Top)))
+                                : null,
+                        })
+                        .Take(1).ToList();
+                    if (found.Count > 0) reading = new Reading([.. found, .. reading.Lines]);
+                }
+            }
+            catch
+            {
+                // Şerit okunamazsa ilk okuma kalır.
+            }
+        }
+        if (ShapeReading is { } shape) reading = shape(area, reading);
         var candidate = MakeCandidate(reading, area.Region, KeepsPrompts);
+        if (KeepAsIs is { } keep && candidate.Paragraphs.Count > 1)
+            candidate = candidate with { Kept = [.. Enumerable.Range(0, candidate.Paragraphs.Count).Where(i => keep(area, candidate.Paragraphs[i]))] };
         if (reader is IIconReader { LastColored.Count: > 0 } colors)
             candidate = candidate with { Colored = [.. colors.LastColored.Where(phrase => candidate.Paragraphs.Any(p => p.Contains(phrase.Text, StringComparison.Ordinal)))] };
         if (state.LastRead == candidate.Key)
@@ -252,7 +295,9 @@ public sealed class RegionWatcher
         var lines = InReadingOrder((keepPrompts ? reading : reading.WithoutButtonPrompts()).WithoutOcrNoise().Lines
             .Where(line => ScreenTranslation.IsWords(line.Text))
             // Kesilen harfler okunmadığından kesik satır kenara tam değmeyebilir ("hing set" ← "everything set"): pay %4.
-            .Where(line => line.Box is not { } b || (b.Left > 0.04 && b.Right < 0.96)));
+            // Ekranın kenarındaki alanda kenara değen satır taşmış olamaz.
+            .Where(line => line.Box is not { } b ||
+                           ((b.Left > 0.04 || region.Left <= ScreenEdge) && (b.Right < 0.96 || region.Right >= 1 - ScreenEdge))));
         // Oyunun menü listesi (GTA 6'da duraklatınca soldaki "Game / Store / Help") çevrilmez; alan boş sayılır.
         if (IsMenuList(lines)) lines = [];
         // Küçük yazıda "m" harfi "rn" / "nn" okunuyor ("frorn your noailbox"): sözlüğe göre düzeltilir.
@@ -385,7 +430,7 @@ public sealed class RegionWatcher
         }
         if (Volatile.Read(ref session) != started || state.Shown != candidate.Key) return;
         // Motorun düşürdüğü tuş simgeleri yerine konur ("SHOW TEXT △" ⇒ "Metni göster" ⇒ "Metni göster △").
-        var text = candidate.Paragraphs.Select((source, i) => result[i]?.Trim() is { Length: > 0 } translated ? UiPrompts.KeepIcons(source, translated) : source).ToList();
+        var text = candidate.Paragraphs.Select((source, i) => result[i]?.Trim() is { Length: > 0 } translated ? KeepCut(source, UiPrompts.KeepIcons(source, translated)) : source).ToList();
         // Çevirisi aslıyla aynı (ad, sayı, zaten hedef dilde): kutu gösterilmez.
         var same = candidate.Paragraphs.Select((source, i) => TextMatch.IsSimilar(TextMatch.Normalize(source), TextMatch.Normalize(text[i]), 0.90))
             .All(similar => similar);
@@ -448,7 +493,7 @@ public sealed class RegionWatcher
         {
             if (inflight.TryGetValue(candidate.Key, out var running)) return running;
             if (inflight.Count > 32) inflight.Clear();
-            var task = TranslateAsync(candidate.Paragraphs);
+            var task = TranslateAsync(candidate.Paragraphs, candidate.Kept);
             inflight[candidate.Key] = task;
             // Başarısız çeviri listede kalmaz (sonraki gösterimde yeniden denenir); başarılısı gösterilene kadar saklanır.
             _ = task.ContinueWith(_ => { lock (inflight) inflight.Remove(candidate.Key); },
@@ -471,10 +516,12 @@ public sealed class RegionWatcher
         _ = Translated(candidate).ContinueWith(task => _ = task.Exception, TaskContinuationOptions.OnlyOnFaulted);
     }
 
-    private async Task<(string?[] Result, int FromPack)> TranslateAsync(IReadOnlyList<string> paragraphs)
+    private async Task<(string?[] Result, int FromPack)> TranslateAsync(IReadOnlyList<string> paragraphs, IReadOnlyList<int> kept)
     {
-        string?[] result = [.. paragraphs.Select(paragraph => PackLookup?.Invoke(paragraph)?.Text)];
+        string?[] result = [.. paragraphs.Select((paragraph, i) => kept.Contains(i) ? null : PackLookup?.Invoke(paragraph)?.Text)];
         var fromPack = result.Count(text => text is not null);
+        // Olduğu gibi kalacak parçalar çevirmene gitmez.
+        foreach (var i in kept) result[i] = paragraphs[i];
         var missing = Enumerable.Range(0, result.Length).Where(i => result[i] is null).ToList();
         if (missing.Count > 0)
         {
@@ -483,6 +530,18 @@ public sealed class RegionWatcher
             for (var i = 0; i < missing.Count && i < translations.Count; i++) result[missing[i]] = translations[i];
         }
         return (result, fromPack);
+    }
+
+    /// <summary>
+    /// Kaynak yarıda kesilmişse ("…" ya da "..." ile bitiyorsa) çeviri de "…" ile biter: çevirmen kesik cümleyi
+    /// tamamlanmış gibi noktayla bitirebiliyor.
+    /// </summary>
+    public static string KeepCut(string source, string translation)
+    {
+        var cut = source.TrimEnd().EndsWith('…') || source.TrimEnd().EndsWith("...", StringComparison.Ordinal);
+        var trimmed = translation.TrimEnd();
+        if (!cut || trimmed.EndsWith('…') || trimmed.EndsWith("...", StringComparison.Ordinal)) return translation;
+        return trimmed.TrimEnd('.', ' ') + "…";
     }
 
     /// <summary>Kutunun karedeki yeri (günlük için; TV'de ve OBS'te yanlış yere düşen kutuyu bulmak).</summary>

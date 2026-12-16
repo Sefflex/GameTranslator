@@ -16,10 +16,14 @@
     <EmbeddedResource Include="Resources\second-screen.html" LogicalName="second-screen.html" />
     <EmbeddedResource Include="Resources\ai-models.json" LogicalName="ai-models.json" Condition="Exists('Resources\ai-models.json')" />
     <EmbeddedResource Include="Resources\packs\*.json.gz" LogicalName="packs/%(Filename)%(Extension)" />
+    <!-- Oyun profilleri (GTA 6 alanları, zamanlama ve tanıma ayarları): GameProfiles adıyla yükler. -->
+    <EmbeddedResource Include="Resources\profiles\gta6.json" LogicalName="profiles/gta6.json" />
     <!-- Ücretsiz çevirinin terim sözlüğü (adlar ve oyun terimleri korunur); CouchSubs'ta gömülüydü, taşınırken düşmüştü. -->
     <EmbeddedResource Include="Resources\glossary-en-tr.json" LogicalName="glossary-en-tr.json" />
     <!-- Gömülü altyazı fontu (SIL OFL, değiştirilmeden); lisansı Resources\fonts\Quicksand-OFL.txt. -->
     <EmbeddedResource Include="Resources\fonts\Quicksand-Bold.ttf" LogicalName="fonts/Quicksand-Bold.ttf" />
+    <!-- Arapça altyazı fontu (SIL OFL, değiştirilmeden): Quicksand Arap harflerini içermez. -->
+    <EmbeddedResource Include="Resources\fonts\NotoNaskhArabic.ttf" LogicalName="fonts/NotoNaskhArabic.ttf" />
   </ItemGroup>
 
   <ItemGroup>

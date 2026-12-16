@@ -1,7 +1,9 @@
 ﻿// SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -94,7 +96,11 @@ public static class SubtitleFonts
     private static readonly Dictionary<string, string> EmbeddedFonts = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Quicksand"] = "fonts/Quicksand-Bold.ttf",
+        [ArabicFamily] = "fonts/NotoNaskhArabic.ttf",
     };
+
+    /// <summary>Arapça altyazının gömülü fontu: Quicksand ve Pricedown Arap harflerini içermez.</summary>
+    public const string ArabicFamily = "Noto Naskh Arabic";
 
     /// <summary>Gömülü fontun dosyası (kurulum gerekmez); yoksa null.</summary>
     public static FontFile? Embedded(string? family)
@@ -227,6 +233,88 @@ public sealed class SpeakerColors
     }
 }
 
+/// <summary>
+/// Konuşmacı adının oyundaki rengi (GTA 6'da her konuşmacının kendi rengi var): TV, OBS ve ikinci ekran adı aynı
+/// renkte yazar (<see cref="SubtitleServer.SendSpeakerColors"/>).
+/// </summary>
+public static class SpeakerColor
+{
+    /// <summary>
+    /// Satırın "Ad:" kısmındaki harf piksellerinin ortanca rengi ("rgb(r, g, b)"). Harf pikseli: parlak ve yanında koyu
+    /// kenarı olan piksel. Ad kısmının yeri harf sayısına göre tahmin edilir. Ad yoksa, yeterince harf pikseli
+    /// bulunmazsa ya da renk griye yakınsa (beyaz ad) null.
+    /// </summary>
+    /// <param name="line">Satırın karedeki yeri (kareye oranla).</param>
+    public static string? Measure(Frame frame, TextBox line, string text)
+    {
+        var colon = text.IndexOf(':');
+        if (colon < 2) return null;
+        var share = (colon + 0.5) / Math.Max(1, text.Length);
+        double left = line.Left, right = line.Left + ((line.Right - line.Left) * share);
+        int x0 = (int)(left * frame.Width), x1 = (int)(right * frame.Width);
+        int y0 = (int)(line.Top * frame.Height), y1 = (int)(line.Bottom * frame.Height);
+        if (x1 - x0 < 6 || y1 - y0 < 4) return null;
+        List<int> reds = [], greens = [], blues = [];
+        var total = 0;
+        for (var y = y0; y < y1; y++)
+        {
+            // Her ikinci sütun yeter.
+            for (var x = x0; x < x1; x += 2)
+            {
+                if (x >= 0 && y >= 0 && x < frame.Width && y < frame.Height)
+                {
+                    total++;
+                    var i = (y * frame.Stride) + (x * 4);
+                    int b = frame.Pixels[i], g = frame.Pixels[i + 1], r = frame.Pixels[i + 2];
+                    int max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+                    if (max >= 120 && InsideStroke(frame, x, y))
+                    {
+                        reds.Add(r);
+                        greens.Add(g);
+                        blues.Add(b);
+                    }
+                }
+            }
+        }
+        // Harf pikseli bakılanların %3'ünden azsa ölçüm güvenilmez.
+        if (total == 0 || reds.Count * 100 < total * 3) return null;
+        reds.Sort();
+        greens.Sort();
+        blues.Sort();
+        var middle = reds.Count / 2;
+        int red = reds[middle], green = greens[middle], blue = blues[middle];
+        if (Math.Max(red, Math.Max(green, blue)) - Math.Min(red, Math.Min(green, blue)) < 28) return null;
+        return $"rgb({red}, {green}, {blue})";
+    }
+
+    /// <summary>Piksel harfin içinde mi: iki yanında (soldan ve sağdan ya da üstten ve alttan) dört piksel içinde koyu kenar var.</summary>
+    private static bool InsideStroke(Frame frame, int x, int y) =>
+        (Dark(frame, x, y, -1, 0) && Dark(frame, x, y, 1, 0)) || (Dark(frame, x, y, 0, -1) && Dark(frame, x, y, 0, 1));
+
+    private static bool Dark(Frame frame, int x, int y, int dx, int dy)
+    {
+        for (var step = 1; step <= 4; step++)
+        {
+            int px = x + (dx * step), py = y + (dy * step);
+            if (px < 0 || py < 0 || px >= frame.Width || py >= frame.Height) return false;
+            var i = (py * frame.Stride) + (px * 4);
+            if (Math.Max(frame.Pixels[i], Math.Max(frame.Pixels[i + 1], frame.Pixels[i + 2])) < 80) return true;
+        }
+        return false;
+    }
+
+    /// <summary>İki ölçüm aynı renk mi (her kanalda en çok 40 fark): ad bir kez yanlış ölçülürse renk değişmesin.</summary>
+    public static bool Similar(string a, string b)
+    {
+        int[] first = Parse(a), second = Parse(b);
+        return first.Length == 3 && second.Length == 3 && Math.Abs(first[0] - second[0]) <= 40 && Math.Abs(first[1] - second[1]) <= 40 &&
+               Math.Abs(first[2] - second[2]) <= 40;
+
+        static int[] Parse(string s) =>
+            [.. s.Replace("rgb(", "").Replace(")", "").Split(',').Select(v => int.Parse(v.Trim(), CultureInfo.InvariantCulture))];
+    }
+}
+
 /// <summary>Altyazıları TV'ye ileten taraf (gerçekte <see cref="SubtitleServer"/>).</summary>
 public interface ISubtitleSender
 {
@@ -252,15 +340,27 @@ public sealed record SubtitleEvent(SubtitleEventKind Kind, string Text = "", int
 /// </summary>
 public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = null) : ISubtitleSender, IRegionSender, IDisposable
 {
-    private sealed class Client(TcpClient tcp, bool viewer = false)
+    private sealed class Client(TcpClient tcp, bool viewer = false, string? appVersion = null)
     {
+        /// <summary>Gönderilmeyi bekleyen son menü çerçevesi; arada gelenler atlanır (yalnız sonuncusu önemli).</summary>
+        public string? PendingMenu;
+        /// <summary>1: bu bağlantıya menü yazılıyor.</summary>
+        public int MenuBusy;
         public TcpClient Tcp { get; } = tcp;
+        /// <summary>TV uygulamasının sürümü (<c>/events?app=</c>); eski uygulamalar bildirmez (null).</summary>
+        public string? AppVersion { get; } = appVersion;
         /// <summary>OBS katmanı gibi TV olmayan izleyici: olayları alır ama "TV bağlı" sayısına katılmaz.</summary>
         public bool Viewer { get; } = viewer;
         public Stream Stream { get; } = tcp.GetStream();
         /// <summary>Aynı bağlantıya iki yazma iç içe geçmesin.</summary>
         public SemaphoreSlim WriteLock { get; } = new(1, 1);
     }
+
+    /// <summary>
+    /// Telefon panelinin bir parçası (<c>phone</c> olayı): türü (küçük harfle <c>PhonePieceKind</c>), çevirisi, varsa
+    /// gönderenin adı, telefon ekranındaki yeri ve oyundaki zemin ve yazı renkleri.
+    /// </summary>
+    public sealed record PhonePanelPiece(string Kind, string Text, string? Name, TextBox Box, string Background, string Foreground, string? Avatar = null);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -291,6 +391,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     private readonly Dictionary<string, (byte[] Data, string Type)> files = new(StringComparer.Ordinal);
     private readonly Queue<string> speechPaths = new();
     private int speechNumber;
+    /// <summary>Menü görüntüleri (<see cref="PublishImage"/>), eklenme sırasıyla; en çok 400 tutulur.</summary>
+    private readonly Queue<string> imagePaths = new();
+    /// <summary>Son gönderilen menü çerçevesi (null: menü kapalı); yeni bağlanan TV'ye de gönderilir.</summary>
+    private string? lastMenu;
     /// <summary>Font adı → sunucudaki adresi (null: bilgisayarda bulunamadı). Bir kez aranır.</summary>
     private readonly Dictionary<string, string?> fontPaths = new(StringComparer.OrdinalIgnoreCase);
 
@@ -409,6 +513,12 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// </summary>
     public bool Active { get; set; }
 
+    /// <summary>Bağlı TV uygulamalarının sürümleri (bildirmeyen eski uygulamalar için null).</summary>
+    public IReadOnlyList<string?> TvAppVersions
+    {
+        get { lock (gate) return [.. clients.Where(c => !c.Viewer).Select(c => c.AppVersion)]; }
+    }
+
     internal static string HelloBody(bool active) =>
         "{\"active\":" + (active ? "true" : "false") + ",\"app\":\"gametranslator\",\"name\":\"GameTranslator\",\"type\":\"gametrans\",\"legacy\":\"couchsubs\",\"product\":\"couchsubs\"}";
 
@@ -485,6 +595,50 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     public void ClearScreen() => Broadcast(Frame("screen-clear", new SortedDictionary<string, object>()), subtitle: true);
 
     /// <summary>
+    /// Telefon paneli (<c>phone</c> olayı): telefon ekranının yeri (<c>screen</c>), panelin hangi yanda açılacağı
+    /// (<c>side</c>: telefon ekranın sağ yarısındaysa sol), zemin ve yazı rengi, parçalar. Ekran yoksa (null) olay boş
+    /// gider ve panel kalkar.
+    /// </summary>
+    /// <param name="column">Parçalar telefonun yanında tek sütun olarak dizilir (<c>style: column</c>).</param>
+    public void SendPhone(TextBox? screen, IReadOnlyList<PhonePanelPiece> pieces, string? screenBackground = null, string? screenForeground = null,
+        bool column = false)
+    {
+        var json = new SortedDictionary<string, object>();
+        if (screen is { } s)
+        {
+            json["screen"] = BoxJson(s);
+            json["side"] = s.Left + s.Right > 1 ? "left" : "right";
+            if (screenBackground is not null) json["bg"] = screenBackground;
+            if (screenForeground is not null) json["fg"] = screenForeground;
+            if (column) json["style"] = "column";
+            json["pieces"] = pieces.Select(p => new SortedDictionary<string, object>
+            {
+                ["kind"] = p.Kind, ["text"] = p.Text, ["name"] = p.Name ?? "", ["box"] = BoxJson(p.Box), ["bg"] = p.Background,
+                ["fg"] = p.Foreground, ["avatar"] = p.Avatar ?? "",
+            }).ToArray();
+        }
+        Broadcast(Frame("phone", json), subtitle: true);
+    }
+
+    /// <summary>
+    /// Telefon bildirimi balonu (<c>chat</c> olayı): gönderen (<c>sender</c>; yoksa boş), çeviri, bildirimin yeri, oyundaki
+    /// zemin ve yazı rengi, satır yüksekliği, gönderenin resmi (<c>avatar</c>) ve bildirimin işareti (<c>badge</c>; görüntü
+    /// adresi). Boş metin balonu kaldırır.
+    /// </summary>
+    public void SendChat(string? sender, string text, TextBox? box, string? background, string? foreground, double? lineHeight = null,
+        string? avatar = null, string? badge = null)
+    {
+        var json = new SortedDictionary<string, object> { ["text"] = text, ["sender"] = sender ?? "" };
+        if (box is { } b) json["box"] = BoxJson(b);
+        if (background is not null) json["bg"] = background;
+        if (foreground is not null) json["fg"] = foreground;
+        if (lineHeight is { } line) json["line"] = Math.Round(line, 4);
+        if (avatar is not null) json["avatar"] = avatar;
+        if (badge is not null) json["badge"] = badge;
+        Broadcast(Frame("chat", json), subtitle: true);
+    }
+
+    /// <summary>
     /// Sürekli okunan ek alanın çevirisi: <c>region</c> olayı alanın kimliğini (<c>id</c>), çeviriyi (<c>text</c>; boşsa
     /// kutu kalkar), yazının karedeki yerini (<c>box</c>) ve satır yüksekliğini (<c>line</c>) taşır. TV çeviriyi o yerde
     /// küçük bir kutuda gösterir; ana altyazıya dokunmaz. Olayı tanımayan eski TV uygulamaları yok sayar (CouchSubs ile aynı).
@@ -499,6 +653,78 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
 
     /// <summary>Bütün ek alan kutularını kaldırır.</summary>
     public void ClearRegions() => Broadcast(Frame("region-clear", new SortedDictionary<string, object>()), subtitle: true);
+
+    /// <summary>
+    /// Oyun menüsünün çevirisi (<c>menu</c> olayı) yalnız TV'lere gider. Menü sık değişir: her TV'ye sırayla yazılır, yazma
+    /// sürerken gelenlerden yalnız sonuncusu gönderilir (eski menüler kuyrukta birikmez).
+    /// </summary>
+    public void SendMenu(SortedDictionary<string, object> menu)
+    {
+        var frame = Frame("menu", menu);
+        Volatile.Write(ref lastMenu, frame);
+        SendMenuFrame(frame);
+    }
+
+    /// <summary>TV'deki menü çevirisini kaldırır.</summary>
+    public void ClearMenu()
+    {
+        Volatile.Write(ref lastMenu, null);
+        SendMenuFrame(Frame("menu-clear", new SortedDictionary<string, object>()));
+    }
+
+    private void SendMenuFrame(string frame)
+    {
+        if (!SendsToTv) return;
+        List<Client> targets;
+        lock (gate) targets = [.. clients.Where(c => !c.Viewer)];
+        foreach (var client in targets) QueueMenu(client, frame);
+    }
+
+    /// <summary>Çerçeveyi bekleyen menü yapar; bağlantıya yazan yoksa yazmayı başlatır.</summary>
+    private void QueueMenu(Client client, string frame)
+    {
+        Volatile.Write(ref client.PendingMenu, frame);
+        if (Interlocked.CompareExchange(ref client.MenuBusy, 1, 0) == 0) _ = PumpMenu(client);
+    }
+
+    /// <summary>Bekleyen menü kalmayana dek yazar. Yazma hatası alan bağlantı kopmuş sayılır.</summary>
+    private async Task PumpMenu(Client client)
+    {
+        try
+        {
+            while (Interlocked.Exchange(ref client.PendingMenu, null) is { } frame) await Write(client, frame);
+        }
+        catch
+        {
+            Remove(client);
+            return;
+        }
+        finally
+        {
+            Volatile.Write(ref client.MenuBusy, 0);
+        }
+        // Bayrak bırakılırken yeni menü geldiyse onu da yaz.
+        if (Volatile.Read(ref client.PendingMenu) is not null && Interlocked.CompareExchange(ref client.MenuBusy, 1, 0) == 0) _ = PumpMenu(client);
+    }
+
+    /// <summary>
+    /// Menü görüntüsünü (PNG) <c>/menu/&lt;özet&gt;.png</c> adresinden verir ve adresi döner. Adres içerikten türer: aynı
+    /// görüntü aynı adreste kalır, TV önbellekten alır. Son 400 görüntü tutulur.
+    /// </summary>
+    public string PublishImage(byte[] png)
+    {
+        var path = "/menu/" + Convert.ToHexString(SHA256.HashData(png).AsSpan(0, 10)).ToLowerInvariant() + ".png";
+        lock (gate)
+        {
+            if (!files.ContainsKey(path))
+            {
+                files[path] = (png, "image/png");
+                imagePaths.Enqueue(path);
+                while (imagePaths.Count > 400) files.Remove(imagePaths.Dequeue());
+            }
+        }
+        return path;
+    }
 
     private static SortedDictionary<string, object> BoxJson(TextBox b) => new()
     {
@@ -572,7 +798,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 await tcp.GetStream().WriteAsync(Encoding.ASCII.GetBytes(optionsHead));
                 tcp.Dispose();
             }
-            else if (method == "GET" && path == "/events") await OpenStream(tcp, target.Contains("viewer=obs", StringComparison.Ordinal));
+            else if (method == "GET" && path == "/events") await OpenStream(tcp, target.Contains("viewer=obs", StringComparison.Ordinal), QueryValue(target, "app"));
             else if (method == "GET" && path == "/obs") await RespondAndClose(tcp, ObsOverlay, "text/html; charset=utf-8");
             // "/screen": adresi elle yazanlar için İngilizce eş ad
             else if (method == "GET" && (path == SecondScreenPath || path == "/screen")) await RespondAndClose(tcp, SecondScreen, "text/html; charset=utf-8");
@@ -585,7 +811,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 }
                 await RespondAndClose(tcp, "200 OK", HelloBody(Active));
             }
-            else if (method == "GET" && FindFile(path) is { } file) await RespondAndClose(tcp, file.Data, file.Type);
+            // Menü görüntülerinin adresi içerikten türer, değişmez: TV önbellekte tutabilir.
+            else if (method == "GET" && FindFile(path) is { } file) await RespondAndClose(tcp, file.Data, file.Type, path.StartsWith("/menu/", StringComparison.Ordinal));
             else await RespondAndClose(tcp, "404 Not Found");
         }
         catch
@@ -616,9 +843,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         lock (gate) return files.TryGetValue(path, out var file) ? file : null;
     }
 
-    private static async Task RespondAndClose(TcpClient tcp, byte[] data, string type)
+    private static async Task RespondAndClose(TcpClient tcp, byte[] data, string type, bool immutable = false)
     {
-        var head = $"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Type: {type}\r\nCache-Control: no-cache\r\n" +
+        var cache = immutable ? "max-age=86400, immutable" : "no-cache";
+        var head = $"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Type: {type}\r\nCache-Control: {cache}\r\n" +
                    $"Content-Length: {data.Length}\r\nConnection: close\r\n\r\n";
         var stream = tcp.GetStream();
         await stream.WriteAsync(Encoding.ASCII.GetBytes(head));
@@ -639,7 +867,90 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         tcp.Dispose();
     }
 
-    private async Task OpenStream(TcpClient tcp, bool viewer = false)
+    /// <summary>İstek adresindeki sorgu değeri (<c>/events?app=1.0.33</c> → "1.0.33"); yoksa null.</summary>
+    internal static string? QueryValue(string target, string name)
+    {
+        var question = target.IndexOf('?');
+        foreach (var pair in (question < 0 ? "" : target[(question + 1)..]).Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (pair.Split('=', 2) is [var key, var value] && key == name) return Uri.UnescapeDataString(value);
+        }
+        return null;
+    }
+
+    /// <summary>Oyun profilini (<c>profile</c> olayı) tanıyan ilk TV uygulaması sürümü.</summary>
+    public static readonly Version ProfileTvVersion = new(1, 0, 33);
+    private string? lastProfile;
+    private string? lastHints;
+    /// <summary>Günlüğe son yazılan TV bağlantısı (adres ve sürüm); yeniden bağlanan aynı TV günlüğü doldurmasın.</summary>
+    private string? lastLoggedClient;
+    private string? lastSpeakers;
+
+    /// <summary>TV uygulaması bu sürümde oyun profilini tanıyor mu (sürüm bildirmeyen eski uygulama: hayır).</summary>
+    public static bool SupportsProfile(string? appVersion) => Version.TryParse(appVersion, out var version) && version >= ProfileTvVersion;
+
+    /// <summary>
+    /// Tuş ipuçlarının çevirileri (<c>hints</c> olayı): metin, yer ve <c>above</c> (<see cref="ButtonHint.Above"/>).
+    /// Aynı ipuçları yeniden gönderilmez.
+    /// </summary>
+    public void SendHints(IReadOnlyList<ButtonHint> hints)
+    {
+        var json = new SortedDictionary<string, object>
+        {
+            ["items"] = hints.Select(h => new SortedDictionary<string, object> { ["text"] = h.Text, ["box"] = BoxJson(h.Box), ["above"] = h.Above }).ToArray(),
+        };
+        var frame = Frame("hints", json);
+        lock (gate)
+        {
+            if (frame == lastHints) return;
+            lastHints = frame;
+        }
+        Broadcast(frame);
+    }
+
+    /// <summary>
+    /// Konuşmacıların oyundaki renkleri (<c>speakers</c> olayı: ad → "rgb(…)", <see cref="SpeakerColor"/>). Değişmediyse
+    /// gönderilmez; yeni bağlanan ekrana da gönderilir.
+    /// </summary>
+    public void SendSpeakerColors(IReadOnlyDictionary<string, string> colors)
+    {
+        var json = new SortedDictionary<string, object> { ["colors"] = new SortedDictionary<string, string>(colors.ToDictionary(p => p.Key, p => p.Value)) };
+        var frame = Frame("speakers", json);
+        lock (gate)
+        {
+            if (frame == lastSpeakers) return;
+            lastSpeakers = frame;
+        }
+        Broadcast(frame);
+    }
+
+    /// <summary>
+    /// Etkin oyun profili (<c>profile</c> olayı): kimliği (boş: profil yok) ve alanları (kimlik, tür, ekrandaki yer).
+    /// Değişmediyse gönderilmez; yeni bağlanan ekrana da gönderilir.
+    /// </summary>
+    public void SendProfile(string? id, IReadOnlyList<(string Id, string Kind, TextBox Box)> areas)
+    {
+        var json = new SortedDictionary<string, object>
+        {
+            ["id"] = id ?? "",
+            ["areas"] = areas.Select(a => new SortedDictionary<string, object>
+            {
+                ["id"] = a.Id,
+                ["kind"] = a.Kind,
+                ["box"] = new SortedDictionary<string, object> { ["left"] = a.Box.Left, ["top"] = a.Box.Top, ["right"] = a.Box.Right, ["bottom"] = a.Box.Bottom },
+            }).ToArray(),
+        };
+        var frame = Frame("profile", json);
+        lock (gate)
+        {
+            if (frame == lastProfile) return;
+            lastProfile = frame;
+        }
+        Broadcast(frame);
+    }
+
+    /// <param name="appVersion">TV uygulamasının bildirdiği sürüm (<c>/events?app=</c>).</param>
+    private async Task OpenStream(TcpClient tcp, bool viewer = false, string? appVersion = null)
     {
         var head = new StringBuilder()
             .Append("HTTP/1.1 200 OK\r\n")
@@ -651,20 +962,30 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             .Append("Access-Control-Allow-Headers: *\r\n\r\n")
             .Append("retry: 2000\n\n")
             .Append(": ping\n\n");
-        var client = new Client(tcp, viewer);
+        var client = new Client(tcp, viewer, appVersion);
         if (!viewer && tcp.Client.RemoteEndPoint is IPEndPoint ep && ep.Address.ToString() is { } ip && ip != "127.0.0.1" && ip != "::1")
         {
             LastClientAddress = ip;
+            var seen = ip + " " + (appVersion ?? "?");
+            if (seen != lastLoggedClient)
+            {
+                lastLoggedClient = seen;
+                SubtitleLog.Write("TV bağlandı: " + ip + ", uygulama sürümü " + (appVersion ?? "bilinmiyor (eski)"));
+            }
         }
         int count;
         lock (gate)
         {
             if ((viewer ? lastViewerStyle ?? lastStyle : lastStyle) is { } style) head.Append(StyleFrame(style));
+            if (lastProfile is { } profile) head.Append(profile);
+            if (lastSpeakers is { } speakers) head.Append(speakers);
             clients.Add(client);
             count = TvCount();
         }
         await Write(client, head.ToString());
         ClientsChanged?.Invoke(count);
+        // Açık menü yeni bağlanan TV'de de görünsün.
+        if (!viewer && SendsToTv && Volatile.Read(ref lastMenu) is { } menu) QueueMenu(client, menu);
         await WatchForClose(client);
     }
 
@@ -754,6 +1075,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         var frame = StyleJson(style);
         frame["fontFamily"] = family ?? "";
         frame["fontUrl"] = family is null ? "" : FontPath(family) ?? "";
+        // Arapça altyazı için gömülü font (seçilen font Arap harflerini içermeyebilir).
+        frame["arabicFontUrl"] = FontPath(SubtitleFonts.ArabicFamily) ?? "";
         return Frame("style", frame);
     }
 
