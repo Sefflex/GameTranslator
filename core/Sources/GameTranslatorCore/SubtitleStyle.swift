@@ -191,9 +191,16 @@ public enum SubtitleFonts {
     /// İndirme olmazsa tarayıcıda açılacak sayfa.
     public static func webPage(_ font: String?) -> String? { font == gta6 || font == pricedown ? pricedownPage : nil }
 
+    /// Arapça altyazının gömülü fontu (SIL OFL): Quicksand ve Pricedown Arap harflerini içermez.
+    public static let arabicFamily = "Noto Naskh Arabic"
+
     /// Gömülü fontun dosya adı ("Quicksand-Bold.ttf"); yoksa nil.
     public static func embeddedFileName(_ family: String?) -> String? {
-        family?.lowercased() == "quicksand" ? "Quicksand-Bold.ttf" : nil
+        switch family?.lowercased() {
+        case "quicksand": return "Quicksand-Bold.ttf"
+        case arabicFamily.lowercased(): return "NotoNaskhArabic.ttf"
+        default: return nil
+        }
     }
 
     private static let quicksandFile: FontFile? = {
@@ -203,9 +210,20 @@ public enum SubtitleFonts {
         return FontFile(data: data, type: "font/ttf")
     }()
 
+    private static let arabicFile: FontFile? = {
+        guard let url = Bundle.module.url(forResource: "NotoNaskhArabic", withExtension: "ttf", subdirectory: "fonts")
+            ?? Bundle.module.url(forResource: "NotoNaskhArabic", withExtension: "ttf"),
+              let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        return FontFile(data: data, type: "font/ttf")
+    }()
+
     /// Gömülü fontun dosyası (kurulum gerekmez); yoksa nil.
     public static func embedded(_ family: String?) -> FontFile? {
-        family?.lowercased() == "quicksand" ? quicksandFile : nil
+        switch family?.lowercased() {
+        case "quicksand": return quicksandFile
+        case arabicFamily.lowercased(): return arabicFile
+        default: return nil
+        }
     }
 }
 

@@ -88,7 +88,7 @@ public static partial class UiPrompts
         var tokens = source.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // Xbox'ın omuz ve tetik tuşu ("LT") da küçültülebilir ("lt"); yalnız kaynakta geçen ad düzeltilir.
         foreach (var name in tokens.Select(token => token.Trim('.', ',', ':')).Where(ButtonTokens.XboxNames.Contains).Distinct())
-            fixedCase = Regex.Replace(fixedCase, $@"(?<![\w]){name}(?![\w])", name, RegexOptions.IgnoreCase);
+            fixedCase = Regex.Replace(fixedCase, $@"(?<![\w]){name}(?![\w])", name, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var have = fixedCase.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         var leading = new List<string>();
         var trailing = new List<string>();

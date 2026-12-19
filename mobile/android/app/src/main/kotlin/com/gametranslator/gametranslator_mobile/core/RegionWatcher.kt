@@ -101,6 +101,18 @@ class RegionWatcher(
         private fun words(key: String) = key.split(' ').filter { token -> token.isNotEmpty() && token.any { it.isLetterOrDigit() } }
 
         /**
+         * Kesik yazının ("Meet me at the…") çevirisi de kesik biter (Windows: RegionWatcher.KeepCut): aslı "…" ya da
+         * "..." ile bitiyorsa ve çeviri öyle bitmiyorsa sondaki nokta ve boşluklar atılıp "…" eklenir.
+         */
+        fun keepCut(source: String, translation: String): String {
+            val trimmedSource = source.netTrimEnd()
+            val cut = trimmedSource.endsWith('…') || trimmedSource.endsWith("...")
+            val trimmed = translation.netTrimEnd()
+            if (!cut || trimmed.endsWith('…') || trimmed.endsWith("...")) return translation
+            return trimmed.trimEnd('.', ' ') + "…"
+        }
+
+        /**
          * Okuma, gösterilen yazının eksik hâli mi ("find □" ← "find donnie"): sözcüklerinin hepsi gösterilende geçiyor
          * ama gösterilenin bir sözcüğü kayıp.
          */
@@ -229,7 +241,9 @@ class RegionWatcher(
 
     /** Okunan alandan çevrilecek yazı: parçalar, karedeki yeri, satır yüksekliği ve karşılaştırma anahtarı. */
     internal data class Candidate(val paragraphs: List<String>, val box: TextBox?, val lineHeight: Double?, val key: String,
-                                  val colored: List<ColoredPhrase> = emptyList())
+                                  val colored: List<ColoredPhrase> = emptyList(),
+                                  /** Çevrilmeden olduğu gibi gösterilecek parçaların sırası ([keepAsIs]). */
+                                  val kept: List<Int> = emptyList())
 
     private class State {
         var signature: ByteArray? = null
@@ -275,6 +289,15 @@ class RegionWatcher(
     @Volatile var skipLine: ((String) -> Boolean)? = null
     /** Sözcük listesi (İngilizce oyunlarda); küçük yazıdaki "m" okuma hatası bununla onarılır. */
     @Volatile var wordCheck: ((String) -> Boolean)? = null
+    /** Okumayı alana göre düzenler (oyun profili: telefon mesajı kartı); null ise olduğu gibi kalır. */
+    @Volatile var shapeReading: ((WatchedArea, List<TextLine>) -> List<TextLine>)? = null
+    /**
+     * Okumanın kaçırmış olabileceği satırın yeri (alana oranla; null: yok). Bu şerit ayrıca okunur, bulunan ilk satır
+     * okumanın başına eklenir (telefon mesajında gönderen adı).
+     */
+    @Volatile var retryStrip: ((WatchedArea, List<TextLine>) -> TextBox?)? = null
+    /** Çevrilmeyip olduğu gibi gösterilecek parça (ör. mesajı gönderenin adı); null ise hepsi çevrilir. */
+    @Volatile var keepAsIs: ((WatchedArea, String) -> Boolean)? = null
 
     val passes: Int get() = passCount.get()
     val reads: Int get() = readCount.get()
@@ -357,8 +380,16 @@ class RegionWatcher(
         if (session.get() != started) return
         readCount.incrementAndGet()
         val skip = skipLine
-        val lines = if (skip != null) reading.lines.filter { !skip(it.text) } else reading.lines
+        val shape = shapeReading
+        val retry = retryStrip
+        val keepPart = keepAsIs
+        var lines = if (skip != null) reading.lines.filter { !skip(it.text) } else reading.lines
+        val strip = retry?.invoke(area, lines)
+        if (strip != null && crop.width > 8 && crop.height > 8) lines = withRetriedLine(lines, strip, crop)
+        if (shape != null) lines = shape(area, lines)
         var candidate = makeCandidate(lines, area.region, keepsPrompts, wordCheck)
+        if (keepPart != null && candidate.paragraphs.size > 1)
+            candidate = candidate.copy(kept = candidate.paragraphs.indices.filter { keepPart(area, candidate.paragraphs[it]) })
         if (reading.colored.isNotEmpty())
             candidate = candidate.copy(colored = reading.colored.filter { phrase -> candidate.paragraphs.any { it.contains(phrase.text) } })
         if (state.lastRead == candidate.key) {
@@ -370,6 +401,28 @@ class RegionWatcher(
             // Yazı kararlı mı diye bir tur beklenirken çevirisi şimdiden istenir: doğrulanınca çoğu zaman hazırdır.
             prefetch(candidate, state)
         }
+    }
+
+    /**
+     * Şerit (alana oranla) ayrıca okunur; en az iki harf ya da rakamı olan ilk satırı, kutusu alana oranla yeniden
+     * hesaplanıp okumanın başına eklenir. Şerit okunamazsa ilk okuma kalır.
+     */
+    private fun withRetriedLine(lines: List<TextLine>, strip: TextBox, crop: PixelImage): List<TextLine> {
+        val x = (strip.left * crop.width).toInt()
+        val y = (strip.top * crop.height).toInt()
+        val width = ((strip.right - strip.left) * crop.width).toInt()
+        val height = ((strip.bottom - strip.top) * crop.height).toInt()
+        if (width < 8 || height < 8) return lines
+        val read = try {
+            reader.read(crop.crop(x, y, width, height))
+        } catch (error: Exception) {
+            return lines
+        }
+        val first = read.lines.firstOrNull { line -> line.text.count { it.isLetterOrDigit() } >= 2 } ?: return lines
+        val w = strip.right - strip.left
+        val h = strip.bottom - strip.top
+        val box = first.box?.let { TextBox(strip.left + it.left * w, strip.top + it.top * h, strip.left + it.right * w, strip.top + it.bottom * h) }
+        return listOf(TextLine(first.text, box)) + lines
     }
 
     private fun commit(original: Candidate, area: WatchedArea, state: State, started: Int) {
@@ -506,10 +559,11 @@ class RegionWatcher(
     private fun translation(candidate: Candidate): FutureTask<Translated> {
         val key = candidate.key
         val paragraphs = candidate.paragraphs
+        val kept = candidate.kept
         synchronized(inflight) {
             inflight[key]?.let { return it }
             if (inflight.size > 32) inflight.clear()
-            val task = object : FutureTask<Translated>(java.util.concurrent.Callable { translateAll(paragraphs) }) {
+            val task = object : FutureTask<Translated>(java.util.concurrent.Callable { translateAll(paragraphs, kept) }) {
                 override fun setException(t: Throwable?) {
                     synchronized(inflight) { if (inflight[key] === this) inflight.remove(key) }
                     super.setException(t)
@@ -535,10 +589,14 @@ class RegionWatcher(
         runCatching { executor.execute(translation(candidate)) }
     }
 
-    private fun translateAll(paragraphs: List<String>): Translated {
+    private fun translateAll(paragraphs: List<String>, kept: List<Int> = emptyList()): Translated {
         val lookup = packLookup
-        val result = Array(paragraphs.size) { i -> lookup?.invoke(paragraphs[i])?.text?.takeIf { it.isNotBlank() } }
+        val result = Array(paragraphs.size) { i ->
+            if (i in kept) null else lookup?.invoke(paragraphs[i])?.text?.takeIf { it.isNotBlank() }
+        }
         val fromPack = result.count { it != null }
+        // Olduğu gibi kalacak parçalar çevirmene gitmez.
+        for (i in kept) if (i < result.size) result[i] = paragraphs[i]
         val engine = translator
         for (i in result.indices) {
             if (result[i] != null) continue

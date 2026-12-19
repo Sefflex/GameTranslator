@@ -76,6 +76,16 @@ enum Frames {
         return pixels
     }
 
+    /// Kare en çok `maxHeight` yüksekliğe küçültülüp ARGB piksel olarak (telefon ekranı araması için; eşikleri kare
+    /// yüksekliğine göre ölçeklenir).
+    static func scaled(_ image: CGImage, maxHeight: Int) -> PixelImage? {
+        let whole = TextBox(left: 0, top: 0, right: 1, bottom: 1)
+        guard image.height > maxHeight else { return pixels(image, region: whole) }
+        let width = max(1, image.width * maxHeight / image.height)
+        guard let small = resized(image, width: width, height: maxHeight) else { return nil }
+        return pixels(small, region: whole)
+    }
+
     static func scaled(_ image: CGImage, by factor: Int) -> CGImage? {
         resized(image, width: image.width * factor, height: image.height * factor)
     }

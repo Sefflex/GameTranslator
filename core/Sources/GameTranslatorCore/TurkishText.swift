@@ -269,6 +269,8 @@ public enum UiPrompts {
         "SIT": "Otur", "STAND UP": "Kalk", "SLEEP": "Uyu", "SHOWER": "Duş al", "TURN OFF": "Kapat",
         "TURN ON": "Aç", "WATCH": "İzle", "LISTEN": "Dinle", "DRIVE": "Sür", "GET IN": "Bin",
         "GET OUT": "İn", "STEAL": "Çal", "HACK": "Hackle", "LOOT": "Yağmala", "COLLECT": "Topla",
+        // GTA 6 telefonu ve harita ipuçları.
+        "SEND": "Gönder", "VIEW COMMENTS": "Yorumları gör", "SET WAYPOINT": "Yol noktası koy", "LEGEND": "Açıklama",
     ]
 
     private static let lowerShoulder = try! NSRegularExpression(pattern: "\\b([lr])([123])\\b")
@@ -278,6 +280,14 @@ public enum UiPrompts {
     /// Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez).
     public static func isCommand(_ words: String) -> Bool {
         commands[words.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] != nil
+    }
+
+    /// Tek komutun Türkçesi: yalnız büyük harfli yazılmışsa ("SEND"; sıradan cümledeki "Send" değişmez). Sözlükte yoksa
+    /// nil. Simgeleri ayrı tutulan ipucu satırları için (Windows: UiPrompts.Lookup).
+    public static func lookup(_ words: String) -> String? {
+        let trimmed = words.netTrimmed
+        guard !trimmed.isEmpty, trimmed == trimmed.netUpper() else { return nil }
+        return commands[trimmed.netUpper()]
     }
 
     /// Tuş çubuğundaki komutun Türkçesi: büyük harfli, simgesi bir yanında duran ("OPEN ✕", "✕ OPEN") ya da tek başına

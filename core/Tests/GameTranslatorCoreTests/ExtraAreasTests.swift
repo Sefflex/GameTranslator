@@ -24,7 +24,14 @@ final class ExtraAreasTests: XCTestCase {
         XCTAssertTrue(slots.has(.bottomObjective))
         XCTAssertTrue(slots.has(.helpBox))
         XCTAssertTrue(slots.has(.phoneMessage))
-        XCTAssertEqual(slots.watchedAreas().map(\.id), ["area1", "area2", "area3"])
+        // Windows gibi profildeki kimlikleriyle okunur: mesaj kartı "phone_message" alanından tanınır.
+        XCTAssertEqual(slots.watchedAreas().map(\.id), ["objective", "help", "phone_message"])
+    }
+
+    func testTheSamePresetInTwoSlotsKeepsTheSlotIdForTheSecond() {
+        let slots = ExtraSlots().withRegion(1, ExtraAreaPreset.phoneMessage.region).withLive(1, true)
+            .withRegion(2, ExtraAreaPreset.phoneMessage.region).withLive(2, true)
+        XCTAssertEqual(slots.watchedAreas().map(\.id), ["phone_message", "area2"])
     }
 
     /// Hazır alan boş ilk yuvaya girer; üç yuva doluysa ayar değişmez; kapatınca yuva boşalır.

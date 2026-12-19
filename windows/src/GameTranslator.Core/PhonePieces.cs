@@ -250,7 +250,7 @@ public static class PhonePieces
 
     /// <summary>Grup sohbeti başlığının altındaki üye sayısı ("3 members").</summary>
     private static bool IsMemberCount(string text) =>
-        System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^(\d+\s+)?members?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^(\d+\s+)?members?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Sohbette giden balon var mı: sağ kenara yaslı (en sağdan 0,06 içinde), en soldan 0,25'ten çok içeride ve ekranı

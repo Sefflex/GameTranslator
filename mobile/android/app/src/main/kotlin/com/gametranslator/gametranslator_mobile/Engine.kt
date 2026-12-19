@@ -7,7 +7,25 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.gametranslator.gametranslator_mobile.core.ButtonHint
+import com.gametranslator.gametranslator_mobile.core.ButtonHints
 import com.gametranslator.gametranslator_mobile.core.ContinuationTranslator
+import com.gametranslator.gametranslator_mobile.core.EventFrames
+import com.gametranslator.gametranslator_mobile.core.ExtraAreaPreset
+import com.gametranslator.gametranslator_mobile.core.FramePng
+import com.gametranslator.gametranslator_mobile.core.GameProfiles
+import com.gametranslator.gametranslator_mobile.core.MessageCard
+import com.gametranslator.gametranslator_mobile.core.MessageCardWatch
+import com.gametranslator.gametranslator_mobile.core.GtaMenuWatcher
+import com.gametranslator.gametranslator_mobile.core.MenuTranslator
+import com.gametranslator.gametranslator_mobile.core.PhoneChange
+import com.gametranslator.gametranslator_mobile.core.PhoneMemory
+import com.gametranslator.gametranslator_mobile.core.PhonePieceKind
+import com.gametranslator.gametranslator_mobile.core.PhonePieces
+import com.gametranslator.gametranslator_mobile.core.PhoneScreen
+import com.gametranslator.gametranslator_mobile.core.PhoneSession
+import com.gametranslator.gametranslator_mobile.core.SceneText
+import com.gametranslator.gametranslator_mobile.core.sendMenu
 import com.gametranslator.gametranslator_mobile.core.EnglishWords
 import com.gametranslator.gametranslator_mobile.core.ExtraAreas
 import com.gametranslator.gametranslator_mobile.core.NumberGuardTranslator
@@ -47,6 +65,7 @@ import com.gametranslator.gametranslator_mobile.core.SubtitlePipeline
 import com.gametranslator.gametranslator_mobile.core.SubtitleServer
 import com.gametranslator.gametranslator_mobile.core.SubtitleSink
 import com.gametranslator.gametranslator_mobile.core.TextBox
+import com.gametranslator.gametranslator_mobile.core.WatchedArea
 import com.gametranslator.gametranslator_mobile.core.TextLine
 import com.gametranslator.gametranslator_mobile.core.TextTranslator
 import com.gametranslator.gametranslator_mobile.core.UiText
@@ -380,6 +399,10 @@ object Engine : Native.SessionListener {
             // TV uygulaması kurulamayan TV'ler için ikinci ekran: tablette ya da başka telefonda http://telefon:8787/ekran
             if (server.screenPage == null) server.screenPage = runCatching { app.assets.open("second-screen.html").use { it.readBytes() } }.getOrNull()
             if (server.fontFile == null) server.fontFile = runCatching { app.assets.open("Quicksand-Bold.ttf").use { it.readBytes() } }.getOrNull()
+            // Arapça altyazının fontu (Noto Naskh Arabic; TV /fonts/arabic.ttf adresinden indirir).
+            if (server.arabicFontFile == null) server.arabicFontFile = runCatching { app.assets.open("NotoNaskhArabic.ttf").use { it.readBytes() } }.getOrNull()
+            // Oyun profilleri (GTA 6: alanların türü, konuşmacı rolleri); assets/profiles, derlemede kopyalanır.
+            if (GameProfiles.builtin.isEmpty()) loadProfiles(app)
             val port = server.start()
             server.active = true
             watchForOtherServer()
@@ -413,6 +436,13 @@ object Engine : Native.SessionListener {
             // Ek alan kutuları da TV'den kalkar (süren tur bırakılır).
             regionWatcher?.reset()
             regionWatcher = null
+            // GTA 6: mesaj kartının sohbet balonu, telefon paneli, tuş ipuçları, profil ve menü çevirisi de TV'den kalkar.
+            resetCard()
+            resetPhone()
+            clearHints()
+            server.sendProfile(null, emptyList())
+            resetMenu()
+            lastPackId = null
             server.clearRegions()
             clearSubtitle()
             server.stop()
@@ -452,6 +482,10 @@ object Engine : Native.SessionListener {
             }
             // Tuş simgelerinin kumandası değişti: ek alanın okuyucusu yeni seçimle (Otomatik karar sıfırlanarak) okur.
             if (now.buttonLayout != before.buttonLayout) updateRegionWatcher()
+            // GTA 6 seçenekleri kapandı: TV'deki telefon paneli ya da tuş ipuçları hemen kalkar.
+            if (before.gta6Phone && !now.gta6Phone) resetPhone()
+            if (before.gta6Hud && !now.gta6Hud) clearHints()
+            if (now.gta6PhoneColumn != before.gta6PhoneColumn) phoneThread.execute { phoneSession?.reset() }
         }
     }
 
@@ -497,9 +531,15 @@ object Engine : Native.SessionListener {
         // Art arda altyazılara bölünen cümle bütün olarak çevrilir, konuşmacı adı çevrilmez (hangi motor seçilirse seçilsin).
         // Kısa ünlemler ("Well?", "Hurry!") İngilizceden Türkçeye hazır karşılıkla çevrilir.
         val misspelling = Misspelling { word -> englishWords?.isWord(word) ?: true }
-        val translator: TextTranslator = ContinuationTranslator(joined,
+        val continuation = ContinuationTranslator(joined,
             looksMisread = if (s.sourceLanguage == "en") { text -> englishWords != null && misspelling.looksMisread(text) } else null,
             phrasebook = if (turkishExtras) ShortPhrases::translate else null)
+        // GTA 6'da konuşmacı adı Türkçede rolüyle yazılır (profilin ad → rol listesinden; Windows: Gta6.SpeakerNames).
+        continuation.speakerRole = { label ->
+            val current = settings
+            if (current.targetLanguage == "tr" && current.gta6SpeakerNames && isGta6()) GameProfiles.find("gta6")?.speakerRole(label) else null
+        }
+        val translator: TextTranslator = continuation
         val built = SubtitlePipeline(translator, object : SubtitleSink {
             override fun show(text: String, durationMs: Int, box: TextBox?, replaces: Boolean) = showSubtitle(text, durationMs, box, replaces)
             override fun clear() = clearSubtitle()
@@ -564,9 +604,12 @@ object Engine : Native.SessionListener {
                 val match = if (!packsReady.get()) null else PackTranslation.match(library, text)
                 if (library.gameKnown) match else gate.filter(text, match)
             }
+            // Pakette bulunan satır bilinen satırdır: kararlı sayılmayı beklemeden ilk karede gönderilir.
+            built.knownLine = { text -> built.packLookup?.invoke(text) != null }
             built.onPackHit = { source, match ->
                 packHits++
                 lastPackSource = source
+                lastPackId = match.packId
                 packGame = library.scopeTitle ?: match.packId ?: ""
                 log(2, "paket (${match.packId}): \"${source.replace('\n', ' ')}\"")
             }
@@ -1028,13 +1071,21 @@ object Engine : Native.SessionListener {
             try {
                 if (task.isSuccessful) {
                     var found = rows(task.result, cropX, cropY, fullWidth, fullHeight)
+                    val gta6 = isGta6()
+                    // GTA 6'da sahnedeki yazılar (tabela, plaka, dükkân adı) altyazı değildir (Windows: SceneText). Satırların
+                    // kutuları karenin tamamına göredir.
+                    if (settings.gta6SceneFilter && gta6) found = SceneText.without(found, FULL_FRAME)
                     // Otomatik algılamada alan sert bir kırpma değildir: şeritteki satırlar ve onlara bitişik satırlar
                     // altyazıdır; şerit henüz öğrenilmediyse ortadan belirgin biçimde uzak satırlar atılır.
                     if (auto) found = autoBand?.let { band -> SubtitleFinder.grow(found, band) } ?: SubtitleFinder.withoutOffCenterLines(found)
                     // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
                     found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas())
+                    // Açık telefonun içindeki yazı (mesajlar, liste) altyazı değildir; panelde çevrilir.
+                    if (settings.gta6Phone) found = withoutPhone(found)
+                    // Açık GTA menüsünün içindeki satırlar altyazı değildir (menü ayrıca çevrilir).
+                    synchronized(menuLock) { menuWatcher }?.let { menu -> found = found.filter { line -> line.box?.let { !menu.covers(it) } ?: true } }
                     // GTA 6'da alttaki görev yazısı ek alan kapalıyken de altyazıya karışmaz.
-                    found = ExtraAreas.withoutGta6Objective(found, ExtraAreas.isGta6(runningGame, packGame))
+                    found = ExtraAreas.withoutGta6Objective(found, gta6)
                     val lines = found.map { it.text }
                     val box = union(found)
                     lastLines = lines
@@ -1214,7 +1265,11 @@ object Engine : Native.SessionListener {
     private var regionRecognizer: TextRecognizer? = null
 
     private val regionSender = object : RegionSender {
-        override fun sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) = server.sendRegion(id, text, box, lineHeight)
+        override fun sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) {
+            server.sendRegion(id, text, box, lineHeight)
+            // Telefon mesajı kartı TV'de ayrıca oyundaki gibi bir sohbet balonu olarak da gösterilir (Windows: RegionFanout).
+            if (id == MESSAGE_CARD_ID) sendChat(text, lineHeight)
+        }
         override fun clearRegions() = server.clearRegions()
     }
 
@@ -1247,6 +1302,8 @@ object Engine : Native.SessionListener {
                 log(2, "ek alanlar kapandı")
             }
             regionWatcher = null
+            // Ek alan kalmadı: mesaj kartının sohbet balonu da kalkar.
+            if (cardOn) resetCard()
             return
         }
         val watcher = regionWatcher ?: RegionWatcher(IconReader(::recognizeRegion).also { regionIconReader = it }, translator, regionSender,
@@ -1256,6 +1313,15 @@ object Engine : Native.SessionListener {
             created.log = { text -> log(2, text) }
             // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez.
             created.skipLine = { text -> ExtraAreas.skipLine(text, lastSource.ifEmpty { null }) }
+            // GTA 6 telefon mesajı kartı (Windows: UpdateRegionWatcher; iOS aynı): arama kartı çevrilmez, kartın süsleri ve
+            // satır başındaki simge atılır (kalan satırlar sohbet balonu için saklanır); ilk satır aşağıdaysa kartın üstündeki
+            // şerit yeniden okunur; gönderen adı çevrilmez. Kart izlenmiyorsa (ayar kapalı ya da oyun GTA 6 değil) okuma
+            // olduğu gibi kalır.
+            created.shapeReading = { area, reading ->
+                if (area.id != MESSAGE_CARD_ID || !cardOn) reading else synchronized(cardLock) { cardWatch.note(reading) }
+            }
+            created.retryStrip = { area, reading -> if (area.id == MESSAGE_CARD_ID && cardOn) MessageCard.retryStrip(reading) else null }
+            created.keepAsIs = { area, paragraph -> area.id == MESSAGE_CARD_ID && cardOn && MessageCard.keepsAsIs(paragraph) }
             log(2, "ek alanlar açık: ${settings.watchedAreas().size}")
         }
         watcher.translator = translator
@@ -1269,8 +1335,147 @@ object Engine : Native.SessionListener {
 
     /** Kare geldikçe çağrılır; tur vakti geldiyse ek alanlar arka planda okunur (hemen döner). */
     private fun offerRegions() {
+        offerHints()
+        offerMenu()
+        sendProfileIfChanged()
+        offerPhone()
         val watcher = regionWatcher ?: return
-        watcher.offer(regionFrame, settings.watchedAreas())
+        watcher.offer(regionFrame, offeredAreas())
+    }
+
+    // --- GTA 6 telefon mesajı kartı ---
+    // Windows 1.9.4 ve iOS'taki gibi (AppController.OfferedAreas / SendChat): telefon kapalıyken sağ altta beliren mesaj
+    // kartı karede renginden aranır (MessageCardWatch); "phone_message" alanı kartın bulunduğu yerden okunur, kart yoksa o
+    // alan okunmaz. Kartın çevirisi TV'ye ayrıca oyundaki kartın yerinde, aynı renklerde bir sohbet balonu olarak gider
+    // (`chat` olayı); kartın uygulama işareti resim olarak eklenir. Ayar kapalıysa ya da oyun GTA 6 değilse alan sabit
+    // kutusundan düz okunur.
+
+    /** Mesaj kartının ek alan kimliği (GTA 6 profilindeki alan; hazır seçim bu kimlikle gelir). */
+    private const val MESSAGE_CARD_ID = "phone_message"
+    /** Kartın arandığı karenin en büyük yüksekliği (kart ve işaret eşikleri 1080p karelere göre). */
+    private const val CARD_FIND_HEIGHT = 1080
+
+    private val cardThread = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-card").apply { isDaemon = true } }
+    private val cardBusy = AtomicBoolean(false)
+    @Volatile private var cardCheckedAt = 0L
+    private val cardLock = Any()
+    // cardLock altında.
+    private var cardWatch = MessageCardWatch()
+    private var lastChatLogged: String? = null
+    private var chatShown = false
+    // cardGate altında yazılır.
+    private val cardGate = Any()
+    /** Kartın son bulunduğu yer (null: kart yok). */
+    @Volatile private var cardBox: TextBox? = null
+    /** Kart izleniyor mu (ayar açık, oyun GTA 6, "phone_message" alanı seçili). */
+    @Volatile private var cardOn = false
+
+    /**
+     * Ek alan okuyucusuna verilecek alanlar: kart izleniyorsa "phone_message" alanının yeri kartın yeri olur, kart yoksa o
+     * alan bu turda okunmaz.
+     */
+    private fun offeredAreas(): List<WatchedArea> {
+        val current = settings
+        val areas = current.watchedAreas()
+        val card = areas.firstOrNull { it.id == MESSAGE_CARD_ID }
+        if (card == null || !current.gta6MessageCard || !isGta6()) {
+            if (cardOn) resetCard()
+            return areas
+        }
+        updateCard()
+        val box = cardBox
+        val others = areas.filter { it.id != MESSAGE_CARD_ID }
+        return if (box == null) others else others + card.copy(region = box)
+    }
+
+    /**
+     * Kart en çok 100 ms'de bir, kendi iş parçacığında aranır (önceki arama sürüyorsa kare atlanır). Renk, işaret ve arama
+     * aynı kareden yapılır.
+     */
+    private fun updateCard() {
+        cardOn = true
+        val now = SystemClock.elapsedRealtime()
+        if (now - cardCheckedAt < 100 || !cardBusy.compareAndSet(false, true)) return
+        cardCheckedAt = now
+        try {
+            cardThread.execute {
+                try {
+                    findCard()
+                } catch (error: Throwable) {
+                    log(2, "bildirim kutusu aranamadı: ${error.javaClass.simpleName}: ${error.message}")
+                } finally {
+                    cardBusy.set(false)
+                }
+            }
+        } catch (error: Throwable) {
+            cardBusy.set(false)
+        }
+    }
+
+    /** Kart iş parçacığında: kartı son karede arar, yerini saklar; yeri değişince günlüğe yazar. */
+    private fun findCard() {
+        val pixels = framePixels(CARD_FIND_HEIGHT) ?: return
+        val open = phoneOpen
+        val (previous, found) = synchronized(cardLock) { cardWatch.card to cardWatch.update(pixels, SystemClock.elapsedRealtime(), open) }
+        val kept = synchronized(cardGate) {
+            if (cardOn) cardBox = found
+            cardOn
+        }
+        if (!kept || found == previous) return
+        if (found != null) log(2, "bildirim kutusu: x %${(found.left * 100).toInt()}–${(found.right * 100).toInt()}, " +
+            "y %${(found.top * 100).toInt()}–${(found.bottom * 100).toInt()}")
+        else log(2, "bildirim kutusu kalktı")
+    }
+
+    /** Kart izlemesini sıfırlar (durdurma, ayar kapandı, oyun değişti); TV'deki sohbet balonu kalkar. */
+    private fun resetCard() {
+        synchronized(cardGate) {
+            cardOn = false
+            cardBox = null
+        }
+        cardThread.execute {
+            val shown = synchronized(cardLock) {
+                cardWatch = MessageCardWatch()
+                lastChatLogged = null
+                chatShown.also { chatShown = false }
+            }
+            if (shown) server.sendChat(null, "", null, null, null)
+        }
+    }
+
+    /**
+     * Kartın çevirisini sohbet balonu olarak gönderir (Windows: SendChat): ilk satır gönderen adıysa ayrı gösterilir, kartın
+     * uygulama işareti resim olarak eklenir. Metin boşsa ya da kart ekranda değilse balon kalkar. Ek alan iş parçacığında.
+     */
+    private fun sendChat(text: String, lineHeight: Double?) {
+        val active = cardOn
+        var frame: PixelImage? = null
+        var wasShown = false
+        val chat = synchronized(cardLock) {
+            val made = if (active) cardWatch.chat(text) else null
+            frame = cardWatch.frame
+            wasShown = chatShown
+            chatShown = made != null
+            made
+        }
+        if (chat == null) {
+            // Kart izlenmiyorsa balon yalnız gösteriliyorsa kaldırılır.
+            if (active || wasShown) server.sendChat(null, "", null, null, null)
+            return
+        }
+        val mark = chat.badge
+        val image = frame
+        val badge = if (mark != null && image != null) server.publishImage(FramePng.encode(image, mark)) else null
+        val logged = synchronized(cardLock) {
+            if (chat.message == lastChatLogged) false else {
+                lastChatLogged = chat.message
+                true
+            }
+        }
+        if (logged) log(2, "bildirim balonu: ad ${chat.sender ?: "yok"}, ad satırı ${if (chat.senderLineFound) "var" else "bulunamadı"}, " +
+            "resim yok, işaret ${if (badge == null) "yok" else "var"}")
+        // Kişinin resmi henüz alınmıyor; sunucu ve sayfa yerini hazır tutuyor.
+        server.sendChat(chat.sender, chat.message, chat.box, chat.background, chat.foreground, lineHeight, avatar = null, badge = badge)
     }
 
     /**
@@ -1278,8 +1483,13 @@ object Engine : Native.SessionListener {
      * sözcükleri kesite oranla (0–1) döner; simge ve renk tanıma bunları kullanır.
      */
     private fun recognizeRegion(image: PixelImage): List<OcrLine> {
-        if (image.width < 16 || image.height < 16) return emptyList()
         val engine = regionRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { regionRecognizer = it }
+        return recognizeWith(engine, image)
+    }
+
+    /** Görüntüyü verilen ML Kit istemcisiyle okur (bloklar); satırlar ve sözcükleri görüntüye oranla (0–1). */
+    private fun recognizeWith(engine: TextRecognizer, image: PixelImage): List<OcrLine> {
+        if (image.width < 16 || image.height < 16) return emptyList()
         val bitmap = Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
         try {
             val result = Tasks.await(engine.process(InputImage.fromBitmap(bitmap, 0)), 5, TimeUnit.SECONDS)
@@ -1294,6 +1504,379 @@ object Engine : Native.SessionListener {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    // --- GTA 6 ---
+    // Windows 1.9.4 ve iOS (GTNative Engine.swift) ile aynı akış: oyun profili TV'ye bildirilir, sağ alttaki tuş ipuçları,
+    // duraklatma menüsü ve oyundaki telefon ayrı iş parçacıklarında okunup çevrilir. Altyazı okuması sahne yazılarını,
+    // telefonun ve menünün içindeki satırları atar.
+
+    private val FULL_FRAME = TextBox(0.0, 0.0, 1.0, 1.0)
+    /** Son paket eşleşmesinin paketi (oynanan oyunu anlamak için; ör. "gta-6"). */
+    @Volatile private var lastPackId: String? = null
+
+    /** Oynanan oyun GTA VI mı: PS5'in bildirdiği oyun, PS5'e göre seçilen paket ya da son paket eşleşmesi. */
+    private fun isGta6(): Boolean =
+        Gta6Rules.isGta6(runningGame, synchronized(packLock) { packs }?.detected, lastPackId)
+
+    private fun loadProfiles(app: Context) {
+        val files = runCatching {
+            (app.assets.list(GameProfiles.ASSET_DIRECTORY) ?: emptyArray()).map { name ->
+                name to app.assets.open("${GameProfiles.ASSET_DIRECTORY}/$name").use { it.readBytes() }
+            }
+        }.getOrElse { emptyList() }
+        GameProfiles.load(files)
+        log(2, "oyun profilleri: ${GameProfiles.builtin.joinToString { it.id }.ifEmpty { "yok" }}")
+    }
+
+    private fun seconds(): Double = SystemClock.elapsedRealtime() / 1000.0
+
+    /** Son karenin pikselleri; [maxHeight] verildiyse ve kare daha yüksekse oranı korunarak küçültülür. Kare yoksa null. */
+    private fun framePixels(maxHeight: Int = 0): PixelImage? = synchronized(frameLock) {
+        val source = frame ?: return null
+        val bitmap = if (maxHeight > 0 && source.height > maxHeight)
+            Bitmap.createScaledBitmap(source, max(1, source.width * maxHeight / source.height), maxHeight, true) else source
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val image = PixelImage(bitmap.width, bitmap.height, pixels)
+        if (bitmap !== source) bitmap.recycle()
+        image
+    }
+
+    // --- GTA 6 profili ve tuş ipuçları ---
+    // GTA 6 oynanırken profil ve sürekli okunan alanları TV'ye bildirilir (`profile` olayı; TV alan kutularını profile göre
+    // çizer). Sağ alttaki tuş ipuçları ("✕ Bin", cevap seçenekleri) 500 ms'de bir okunur, çevrilip `hints` olayıyla gider
+    // (yalnız İngilizceden Türkçeye: komutların hazır karşılıkları Türkçe).
+
+    private val hintThread = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-hints").apply { isDaemon = true } }
+    private val hintBusy = AtomicBoolean(false)
+    @Volatile private var hintReadAt = 0L
+    @Volatile private var profileCheckedAt = 0L
+    // Yalnız ipucu iş parçacığında.
+    private val hintGate = HintGate()
+    private val choiceCache = HashMap<String, String>()
+    private var hintRecognizer: TextRecognizer? = null
+
+    /** Profil olayı en çok 2 sn'de bir yeniden kurulur (aynısı sunucuda yeniden gönderilmez). */
+    private fun sendProfileIfChanged() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - profileCheckedAt < 2000) return
+        profileCheckedAt = now
+        val profile = if (isGta6()) GameProfiles.find("gta6") else null
+        if (profile == null) return server.sendProfile(null, emptyList())
+        val areas = settings.watchedAreas().map { area ->
+            // Hazır seçim profildeki kimliğiyle gelir; aynı seçim ikinci yuvada da varsa türü yine seçimden.
+            val id = ExtraAreaPreset.matching(area.region)?.profileAreaId ?: area.id
+            EventFrames.ProfileFrameArea(area.id, profile.areas.firstOrNull { it.id == id }?.kind ?: "", area.region)
+        }
+        server.sendProfile(profile.id, areas)
+    }
+
+    private fun offerHints() {
+        val current = settings
+        if (!current.gta6Hud || current.targetLanguage != "tr" || current.sourceLanguage != "en" || !isGta6()) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - hintReadAt < 500 || !hintBusy.compareAndSet(false, true)) return
+        hintReadAt = now
+        val crop = regionFrame.area(ButtonHints.area)
+        if (crop == null) {
+            hintBusy.set(false)
+            return
+        }
+        hintThread.execute {
+            try {
+                val engine = hintRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { hintRecognizer = it }
+                val reading = recognizeWith(engine, crop).map { TextLine(it.text, it.box) }
+                hintGate.offer(withChoicesTranslated(ButtonHints.find(reading)))?.let(::publishHints)
+            } catch (error: Throwable) {
+                // Okunamayan tur atlanır.
+            } finally {
+                hintBusy.set(false)
+            }
+        }
+    }
+
+    /**
+     * Cevap seçenekleri (İngilizcesi okunan ipuçları) çevrilir: önce paketten, yoksa motordan; oyundaki gibi büyük harfle
+     * yazılır. Motor çeviremezse o seçenek gösterilmez. İpucu iş parçacığında.
+     */
+    private fun withChoicesTranslated(hints: List<ButtonHint>): List<ButtonHint> {
+        if (hints.none { it.english != null }) return hints
+        val done = ArrayList<ButtonHint>()
+        for (hint in hints) {
+            val english = hint.english
+            if (english == null) {
+                done.add(hint)
+                continue
+            }
+            val translated = choiceCache[english] ?: run {
+                val sentence = Gta6Rules.choiceSentence(english)
+                regionPackLookup?.invoke(sentence)?.text ?: regionTranslator?.translate(sentence)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.also { log(2, "cevap seçeneği motora gitti: $english") }
+            }?.also { choiceCache[english] = it } ?: continue
+            done.add(hint.copy(text = Gta6Rules.choiceShown(translated)))
+        }
+        return done
+    }
+
+    private fun publishHints(hints: List<ButtonHint>) {
+        hintGate.published(hints)
+        server.sendHints(hints)
+        if (hints.isNotEmpty()) log(2, "tuş ipuçları: ${hints.joinToString { it.text }}")
+    }
+
+    /** Gösterilen ipuçları TV'den kalkar (durdurma, ayar kapandı). */
+    private fun clearHints() {
+        hintThread.execute { if (hintGate.shown.isNotEmpty()) publishHints(emptyList()) }
+    }
+
+    // --- GTA menüsü ---
+    // Duraklatma menüsü, harita kartları ve sekme çubuğu okunur (GtaMenuWatcher, 250 ms'de bir); çevirisi `menu` olayıyla
+    // TV'de menünün üstüne çizilir, menü kapanınca kalkar. Menü yazıları paketten, yoksa motordan çevrilir. Oynanan oyun
+    // bilinmiyorsa ya da GTA ise aranır.
+
+    private val menuLock = Any()
+    /** menuLock altında; ilk karede kurulur, oturum bitince atılır. */
+    private var menuWatcher: GtaMenuWatcher? = null
+    private var menuOfferedAt = 0L
+    private var menuRecognizer: TextRecognizer? = null
+
+    private fun offerMenu() {
+        if (!Gta6Rules.menuAllowed(runningGame) || regionTranslator == null) return
+        val now = SystemClock.elapsedRealtime()
+        val watcher = synchronized(menuLock) {
+            if (now - menuOfferedAt < 250) return
+            menuOfferedAt = now
+            menuWatcher ?: makeMenuWatcher().also { menuWatcher = it }
+        }
+        val image = framePixels() ?: return
+        watcher.feed(image)
+    }
+
+    private fun makeMenuWatcher(): GtaMenuWatcher {
+        val target = settings.targetLanguage
+        val watcher = GtaMenuWatcher(
+            reader = {
+                IconReader { image ->
+                    val engine = menuRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { menuRecognizer = it }
+                    recognizeWith(engine, image)
+                }
+            },
+            translator = {
+                regionTranslator?.let { translator -> MenuTranslator(1) { texts -> texts.map { text -> translator.translate(text) ?: text } } }
+            },
+            pack = { text -> regionPackLookup?.invoke(text)?.text },
+            send = { overlay -> server.sendMenu(overlay) },
+            clear = { server.clearMenu() },
+            publishImage = { png -> server.publishImage(png) })
+        watcher.culture = { java.util.Locale.forLanguageTag(target) }
+        watcher.note = { text -> log(2, text) }
+        return watcher
+    }
+
+    private fun resetMenu() {
+        val watcher = synchronized(menuLock) { menuWatcher.also { menuWatcher = null } }
+        watcher?.dispose()
+        server.clearMenu()
+    }
+
+    // --- GTA 6 telefonu ---
+    // Windows 1.9.4'teki gibi (AppController.GuardPhone / StepProfilePhoneAsync): telefon ekranı karede renginden bulunur
+    // (PhoneScreen, en çok 100 ms'de bir, 720 piksel yüksekliğe küçültülmüş karede), açık telefon PhoneSession'la okunur
+    // (300 ms'de bir), her parçası (başlık, mesaj, liste satırı) çevrilip telefonun yanında panel olarak TV'ye gider
+    // (`phone` olayı, TV 1.0.21+). Telefonun içindeki yazı altyazı sayılmaz. Yalnız İngilizce oyunda ve ayar açıkken.
+
+    private const val PHONE_FIND_HEIGHT = 720
+    private val PHONE_SECTION_HEADERS = setOf("suggested", "messages", "pinned", "recent", "contacts", "favorites", "favourites")
+    /** Telefon panelinin renkleri (Windows'takiyle aynı): ekran zemini, gelen ve giden balon, yazı. */
+    private const val PHONE_SCREEN_COLOR = "rgb(236, 236, 240)"
+    private const val PHONE_INCOMING_BUBBLE = "rgb(255, 255, 255)"
+    private const val PHONE_OUTGOING_BUBBLE = "rgb(206, 225, 250)"
+    private const val PHONE_INK = "rgb(28, 28, 32)"
+
+    private val phoneThread = Executors.newSingleThreadExecutor { r -> Thread(r, "gt-phone").apply { isDaemon = true } }
+    private val phoneBusy = AtomicBoolean(false)
+    @Volatile private var phoneGuardAt = 0L
+    // Aşağıdakiler yalnız telefon iş parçacığında kullanılır.
+    private var phoneSession: PhoneSession? = null
+    private var phoneRecognizer: TextRecognizer? = null
+    private val phoneMemory = PhoneMemory()
+    private val phoneCache = HashMap<String, String>()
+    private var phoneKept: TextBox? = null
+    private var phoneFoundAt = 0.0
+    private var phoneSeenAt = 0.0
+    private var phoneStepAt = 0.0
+    private var lastPhoneNote: String? = null
+    /** Eski TV uygulamasına (1.0.21'den önce) giden "ekranı çevir" çevirileri gösteriliyor mu. */
+    private var phoneScreenSent = false
+
+    private val phoneLock = Any()
+    // phoneLock altında.
+    /** Altyazı okumasından çıkarılan telefon bölgesi (açık telefon ya da yeni bulunmuş aday; çevresiyle). */
+    private var phoneExclusion: TextBox? = null
+    /** Telefonda son 30 sn'de görülen yazılar (harf ve rakamları) → görüldüğü an (sn). */
+    private val phoneTexts = HashMap<String, Double>()
+    /** GTA 6 telefonu açık mı (açıkken mesaj kartı aranmaz: telefondaki mesajlar kart sanılmasın). */
+    @Volatile private var phoneOpen = false
+    @Volatile private var phoneSkipLoggedAt = 0L
+
+    private fun offerPhone() {
+        val current = settings
+        val translator = regionTranslator ?: return
+        if (!current.gta6Phone || current.sourceLanguage != "en") return
+        // Bilinen başka bir oyunda telefon aranmaz (Windows'ta da yalnız GTA 6 profiliyle); oyun bilinmiyorsa aranır.
+        if (runningGame.isNotEmpty() && !isGta6()) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - phoneGuardAt < 100 || !phoneBusy.compareAndSet(false, true)) return
+        phoneGuardAt = now
+        phoneThread.execute {
+            try {
+                stepPhone(translator, current.gta6PhoneColumn)
+            } catch (error: Throwable) {
+                log(2, "telefon okunamadı: ${error.javaClass.simpleName}: ${error.message}")
+            } finally {
+                phoneBusy.set(false)
+            }
+        }
+    }
+
+    /** Telefon iş parçacığında: telefonu arar, açıksa okuyup paneli gönderir. */
+    private fun stepPhone(translator: TextTranslator, column: Boolean) {
+        val now = seconds()
+        val small = framePixels(PHONE_FIND_HEIGHT) ?: return
+        // Bir an bulunamayan telefon yerinde duruyorsa (açıkken ya da 3 sn içinde bulunmuşsa) tutulur.
+        var found = PhoneScreen.find(small)
+        val kept = phoneKept
+        if (found != null) {
+            phoneKept = found
+            phoneFoundAt = now
+        } else if (kept != null && (phoneSession?.isOpen == true || now - phoneFoundAt <= 3) && PhoneScreen.stillThere(small, kept)) {
+            found = kept
+        } else {
+            phoneKept = null
+        }
+        if (found != null) {
+            phoneSeenAt = now
+            synchronized(phoneLock) { phoneExclusion = Gta6Rules.grown(found, 0.03) }
+        } else if (now - phoneSeenAt > 1 && phoneSession?.isOpen != true) {
+            synchronized(phoneLock) { phoneExclusion = null }
+        }
+        // Telefon 300 ms'de bir okunur; aday yokken ve telefon kapalıyken okunacak bir şey yok.
+        if (now - phoneStepAt < 0.3 || (found == null && phoneSession?.isOpen != true)) return
+        phoneStepAt = now
+        val full = framePixels() ?: return
+        val session = phoneSession ?: PhoneSession(IconReader { image ->
+            val engine = phoneRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { phoneRecognizer = it }
+            recognizeWith(engine, image)
+        }).also { created ->
+            created.known = { text -> phoneCache.containsKey(text) || regionPackLookup?.invoke(text) != null }
+            phoneSession = created
+        }
+        val step = session.step(full, found)
+        val note = session.note
+        if (note != null && note != lastPhoneNote) log(2, note)
+        lastPhoneNote = note
+        if (step.change == PhoneChange.CLOSE) {
+            phoneOpen = false
+            server.sendPhone(null, emptyList())
+            if (phoneScreenSent) server.clearScreen()
+            phoneScreenSent = false
+            synchronized(phoneLock) { phoneExclusion = null }
+            log(2, "telefon kapandı")
+            return
+        }
+        val view = step.view
+        if (step.change != PhoneChange.SHOW || view == null) return
+        val s = view.screen
+        phoneOpen = true
+        synchronized(phoneLock) { phoneExclusion = Gta6Rules.grown(s, 0.02) }
+        // Mesajlar önce çevrilip hatırlanır: aynı ekrandaki kesik önizlemeler bunlardan tamamlanır.
+        for (message in view.pieces) {
+            if (message.kind == PhonePieceKind.INCOMING || message.kind == PhonePieceKind.OUTGOING)
+                phoneMemory.remember(message.text, translatePhone(translator, message.text))
+        }
+        val panel = ArrayList<EventFrames.PhonePanelPiece>()
+        val items = ArrayList<EventFrames.ScreenItem>()
+        for (piece in view.pieces) {
+            notePhoneText(piece.text)
+            piece.name?.let(::notePhoneText)
+            val background = if (piece.kind == PhonePieceKind.OUTGOING) PHONE_OUTGOING_BUBBLE else PHONE_INCOMING_BUBBLE
+            val translation = when {
+                piece.kind == PhonePieceKind.TITLE || piece.kind == PhonePieceKind.PLACE -> piece.text
+                piece.text.isEmpty() -> ""
+                PhonePieces.isNameList(piece.text) -> piece.text
+                piece.kind == PhonePieceKind.LIST_ROW && PhoneMemory.isCut(piece.text) ->
+                    phoneMemory.complete(piece.text) ?: (translatePhone(translator, PhoneMemory.visibleHead(piece.text), pack = false) + "…")
+                piece.kind == PhonePieceKind.SECTION ->
+                    if (piece.text.trim().lowercase(java.util.Locale.ROOT) in PHONE_SECTION_HEADERS) translatePhone(translator, piece.text) else piece.text
+                else -> translatePhone(translator, piece.text)
+            }
+            panel.add(EventFrames.PhonePanelPiece(piece.kind.raw.lowercase(java.util.Locale.ROOT), translation, piece.name, piece.box,
+                background, PHONE_INK))
+            if (piece.kind != PhonePieceKind.TITLE && piece.kind != PhonePieceKind.PLACE)
+                items.add(EventFrames.ScreenItem(piece.text, translation, piece.box, (piece.box.bottom - piece.box.top) / 2))
+        }
+        if (phoneCache.size > 300) phoneCache.clear()
+        // Eski TV uygulaması telefon panelini bilmez: ona çeviriler ekran çevirisi gibi yazıların yerinde gider.
+        if (server.tvAppVersions.any { !EventFrames.version(it, EventFrames.PHONE_TV_VERSION) }) {
+            server.sendScreen(items, 60000)
+            phoneScreenSent = true
+        }
+        server.sendPhone(s, panel, PHONE_SCREEN_COLOR, PHONE_INK, column)
+        log(2, "telefon: ${panel.size} parça")
+    }
+
+    /**
+     * Telefon yazısının çevirisi: önce önbellekten, sonra ([pack] ise) paketten, yoksa motordan. Kesik yazının çevirisi de
+     * kesik biter. Telefon iş parçacığında.
+     */
+    private fun translatePhone(translator: TextTranslator, text: String, pack: Boolean = true): String {
+        phoneCache[text]?.let { return it }
+        val packed = if (pack) regionPackLookup?.invoke(text)?.text else null
+        val translation = RegionWatcher.keepCut(text, packed ?: translator.translate(text)?.trim()?.takeIf { it.isNotEmpty() } ?: text)
+        phoneCache[text] = translation
+        return translation
+    }
+
+    /** Telefonda görülen yazı not edilir (8 harf ve rakamdan kısaysa sayılmaz). */
+    private fun notePhoneText(text: String) {
+        val key = Gta6Rules.phoneKey(text)
+        if (key.length < 8) return
+        val now = seconds()
+        synchronized(phoneLock) {
+            if (phoneTexts.size > 200) phoneTexts.clear()
+            phoneTexts[key] = now
+        }
+    }
+
+    /** Altyazı okumasından telefonun içine düşen ve son 30 sn'de telefonda görülen satırlar çıkarılır. */
+    private fun withoutPhone(lines: List<TextLine>): List<TextLine> {
+        if (lines.isEmpty()) return lines
+        val (area, texts) = synchronized(phoneLock) { phoneExclusion to HashMap(phoneTexts) }
+        val kept = Gta6Rules.withoutPhone(lines, area, texts, seconds())
+        // Telefon açıkken her okumada olur; günlük dolmasın diye en çok 5 sn'de bir yazılır.
+        val now = SystemClock.elapsedRealtime()
+        if (kept.size < lines.size && now - phoneSkipLoggedAt >= 5000) {
+            phoneSkipLoggedAt = now
+            log(3, "telefondaki satır altyazı sayılmadı")
+        }
+        return kept
+    }
+
+    /** Telefon izlemesini sıfırlar (oturum sonu, ayar kapandı); TV'deki panel kalkar. */
+    private fun resetPhone() {
+        synchronized(phoneLock) {
+            phoneExclusion = null
+            phoneTexts.clear()
+        }
+        phoneOpen = false
+        phoneThread.execute {
+            phoneSession?.reset()
+            phoneKept = null
+            if (phoneScreenSent) server.clearScreen()
+            phoneScreenSent = false
+        }
+        server.sendPhone(null, emptyList())
     }
 
     // --- Arayüz için yardımcılar ---

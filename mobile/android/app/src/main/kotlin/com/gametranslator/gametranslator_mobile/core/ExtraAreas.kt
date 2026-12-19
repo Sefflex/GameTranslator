@@ -26,6 +26,18 @@ enum class ExtraAreaPreset(val key: String, val region: TextBox) {
      */
     PHONE_MESSAGE("phone_message", TextBox(0.70, 0.78, 0.995, 0.99));
 
+    /**
+     * Hazır seçimin oyun profilindeki karşılığı (GTA 6 profilinin alan kimliği; Windows alanları profil kimliğiyle okur):
+     * TV mesaj kartı gelince "phone_message" kutusunu kaldırır, motor kartı bu kimlikten tanır.
+     */
+    val profileAreaId: String?
+        get() = when (this) {
+            BOTTOM_OBJECTIVE -> "objective"
+            HELP_BOX -> "help"
+            PHONE_MESSAGE -> "phone_message"
+            else -> null
+        }
+
     companion object {
         fun byKey(key: String?): ExtraAreaPreset? = entries.firstOrNull { it.key == key }
 

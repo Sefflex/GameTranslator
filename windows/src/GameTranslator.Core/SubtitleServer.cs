@@ -914,7 +914,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// </summary>
     public void SendSpeakerColors(IReadOnlyDictionary<string, string> colors)
     {
-        var json = new SortedDictionary<string, object> { ["colors"] = new SortedDictionary<string, string>(colors.ToDictionary(p => p.Key, p => p.Value)) };
+        var json = new SortedDictionary<string, object> { ["colors"] = new SortedDictionary<string, string>(colors.ToDictionary(p => p.Key, p => p.Value), StringComparer.Ordinal) };
         var frame = Frame("speakers", json);
         lock (gate)
         {

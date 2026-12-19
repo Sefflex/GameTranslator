@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import 'dart:io' show Platform;
 
 import 'dart:async';
 import 'dart:convert';
@@ -326,27 +325,61 @@ class _SettingsTabState extends State<SettingsTab> {
             ],
           ),
           GroupFooter(t('settings.pool.footer')),
-          // ---------------------------------------------------------------- GTA 6 özel ayarları (şimdilik iPhone)
-          if (Platform.isIOS) ...[
-            GroupHeader(t('settings.gta6.header')),
-            Group(
-              inset: 60,
-              children: [
-                Cell(
-                  key: const ValueKey('gta6-phone'),
-                  icon: CupertinoIcons.device_phone_portrait,
-                  iconColor: Tokens.accent,
-                  title: t('settings.gta6.phone'),
-                  subtitle: t('settings.gta6.phone.sub'),
-                  trailing: CupertinoSwitch(
-                    value: s.json['gta6Phone'] as bool? ?? true,
-                    activeTrackColor: Tokens.success,
-                    onChanged: (value) => change((s) => s.json['gta6Phone'] = value),
-                  ),
+          // ---------------------------------------------------------------- GTA 6 özel ayarları (iPhone ve Android)
+          GroupHeader(t('settings.gta6.header')),
+          Group(
+            inset: 60,
+            children: [
+              Cell(
+                key: const ValueKey('gta6-phone'),
+                icon: CupertinoIcons.device_phone_portrait,
+                iconColor: Tokens.accent,
+                title: t('settings.gta6.phone'),
+                subtitle: t('settings.gta6.phone.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.json['gta6Phone'] as bool? ?? true,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['gta6Phone'] = value),
                 ),
-              ],
-            ),
-          ],
+              ),
+              Cell(
+                key: const ValueKey('gta6-hud'),
+                icon: CupertinoIcons.game_controller,
+                iconColor: Tokens.accent,
+                title: t('settings.gta6.hud'),
+                subtitle: t('settings.gta6.hud.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.json['gta6Hud'] as bool? ?? true,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['gta6Hud'] = value),
+                ),
+              ),
+              Cell(
+                key: const ValueKey('gta6-message-card'),
+                icon: CupertinoIcons.chat_bubble_text,
+                iconColor: Tokens.accent,
+                title: t('settings.gta6.card'),
+                subtitle: t('settings.gta6.card.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.json['gta6MessageCard'] as bool? ?? true,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (value) => change((s) => s.json['gta6MessageCard'] = value),
+                ),
+              ),
+              Cell(
+                key: const ValueKey('gta6-phone-column'),
+                icon: CupertinoIcons.rectangle_split_3x1,
+                iconColor: Tokens.accent,
+                title: t('settings.gta6.phoneColumn'),
+                subtitle: t('settings.gta6.phoneColumn.sub'),
+                trailing: CupertinoSwitch(
+                  value: s.json['gta6PhoneColumn'] as bool? ?? false,
+                  activeTrackColor: Tokens.success,
+                  onChanged: (s.json['gta6Phone'] as bool? ?? true) ? (value) => change((s) => s.json['gta6PhoneColumn'] = value) : null,
+                ),
+              ),
+            ],
+          ),
         ],
         GroupHeader(t('settings.engine.header')),
         Group(

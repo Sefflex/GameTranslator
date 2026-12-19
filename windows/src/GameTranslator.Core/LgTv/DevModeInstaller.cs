@@ -298,7 +298,7 @@ public sealed class DevModeInstaller(IRemoteShell shell, TimeSpan? pollInterval 
     /// <summary>TV ya da kabuk yer kalmadığını mı söylüyor?</summary>
     public static bool IsStorageProblem(string text) => Regex.IsMatch(text,
         @"no space|not enough (free )?(space|storage)|insufficient (free )?(space|storage)|out of space|storage (is )?full|disk (is )?full|ENOSPC|lack of (space|storage)",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static DevModeException Failure(string detail, string evidence) =>
         new(IsStorageProblem(evidence) || IsStorageProblem(detail) ? DevModeError.NotEnoughSpace : DevModeError.InstallFailed, detail);

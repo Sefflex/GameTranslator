@@ -409,7 +409,14 @@ public final class Engine: @unchecked Sendable {
             pipeline = nil
             regionWatcher?.reset()
             regionWatcher = nil
-            phoneQueue.async { [weak self] in self?.phoneWatcher.reset() }
+            resetCard()
+            resetPhone()
+            hintQueue.async { [weak self] in
+                guard let self, !self.shownHints.isEmpty else { return }
+                self.publishHints([])
+            }
+            server.sendProfile(id: nil, areas: [])
+            resetMenu()
             resetAutoRegion()
             server.clearRegions()
             emitRegion(.clearAll)
@@ -563,6 +570,11 @@ public final class Engine: @unchecked Sendable {
             inner: { text in await prefixed.translate(text.replacingOccurrences(of: "\n", with: " ")) },
             looksMisread: misspelling.map { m in { m.looksMisread($0) } },
             phrasebook: turkishExtras ? { ShortPhrases.translate($0) } : nil)
+        // GTA 6'da konuşmacı adı Türkçede rolüyle yazılır (profilin ad → rol listesinden; Windows: Gta6.SpeakerNames).
+        continuation.speakerRole = { [weak self] label in
+            guard let self, self.settings.targetLanguage == "tr", self.settings.gta6SpeakerNames, self.isGta6() else { return nil }
+            return GameProfiles.find("gta6")?.speakerRole(label)
+        }
         let translator = ClosureTranslator { text in (try? await continuation.translate(text)) ?? nil }
 
         let built = SubtitlePipeline(translator: translator, sink: sink)
@@ -615,6 +627,8 @@ public final class Engine: @unchecked Sendable {
                 let match = PackTranslation.match(library, text)
                 return library.gameKnown ? match : gate.filter(text, match)
             }
+            // Pakette bulunan satır bilinen satırdır: ilk karede gönderilir.
+            built.knownLine = { [weak built] text in built?.packLookup?(text) != nil }
             built.onPackHit = { [weak self] source, match in
                 guard let self else { return }
                 self.lastPackSource = source
@@ -982,12 +996,19 @@ public final class Engine: @unchecked Sendable {
         case .read(let deep):
             do {
                 // Satırların yeri tüm kareye oranla; kumanda ipuçları altyazı değildir.
-                var found = try reader.readLines(crop, deep: deep).withoutButtonPrompts().placed(in: region).lines
+                var reading = try reader.readLines(crop, deep: deep).withoutButtonPrompts()
+                // GTA 6'da sahnedeki yazılar (tabela, plaka, dükkân adı) altyazı değildir (Windows: SceneText).
+                if settings.gta6SceneFilter, isGta6() { reading = SceneText.without(reading, in: region) }
+                var found = reading.placed(in: region).lines
                 // Otomatik algılamada alan sert bir kırpma değildir: şeritteki satırlar ve onlara bitişik satırlar
                 // altyazıdır; şerit henüz öğrenilmediyse ortadan belirgin biçimde uzak satırlar atılır.
                 if auto { found = band.map { SubtitleFinder.grow(found, band: $0) } ?? SubtitleFinder.withoutOffCenterLines(found) }
                 // Sürekli okunan ek alanların içine düşen satırlar (alttaki görev yazısı) altyazı değildir.
                 found = ExtraAreas.withoutWatchedAreas(found, settings.watchedAreas)
+                // Açık telefonun içindeki yazı (mesajlar, liste) altyazı değildir; panelde çevrilir.
+                if settings.gta6Phone { found = withoutPhone(found) }
+                // Açık GTA menüsünün içindeki satırlar altyazı değildir (menü ayrıca çevrilir).
+                if let menu = menuLock.withLock({ menuWatcher }) { found = found.filter { line in line.box.map { !menu.covers($0) } ?? true } }
                 // GTA VI'da altyazının hemen altındaki görev yazısı ("Drive the boat") ek alan açık olmasa da altyazı
                 // değildir; çevrilmeden atılır (yalnız GTA VI: başka oyunda o bölge altyazının parçası olabilir).
                 if isGta6() {
@@ -1117,6 +1138,8 @@ public final class Engine: @unchecked Sendable {
         init(_ engine: Engine) { self.engine = engine }
         func sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double?) {
             engine?.server.sendRegion(id: id, text: text, box: box, lineHeight: lineHeight)
+            // Telefon mesajı kartı TV'de ayrıca oyundaki gibi bir sohbet balonu olarak da gösterilir (Windows: RegionFanout).
+            if id == Engine.messageCardId { engine?.sendChat(text, lineHeight: lineHeight) }
             engine?.emitRegion(.show(id: id, text: text, box: box, lineHeight: lineHeight))
         }
         func clearRegions() {
@@ -1220,6 +1243,20 @@ public final class Engine: @unchecked Sendable {
         }
         watcher.translator = translate
         watcher.packLookup = regionPackLookup
+        // GTA 6 telefon mesajı kartı (Windows: UpdateRegionWatcher): arama kartı çevrilmez, kartın süsleri ve satır
+        // başındaki simge atılır (kalan satırlar sohbet balonu için saklanır); ilk satır aşağıdaysa kartın üstündeki şerit
+        // yeniden okunur; gönderen adı çevrilmez. Kart izlenmiyorsa (ayar kapalı ya da oyun GTA 6 değil) okuma olduğu gibi.
+        watcher.shapeReading = { [weak self] area, reading in
+            guard area.id == Engine.messageCardId, let self, self.cardActive else { return reading }
+            return self.cardLock.withLock { self.cardWatch.note(reading) }
+        }
+        watcher.retryStrip = { [weak self] area, reading in
+            guard area.id == Engine.messageCardId, self?.cardActive == true else { return nil }
+            return MessageCard.retryStrip(reading)
+        }
+        watcher.keepAsIs = { [weak self] area, paragraph in
+            area.id == Engine.messageCardId && self?.cardActive == true && MessageCard.keepsAsIs(paragraph)
+        }
         // Tuş simgelerinin kumandası: ayar Otomatik ise Xbox kaynağında Xbox, PS5'te PlayStation (Android 931fb33).
         watcher.setButtonLayout(ButtonLayout.parse(settings.buttonLayout), xboxSource: store.consoleKind == Store.kindXbox)
         if settings.sourceLanguage == "en" {
@@ -1233,55 +1270,531 @@ public final class Engine: @unchecked Sendable {
 
     /// Kare geldikçe çağrılır; tur vakti geldiyse ek alanlar arka planda okunur (hemen döner).
     private func offerRegions(_ image: CGImage) {
+        offerHints(image)
+        offerMenu(image)
+        sendProfileIfChanged()
         guard let watcher = regionWatcher else { return }
-        watcher.offer(FrameAreas(image: image), areas: settings.watchedAreas)
+        watcher.offer(FrameAreas(image: image), areas: offeredAreas(image))
+    }
+
+    // MARK: - GTA 6 telefon mesajı kartı
+    // Windows 1.9.4'teki gibi (AppController.OfferedAreas / SendChat): telefon kapalıyken sağ altta beliren mesaj kartı
+    // karede renginden aranır (MessageCardWatch); "phone_message" alanı kartın bulunduğu yerden okunur, kart yoksa o alan
+    // okunmaz. Kartın çevirisi TV'ye ayrıca oyundaki kartın yerinde, aynı renklerde bir sohbet balonu olarak gider
+    // (`chat` olayı); kartın uygulama işareti resim olarak eklenir. Ayar kapalıysa ya da oyun GTA 6 değilse alan sabit
+    // kutusundan düz okunur.
+
+    static let messageCardId = "phone_message"
+    /// Kartın arandığı karenin en büyük yüksekliği (kart ve işaret eşikleri 1080p karelere göre).
+    private static let cardFindHeight = 1080
+    private let cardQueue = DispatchQueue(label: "gt.card", qos: .utility)
+    private let cardLock = NSLock()
+    // cardLock altında.
+    private var cardWatch = MessageCardWatch()
+    private var lastChatLogged: String?
+    private var chatShown = false
+    // frameLock altında.
+    private var cardBusy = false
+    private var cardCheckedAt: TimeInterval = 0
+    /// Kartın son bulunduğu yer (nil: kart yok).
+    private var cardBox: TextBox?
+    /// Kart izleniyor mu (ayar açık, oyun GTA 6, "phone_message" alanı seçili).
+    private var cardOn = false
+    /// GTA 6 telefonu açık mı (açıkken kart aranmaz: telefondaki mesajlar kart sanılmasın).
+    private var phoneOpen = false
+
+    private var cardActive: Bool { frameLock.withLock { cardOn } }
+
+    /// Ek alan okuyucusuna verilecek alanlar: kart izleniyorsa "phone_message" alanının yeri kartın yeri olur, kart yoksa
+    /// o alan bu turda okunmaz.
+    private func offeredAreas(_ image: CGImage) -> [WatchedArea] {
+        let areas = settings.watchedAreas
+        guard let card = areas.first(where: { $0.id == Self.messageCardId }), settings.gta6MessageCard, isGta6() else {
+            if frameLock.withLock({ cardOn }) { resetCard() }
+            return areas
+        }
+        updateCard(image)
+        let box = frameLock.withLock { cardBox }
+        let others = areas.filter { $0.id != Self.messageCardId }
+        guard let box else { return others }
+        return others + [WatchedArea(id: card.id, name: card.name, region: box)]
+    }
+
+    /// Kart en çok 100 ms'de bir, kendi kuyruğunda aranır (önceki arama sürüyorsa kare atlanır). Renk, işaret ve arama
+    /// aynı kareden yapılır.
+    private func updateCard(_ image: CGImage) {
+        let now = Self.now()
+        let go = frameLock.withLock { () -> Bool in
+            cardOn = true
+            guard !cardBusy, now - cardCheckedAt >= 0.1 else { return false }
+            cardBusy = true
+            cardCheckedAt = now
+            return true
+        }
+        guard go else { return }
+        cardQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.frameLock.withLock { self.cardBusy = false } }
+            guard let pixels = Frames.scaled(image, maxHeight: Self.cardFindHeight) else { return }
+            let open = self.frameLock.withLock { self.phoneOpen }
+            let (previous, found): (TextBox?, TextBox?) = self.cardLock.withLock {
+                (self.cardWatch.card, self.cardWatch.update(pixels, nowMs: monotonicMilliseconds(), phoneOpen: open))
+            }
+            let kept = self.frameLock.withLock { () -> Bool in
+                guard self.cardOn else { return false }
+                self.cardBox = found
+                return true
+            }
+            guard kept, found != previous else { return }
+            if let shown = found {
+                self.log(2, "bildirim kutusu: x %\(Int(shown.left * 100))–\(Int(shown.right * 100)), y %\(Int(shown.top * 100))–\(Int(shown.bottom * 100))")
+            } else {
+                self.log(2, "bildirim kutusu kalktı")
+            }
+        }
+    }
+
+    /// Kart izlemesini sıfırlar (durdurma, ayar kapandı, oyun değişti); TV'deki sohbet balonu kalkar.
+    private func resetCard() {
+        frameLock.withLock {
+            cardOn = false
+            cardBox = nil
+        }
+        cardQueue.async { [weak self] in
+            guard let self else { return }
+            let shown: Bool = self.cardLock.withLock {
+                self.cardWatch = MessageCardWatch()
+                self.lastChatLogged = nil
+                defer { self.chatShown = false }
+                return self.chatShown
+            }
+            if shown { self.server.sendChat(sender: nil, text: "", box: nil, background: nil, foreground: nil) }
+        }
+    }
+
+    /// Kartın çevirisini sohbet balonu olarak gönderir (Windows: SendChat): ilk satır gönderen adıysa ayrı gösterilir, kartın
+    /// uygulama işareti resim olarak eklenir. Metin boşsa ya da kart ekranda değilse balon kalkar. Ek alan kuyruğunda.
+    fileprivate func sendChat(_ text: String, lineHeight: Double?) {
+        let active = cardActive
+        let (chat, frame, wasShown): (MessageCard.Chat?, PixelImage?, Bool) = cardLock.withLock {
+            let chat = active ? cardWatch.chat(text) : nil
+            defer { chatShown = chat != nil }
+            return (chat, cardWatch.frame, chatShown)
+        }
+        guard let chat else {
+            // Kart izlenmiyorsa balon yalnız gösteriliyorsa kaldırılır.
+            if active || wasShown { server.sendChat(sender: nil, text: "", box: nil, background: nil, foreground: nil) }
+            return
+        }
+        var badge: String?
+        if let mark = chat.badge, let frame { badge = server.publishImage(FramePng.encode(frame, mark)) }
+        let logged: Bool = cardLock.withLock {
+            guard chat.message != lastChatLogged else { return false }
+            lastChatLogged = chat.message
+            return true
+        }
+        if logged {
+            log(2, "bildirim balonu: ad \(chat.sender ?? "yok"), ad satırı \(chat.senderLineFound ? "var" : "bulunamadı"), resim yok, " +
+                   "işaret \(badge == nil ? "yok" : "var")")
+        }
+        // Kişinin resmi henüz alınmıyor; sunucu ve sayfa yerini hazır tutuyor.
+        server.sendChat(sender: chat.sender, text: chat.message, box: chat.box, background: chat.background, foreground: chat.foreground,
+                        lineHeight: lineHeight, avatar: nil, badge: badge)
+    }
+
+    // MARK: - GTA 6 profili ve tuş ipuçları
+    // Windows'taki gibi: GTA 6 oynanırken profil ve sürekli okunan alanları TV'ye bildirilir (`profile` olayı; TV alan
+    // kutularını profile göre çizer). Sağ alttaki tuş ipuçları ("✕ Bin", cevap seçenekleri) 500 ms'de bir okunur,
+    // çevrilip `hints` olayıyla gider (yalnız Türkçede: komutların hazır karşılıkları Türkçe).
+
+    private let hintQueue = DispatchQueue(label: "gt.hints", qos: .utility)
+    // frameLock altında.
+    private var hintBusy = false
+    private var hintReadAt: TimeInterval = 0
+    private var profileCheckedAt: TimeInterval = 0
+    // Yalnız ipucu kuyruğunda.
+    private var shownHints: [ButtonHint] = []
+    private var pendingHints: [ButtonHint]?
+    private var hintMisses = 0
+    private var choiceCache: [String: String] = [:]
+
+    /// Profil olayı en çok 2 sn'de bir yeniden kurulur (aynısı gönderilmez).
+    private func sendProfileIfChanged() {
+        let now = Self.now()
+        let go = frameLock.withLock { () -> Bool in
+            guard now - profileCheckedAt >= 2 else { return false }
+            profileCheckedAt = now
+            return true
+        }
+        guard go else { return }
+        guard isGta6(), let profile = GameProfiles.find("gta6") else {
+            server.sendProfile(id: nil, areas: [])
+            return
+        }
+        let areas = settings.watchedAreas.map { area in
+            SubtitleFrames.ProfileFrameArea(id: area.id, kind: profile.areas.first { $0.id == area.id }?.kind ?? "", box: area.region)
+        }
+        server.sendProfile(id: profile.id, areas: areas)
+    }
+
+    private func offerHints(_ image: CGImage) {
+        let current = settings
+        guard current.gta6Hud, current.targetLanguage == "tr", current.sourceLanguage == "en", isGta6() else { return }
+        let now = Self.now()
+        let go = frameLock.withLock { () -> Bool in
+            guard !hintBusy, now - hintReadAt >= 0.5 else { return false }
+            hintBusy = true
+            hintReadAt = now
+            return true
+        }
+        guard go else { return }
+        hintQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.frameLock.withLock { self.hintBusy = false } }
+            guard let crop = Frames.crop(image, to: ButtonHints.area),
+                  let reading = try? VisionReader(language: "en").readLines(crop, deep: false) else { return }
+            let hints = self.withChoicesTranslated(ButtonHints.find(reading))
+            if hints.isEmpty {
+                self.pendingHints = nil
+                // İpuçları iki okumada üst üste bulunamazsa kalkar (tek kötü okuma onları silmesin).
+                self.hintMisses += 1
+                if !self.shownHints.isEmpty, self.hintMisses >= 2 { self.publishHints([]) }
+                return
+            }
+            self.hintMisses = 0
+            if ButtonHints.same(hints, self.shownHints) { return }
+            // Azalan ipucu listesi ancak iki okuma aynı gelirse gösterilir.
+            if hints.count < self.shownHints.count, self.pendingHints.map({ !ButtonHints.same(hints, $0) }) ?? true {
+                self.pendingHints = hints
+                return
+            }
+            self.publishHints(hints)
+        }
+    }
+
+    /// Cevap seçenekleri (İngilizcesi okunan ipuçları) çevrilir: önce paketten, yoksa motordan; oyundaki gibi büyük
+    /// harfle yazılır. Motor çeviremezse o seçenek gösterilmez.
+    private func withChoicesTranslated(_ hints: [ButtonHint]) -> [ButtonHint] {
+        guard hints.contains(where: { $0.english != nil }) else { return hints }
+        let turkish = Locale(identifier: "tr_TR")
+        var done: [ButtonHint] = []
+        for hint in hints {
+            guard let english = hint.english else {
+                done.append(hint)
+                continue
+            }
+            var translated = choiceCache[english]
+            if translated == nil {
+                // Seçenek oyunda büyük harfle yazılı; paket ve motor için cümle biçimine çevrilir.
+                let sentence = english.count <= 1 ? english : String(english.prefix(1)) + english.dropFirst().lowercased()
+                if let packed = regionPackLookup?(sentence)?.text {
+                    translated = packed
+                } else if let translator = regionTranslator,
+                          let result = Engine.blocking({ await translator.translate(sentence) })?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !result.isEmpty {
+                    log(2, "cevap seçeneği motora gitti: \(english)")
+                    translated = result
+                } else {
+                    continue
+                }
+                choiceCache[english] = translated
+            }
+            var shown = hint
+            shown.text = translated!.uppercased(with: turkish)
+            done.append(shown)
+        }
+        return done
+    }
+
+    private func publishHints(_ hints: [ButtonHint]) {
+        shownHints = hints
+        pendingHints = nil
+        server.sendHints(hints)
+        if !hints.isEmpty { log(2, "tuş ipuçları: \(hints.map(\.text).joined(separator: ", "))") }
+    }
+
+    // MARK: - GTA menüsü
+    // Windows'taki gibi: duraklatma menüsü, harita kartları ve sekme çubuğu okunur (GtaMenuWatcher, 250 ms'de bir);
+    // çevirisi `menu` olayıyla TV'de menünün üstüne çizilir, menü kapanınca kalkar. Menü yazıları paketten, yoksa
+    // motordan çevrilir. Oynanan oyun bilinmiyorsa ya da GTA ise aranır.
+
+    private let menuLock = NSLock()
+    /// menuLock altında; ilk karede kurulur, oturum bitince atılır.
+    private var menuWatcher: GtaMenuWatcher?
+    private var menuOfferedAt: TimeInterval = 0
+
+    private func menuAllowed() -> Bool {
+        let name = stateLock.withLock { runningGame }
+        return name.isEmpty || name.localizedCaseInsensitiveContains("Grand Theft Auto") || name.localizedCaseInsensitiveContains("GTA")
+    }
+
+    private func offerMenu(_ image: CGImage) {
+        guard menuAllowed(), regionTranslator != nil else { return }
+        let now = Self.now()
+        let watcher = menuLock.withLock { () -> GtaMenuWatcher? in
+            guard now - menuOfferedAt >= 0.25 else { return nil }
+            menuOfferedAt = now
+            if menuWatcher == nil { menuWatcher = makeMenuWatcher() }
+            return menuWatcher
+        }
+        guard let watcher, let frame = Frames.pixels(image, region: TextBox(left: 0, top: 0, right: 1, bottom: 1)) else { return }
+        watcher.feed(frame)
+    }
+
+    private func makeMenuWatcher() -> GtaMenuWatcher {
+        let language = settings.sourceLanguage
+        let target = settings.targetLanguage
+        let watcher = GtaMenuWatcher(
+            reader: { IconReader(recognize: { image in try VisionReader(language: language).ocrLines(image) }) },
+            translator: { [weak self] in
+                guard let translator = self?.regionTranslator else { return nil }
+                return MenuTranslator(batchSize: 1) { texts in
+                    texts.map { text in Engine.blocking({ await translator.translate(text) }) ?? text }
+                }
+            },
+            pack: { [weak self] text in self?.regionPackLookup?(text)?.text },
+            send: { [weak self] overlay in self?.server.sendMenu(SubtitleFrames.MenuFrame(overlay)) },
+            clear: { [weak self] in self?.server.clearMenu() },
+            publishImage: { [weak self] png in self?.server.publishImage(png) ?? "" })
+        watcher.culture = { Locale(identifier: target) }
+        watcher.note = { [weak self] text in self?.log(2, text) }
+        return watcher
+    }
+
+    private func resetMenu() {
+        let watcher = menuLock.withLock { () -> GtaMenuWatcher? in
+            defer { menuWatcher = nil }
+            return menuWatcher
+        }
+        watcher?.dispose()
+        server.clearMenu()
     }
 
     // MARK: - GTA 6 telefonu
-    // Telefonun sohbet ekranı kendiliğinden tanınır (çekirdeğin GamePhone/PhoneWatcher'ı): kare en çok 1,2 sn'de bir
-    // tümüyle okunur, sohbet iki okumada tutarlıysa her mesajın çevirisi TV'ye kendi balonunun yerinde gider ("ekranı
-    // çevir" ile aynı olay). Telefon kapanınca çeviriler kalkar. Yalnız İngilizce oyunda ve ayar açıkken çalışır.
+    // Windows 1.9.4'teki gibi (AppController.GuardPhone / StepProfilePhoneAsync): telefon ekranı karede renginden bulunur
+    // (PhoneScreen, en çok 100 ms'de bir), açık telefon PhoneSession'la okunur (300 ms'de bir), her parçası (başlık,
+    // mesaj, liste satırı) çevrilip telefonun yanında panel olarak TV'ye gider (`phone` olayı, TV 1.0.21+). Telefonun
+    // içindeki yazı altyazı sayılmaz. Yalnız İngilizce oyunda ve ayar açıkken çalışır.
 
     private let phoneQueue = DispatchQueue(label: "gt.phone", qos: .utility)
-    /// Yalnız telefon kuyruğunda kullanılır.
-    private let phoneWatcher = PhoneWatcher()
+    /// Telefon ekranının arandığı karenin en büyük yüksekliği (eşikler yüksekliğe göre ölçeklenir).
+    private static let phoneFindHeight = 720
+    private static let phoneSectionHeaders: Set<String> = ["suggested", "messages", "pinned", "recent", "contacts", "favorites", "favourites"]
+    /// Telefon panelinin renkleri (Windows'takiyle aynı): ekran zemini, gelen ve giden balon, yazı.
+    private static let phoneScreenColor = "rgb(236, 236, 240)"
+    private static let phoneIncomingBubble = "rgb(255, 255, 255)"
+    private static let phoneOutgoingBubble = "rgb(206, 225, 250)"
+    private static let phoneInk = "rgb(28, 28, 32)"
+
+    // Aşağıdakiler yalnız telefon kuyruğunda kullanılır.
+    private var phoneSession: PhoneSession?
+    private let phoneMemory = PhoneMemory()
     private var phoneCache: [String: String] = [:]
-    /// frameLock altında.
+    private var phoneKept: TextBox?
+    private var phoneFoundAt: TimeInterval = 0
+    private var phoneSeenAt: TimeInterval = 0
+    private var phoneStepAt: TimeInterval = 0
+    private var lastPhoneNote: String?
+    /// Eski TV uygulamasına (1.0.21'den önce) giden "ekranı çevir" çevirileri gösteriliyor mu.
+    private var phoneScreenSent = false
+
+    // frameLock altında.
     private var phoneBusy = false
-    private var phoneLastAt: TimeInterval = 0
+    private var phoneGuardAt: TimeInterval = 0
+    /// Altyazı okumasından çıkarılan telefon bölgesi (açık telefon ya da yeni bulunmuş aday; çevresiyle).
+    private var phoneExclusion: TextBox?
+    /// Telefonda son 30 sn'de görülen yazılar (harf ve rakamları) → görüldüğü an.
+    private var phoneTexts: [String: TimeInterval] = [:]
 
     private func offerPhone(_ image: CGImage) {
         let current = settings
         guard current.gta6Phone, current.sourceLanguage == "en", let translator = regionTranslator else { return }
         let now = Self.now()
         let go = frameLock.withLock { () -> Bool in
-            guard !phoneBusy, now - phoneLastAt >= 1.2 else { return false }
+            guard !phoneBusy, now - phoneGuardAt >= 0.1 else { return false }
             phoneBusy = true
-            phoneLastAt = now
+            phoneGuardAt = now
             return true
         }
         guard go else { return }
         phoneQueue.async { [weak self] in
             guard let self else { return }
             defer { self.frameLock.withLock { self.phoneBusy = false } }
-            guard let reading = try? VisionReader(language: "en").readLines(image, deep: false) else { return }
-            switch self.phoneWatcher.next(reading) {
-            case .none:
-                return
-            case .clear:
-                self.server.clearScreen()
-                self.log(2, "telefon kapandı")
-            case .show(let chat):
-                let items = chat.bubbles.filter { !$0.isPlace }.map { bubble -> ScreenTranslation.Item in
-                    let translated = self.phoneCache[bubble.text] ?? Engine.blocking { await translator.translate(bubble.text) } ?? bubble.text
-                    self.phoneCache[bubble.text] = translated
-                    return ScreenTranslation.Item(source: bubble.text, translation: translated, box: bubble.box, lineHeight: bubble.lineHeight)
-                }
-                if self.phoneCache.count > 300 { self.phoneCache.removeAll() }
-                self.server.sendScreen(items, durationMs: 60000)
-                self.log(2, "telefon: \(chat.contact), \(items.count) mesaj")
+            self.stepPhone(image, translator: translator, column: current.gta6PhoneColumn)
+        }
+    }
+
+    /// Telefon kuyruğunda: telefonu arar, açıksa okuyup paneli gönderir.
+    private func stepPhone(_ image: CGImage, translator: TextTranslating, column: Bool) {
+        let now = Self.now()
+        guard let small = Frames.scaled(image, maxHeight: Self.phoneFindHeight) else { return }
+        // Bir an bulunamayan telefon yerinde duruyorsa (açıkken ya da 3 sn içinde bulunmuşsa) tutulur.
+        var found = PhoneScreen.find(small)
+        if let seen = found {
+            phoneKept = seen
+            phoneFoundAt = now
+        } else if let kept = phoneKept, phoneSession?.isOpen == true || now - phoneFoundAt <= 3, PhoneScreen.stillThere(small, kept) {
+            found = kept
+        } else {
+            phoneKept = nil
+        }
+        if let phone = found {
+            phoneSeenAt = now
+            let area = TextBox(left: max(0, phone.left - 0.03), top: max(0, phone.top - 0.03), right: min(1, phone.right + 0.03), bottom: min(1, phone.bottom + 0.03))
+            frameLock.withLock { phoneExclusion = area }
+        } else if now - phoneSeenAt > 1, phoneSession?.isOpen != true {
+            frameLock.withLock { phoneExclusion = nil }
+        }
+        // Telefon 300 ms'de bir okunur; aday yokken ve telefon kapalıyken okunacak bir şey yok.
+        guard now - phoneStepAt >= 0.3, found != nil || phoneSession?.isOpen == true else { return }
+        phoneStepAt = now
+        guard let full = Frames.pixels(image, region: TextBox(left: 0, top: 0, right: 1, bottom: 1)) else { return }
+        let session = phoneSession ?? PhoneSession(reader: IconReader(recognize: { image in try VisionReader(language: "en").ocrLines(image) }))
+        if phoneSession == nil {
+            session.known = { [weak self] text in
+                guard let self else { return false }
+                return self.phoneCache[text] != nil || self.regionPackLookup?(text) != nil
+            }
+            phoneSession = session
+        }
+        let change: PhoneChange, view: PhoneView?
+        do {
+            (change, view) = try session.step(full, found: found)
+        } catch {
+            log(2, "telefon okunamadı: \(error)")
+            return
+        }
+        if let note = session.note, note != lastPhoneNote { log(2, note) }
+        lastPhoneNote = session.note
+        if change == .close {
+            frameLock.withLock { phoneOpen = false }
+            server.sendPhone(screen: nil, pieces: [])
+            if phoneScreenSent { server.clearScreen() }
+            phoneScreenSent = false
+            frameLock.withLock { phoneExclusion = nil }
+            log(2, "telefon kapandı")
+            return
+        }
+        guard change == .show, let view else { return }
+        let s = view.screen
+        frameLock.withLock {
+            phoneOpen = true
+            phoneExclusion = TextBox(left: max(0, s.left - 0.02), top: max(0, s.top - 0.02), right: min(1, s.right + 0.02), bottom: min(1, s.bottom + 0.02))
+        }
+        // Mesajlar önce çevrilip hatırlanır: aynı ekrandaki kesik önizlemeler bunlardan tamamlanır.
+        for message in view.pieces where message.kind == .incoming || message.kind == .outgoing {
+            phoneMemory.remember(message.text, translatePhone(translator, message.text))
+        }
+        var panel: [SubtitleFrames.PhonePanelPiece] = []
+        var items: [ScreenTranslation.Item] = []
+        for piece in view.pieces {
+            notePhoneText(piece.text)
+            if let name = piece.name { notePhoneText(name) }
+            let background = piece.kind == .outgoing ? Self.phoneOutgoingBubble : Self.phoneIncomingBubble
+            let translation: String
+            if piece.kind == .title || piece.kind == .place {
+                translation = piece.text
+            } else if piece.text.isEmpty {
+                translation = ""
+            } else if PhonePieces.isNameList(piece.text) {
+                translation = piece.text
+            } else if piece.kind == .listRow, PhoneMemory.isCut(piece.text) {
+                translation = phoneMemory.complete(piece.text) ?? translatePhone(translator, PhoneMemory.visibleHead(piece.text), pack: false) + "…"
+            } else if piece.kind == .section {
+                translation = Self.phoneSectionHeaders.contains(piece.text.trimmingCharacters(in: .whitespaces).lowercased())
+                    ? translatePhone(translator, piece.text) : piece.text
+            } else {
+                translation = translatePhone(translator, piece.text)
+            }
+            panel.append(SubtitleFrames.PhonePanelPiece(kind: piece.kind.rawValue.lowercased(), text: translation, name: piece.name, box: piece.box,
+                                                        background: background, foreground: Self.phoneInk))
+            if piece.kind != .title && piece.kind != .place {
+                items.append(ScreenTranslation.Item(source: piece.text, translation: translation, box: piece.box, lineHeight: (piece.box.bottom - piece.box.top) / 2))
             }
         }
+        if phoneCache.count > 300 { phoneCache.removeAll() }
+        // Eski TV uygulaması telefon panelini bilmez: ona çeviriler ekran çevirisi gibi yazıların yerinde gider.
+        if server.tvAppVersions.contains(where: { !SubtitleFrames.version($0, atLeast: SubtitleFrames.phoneTvVersion) }) {
+            server.sendScreen(items, durationMs: 60000)
+            phoneScreenSent = true
+        }
+        server.sendPhone(screen: s, pieces: panel, background: Self.phoneScreenColor, foreground: Self.phoneInk, column: column)
+        log(2, "telefon: \(panel.count) parça")
+    }
+
+    /// Telefon yazısının çevirisi: önce önbellekten, sonra (`pack` ise) paketten, yoksa motordan. Kesik yazının çevirisi
+    /// de kesik biter.
+    private func translatePhone(_ translator: TextTranslating, _ text: String, pack: Bool = true) -> String {
+        if let cached = phoneCache[text] { return cached }
+        var translation = text
+        if pack, let packed = regionPackLookup?(text)?.text {
+            translation = packed
+        } else if let translated = Engine.blocking({ await translator.translate(text) })?.trimmingCharacters(in: .whitespacesAndNewlines), !translated.isEmpty {
+            translation = translated
+        }
+        translation = RegionWatcher.keepCut(text, translation)
+        phoneCache[text] = translation
+        return translation
+    }
+
+    private static func phoneKey(_ text: String) -> String {
+        String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+    }
+
+    /// Telefonda görülen yazı not edilir (8 harf ve rakamdan kısaysa sayılmaz).
+    private func notePhoneText(_ text: String) {
+        let key = Self.phoneKey(text)
+        guard key.count >= 8 else { return }
+        let now = Self.now()
+        frameLock.withLock {
+            if phoneTexts.count > 200 { phoneTexts.removeAll() }
+            phoneTexts[key] = now
+        }
+    }
+
+    /// Altyazı okumasından telefonun içine düşen ve son 30 sn'de telefonda görülen satırlar çıkarılır (Windows:
+    /// WithoutPhoneCandidate, IsPhoneText). Konuşmacı adlı satır ("Lucia: …") altyazıdır; satır telefonun kenarından
+    /// biraz taşabilir.
+    private func withoutPhone(_ lines: [TextLine]) -> [TextLine] {
+        guard !lines.isEmpty else { return lines }
+        let now = Self.now()
+        let (area, texts) = frameLock.withLock { (phoneExclusion, phoneTexts) }
+        if area == nil && texts.isEmpty { return lines }
+        let kept = lines.filter { line in
+            let key = Self.phoneKey(line.text)
+            if key.count >= 8, texts.contains(where: { now - $0.value < 30 && ($0.key.contains(key) || key.contains($0.key)) }) { return false }
+            guard let c = area, let box = line.box, !Self.hasSpeakerLabel(line.text) else { return true }
+            let slack = (c.right - c.left) * 0.12
+            let cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2
+            return !(cx >= c.left && cx <= c.right && cy >= c.top && cy <= c.bottom && box.left >= c.left - slack && box.right <= c.right + slack)
+        }
+        if kept.count < lines.count { log(3, "telefondaki satır altyazı sayılmadı") }
+        return kept
+    }
+
+    private static func hasSpeakerLabel(_ text: String) -> Bool {
+        let line = text.drop(while: { $0.isWhitespace })
+        guard let colon = line.range(of: ": "), let first = line.first, first.isUppercase else { return false }
+        let label = line[line.startIndex..<colon.lowerBound]
+        guard (2...30).contains(label.utf16.count) else { return false }
+        return label.split(separator: " ").filter { $0 != "&" }.count <= 3 &&
+            label.allSatisfy { $0.isLetter || " -.'’&".contains($0) }
+    }
+
+    /// Telefon izlemesini sıfırlar (oturum sonu); TV'deki panel kalkar.
+    private func resetPhone() {
+        frameLock.withLock {
+            phoneExclusion = nil
+            phoneOpen = false
+            phoneTexts.removeAll()
+        }
+        phoneQueue.async { [weak self] in
+            guard let self else { return }
+            self.phoneSession?.reset()
+            self.phoneKept = nil
+            self.phoneScreenSent = false
+        }
+        server.sendPhone(screen: nil, pieces: [])
     }
 
     /// Eşzamansız çeviriyi GCD kuyruğunda bekler (ek alan turları ve çekirdeğin eşzamanlı çevirmen arayüzü için).

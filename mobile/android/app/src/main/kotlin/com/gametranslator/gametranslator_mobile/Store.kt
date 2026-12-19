@@ -86,6 +86,18 @@ data class Settings(
      * ya da "xbox" (Windows: UserSettings.ButtonLayout).
      */
     val buttonLayout: String = "auto",
+    /** GTA 6 telefonu: açık telefonun mesajları çevrilip TV'de telefonun yanında panel olarak gösterilir. */
+    val gta6Phone: Boolean = true,
+    /** Telefonun yanındaki panel ikinci bir telefon yerine çerçevesiz, saydam bir sütun olarak çizilir (Windows: Gta6Options.PhoneColumn). */
+    val gta6PhoneColumn: Boolean = false,
+    /**
+     * GTA 6 seçenekleri (Windows'taki Gta6Options; iOS Settings ile aynı anahtarlar): konuşmacı adı Türkçede rolüyle
+     * yazılır, tuş ipuçları çevrilir, sağ alttaki mesaj kartı balon olarak çevrilir, sahne yazıları altyazı sayılmaz.
+     */
+    val gta6SpeakerNames: Boolean = true,
+    val gta6Hud: Boolean = true,
+    val gta6MessageCard: Boolean = true,
+    val gta6SceneFilter: Boolean = true,
 ) {
     /** 1, 2 ya da 3 numaralı ek alanın bölgesi; boşsa null. */
     fun extraRegion(slot: Int): Region? = extraAreas.getOrNull(slot - 1)?.region
@@ -131,9 +143,17 @@ data class Settings(
         .withExtraRegion(3, Region.of(ExtraAreaPreset.PHONE_MESSAGE.region)).withExtraLive(3, true)
 
     /** Sürekli okunan ek alanlar (bölgesi olan ve açık yuvalar). */
-    fun watchedAreas(): List<WatchedArea> = (1..ExtraAreas.SLOTS).mapNotNull { slot ->
-        val region = extraRegion(slot)
-        if (!extraLive(slot) || region == null) null else WatchedArea("area$slot", "Alan $slot", region.toBox())
+    fun watchedAreas(): List<WatchedArea> {
+        val areas = mutableListOf<WatchedArea>()
+        for (slot in 1..ExtraAreas.SLOTS) {
+            val region = extraRegion(slot)
+            if (!extraLive(slot) || region == null) continue
+            val box = region.toBox()
+            // Hazır GTA 6 seçimi profildeki kimliğini alır (iki yuvada aynı seçim varsa yalnız ilki).
+            val profileId = ExtraAreaPreset.matching(box)?.profileAreaId?.takeIf { id -> areas.none { it.id == id } }
+            areas += WatchedArea(profileId ?: "area$slot", "Alan $slot", box)
+        }
+        return areas
     }
 
     /** Sözlük metni çözülmüş hâliyle; boş ya da bozuksa boş sözlük. */
@@ -160,6 +180,12 @@ data class Settings(
         .put("sharePool", sharePool)
         .put("autoRegion", autoRegion)
         .put("buttonLayout", buttonLayout)
+        .put("gta6Phone", gta6Phone)
+        .put("gta6PhoneColumn", gta6PhoneColumn)
+        .put("gta6SpeakerNames", gta6SpeakerNames)
+        .put("gta6Hud", gta6Hud)
+        .put("gta6MessageCard", gta6MessageCard)
+        .put("gta6SceneFilter", gta6SceneFilter)
         // Yuva: bölge, sürekli okuma ve (bölge hazır seçimse) seçimin adı; arayüz hazır seçimleri adıyla açıp kapatır.
         .put("extraAreas", JSONArray().also { list ->
             for (slot in 1..ExtraAreas.SLOTS) {
@@ -209,6 +235,12 @@ data class Settings(
                 // Kayıtlı ayarlarda alan yoksa kullanıcı bölgeyi elle seçmişti: bölgesi değişmesin.
                 autoRegion = json.optBoolean("autoRegion", false),
                 buttonLayout = com.gametranslator.gametranslator_mobile.core.ButtonLayout.parse(json.optString("buttonLayout", "auto")).key,
+                gta6Phone = json.optBoolean("gta6Phone", true),
+                gta6PhoneColumn = json.optBoolean("gta6PhoneColumn", false),
+                gta6SpeakerNames = json.optBoolean("gta6SpeakerNames", true),
+                gta6Hud = json.optBoolean("gta6Hud", true),
+                gta6MessageCard = json.optBoolean("gta6MessageCard", true),
+                gta6SceneFilter = json.optBoolean("gta6SceneFilter", true),
                 style = SubtitleStyle(
                     fontSize = s?.optInt("fontSize", d.fontSize) ?: d.fontSize,
                     bottomPercent = s?.optInt("bottomPercent", d.bottomPercent) ?: d.bottomPercent,

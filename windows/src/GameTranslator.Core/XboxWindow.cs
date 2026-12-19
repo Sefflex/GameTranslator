@@ -78,16 +78,16 @@ public static partial class XboxWindow
         return string.Join(' ', builder.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    [GeneratedRegex(@"\s[-–—]\s(?:[^-–—|]*\s[-–—]\s)?(?:Microsoft Edge|Google Chrome|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|Chromium)\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\s[-–—]\s(?:[^-–—|]*\s[-–—]\s)?(?:Microsoft Edge|Google Chrome|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|Chromium)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BrowserSuffix();
 
     [GeneratedRegex(@"^\(\d+\+?\)\s*")]
     private static partial Regex NotificationCount();
 
-    [GeneratedRegex(@"\s*(?:[-–—:]\s*)?(?:Xbox Cloud Gaming|Xbox Remote Play)(?:\s*\(Beta\))?(?:\s+on\s+Xbox\.com)?\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\s*(?:[-–—:]\s*)?(?:Xbox Cloud Gaming|Xbox Remote Play)(?:\s*\(Beta\))?(?:\s+on\s+Xbox\.com)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ServiceTail();
 
-    [GeneratedRegex(@"Xbox\.com\S*|Xbox Cloud Gaming|Xbox Remote Play|\(Beta\)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"Xbox\.com\S*|Xbox Cloud Gaming|Xbox Remote Play|\(Beta\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ServiceWords();
 
     [GeneratedRegex(@"^(?:xbox|xbox app|xbox pc|xbox cloud gaming(?: \(beta\))?|xbox remote play|cloud gaming|remote play|xcloud|play xbox|home|ana sayfa|new tab|yeni sekme|greenlight|xstreaming)(?: on xbox\.com)?$")]

@@ -63,6 +63,10 @@ class SubtitlePipeline(
      * bulunursa motora gidilmez ve paketteki metin olduğu gibi gösterilir (sözlük de uygulanmaz).
      */
     @Volatile var packLookup: ((String) -> PackMatch?)? = null
+    /** Bilinen satır (pakette bulunan): kararlı sayılmayı beklemeden ilk karede gönderilir (Windows: KnownLine). */
+    var knownLine: ((String) -> Boolean)?
+        get() = stabilizer.known
+        set(value) { stabilizer.known = value }
     /** Pakette bulunmayan, çeviri motoruna giden satır (ortak havuz için; çeviri iş parçacığında çağrılır). */
     @Volatile var onUnpacked: ((String) -> Unit)? = null
     /** Paketten gösterilen satır (kaynak, paket). */

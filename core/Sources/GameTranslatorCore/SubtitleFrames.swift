@@ -8,8 +8,10 @@ public indirect enum FrameValue: Equatable, Sendable {
     case string(String)
     case int(Int64)
     case bool(Bool)
-    /// 0–1 arasına kısılır, dört basamağa yuvarlanır.
+    /// 0–1 arasına kısılır, dört basamağa yuvarlanır (Windows'taki SubtitleServer.Round: decimal, banker's yuvarlama).
     case ratio(Double)
+    /// Olduğu gibi yazılan sayı (Windows'ta JSON'a double olarak giden değer: 0.925, 1, 1E-05); kısılmaz, yuvarlanmaz.
+    case number(Double)
     case array([FrameValue])
     case object([String: FrameValue])
 
@@ -25,6 +27,7 @@ public indirect enum FrameValue: Equatable, Sendable {
         case .int(let value): output += String(value)
         case .bool(let value): output += value ? "true" : "false"
         case .ratio(let value): output += Self.ratioText(value)
+        case .number(let value): output += Self.numberText(value)
         case .array(let items):
             output += "["
             for (index, item) in items.enumerated() {
@@ -45,16 +48,73 @@ public indirect enum FrameValue: Equatable, Sendable {
         }
     }
 
-    /// Dört basamağa yuvarlanır, sondaki sıfırlar atılır; String(format:) kullanılmaz (her platformda aynı çıktı).
+    /// Dört basamağa yuvarlanır, sondaki sıfırlar atılır. Windows'taki gibi önce 15 anlamlı basamaklı decimal'e çevrilir,
+    /// sonra yarımlar çifte yuvarlanır (0.12345 → 0.1234, 0.00005 → 0).
     static func ratioText(_ value: Double) -> String {
         let clamped = value.isNaN ? 0 : min(1, max(0, value))
-        let scaled = Int((clamped * 10000).rounded())
+        let scaled = Int(decimalScaled(clamped, digits: 4))
         if scaled >= 10000 { return "1" }
         if scaled <= 0 { return "0" }
         var digits = String(scaled)
         while digits.count < 4 { digits = "0" + digits }
         while digits.hasSuffix("0") { digits.removeLast() }
         return "0." + digits
+    }
+
+    /// C#'taki `Math.Round((decimal)value, digits)` × 10^digits: double 15 anlamlı basamaklı decimal'e çevrilir (C#'ın
+    /// double → decimal dönüşümü), sonra yarımlar çifte yuvarlanır (MidpointRounding.ToEven).
+    static func decimalScaled(_ value: Double, digits: Int) -> Int64 {
+        guard value != 0, value.isFinite else { return 0 }
+        // "%.14e": tam 15 anlamlı basamak ("1.23450000000000e-01").
+        let text = String(format: "%.14e", abs(value))
+        let parts = text.split(separator: "e")
+        guard parts.count == 2, let exponent = Int(parts[1]), let mantissa = Int64(parts[0].replacingOccurrences(of: ".", with: "")) else { return 0 }
+        let shift = exponent - 14 + digits
+        var result: Int64
+        if shift >= 0 {
+            result = mantissa
+            for _ in 0..<shift { result = result.multipliedReportingOverflow(by: 10).partialValue }
+        } else if -shift > 18 {
+            result = 0
+        } else {
+            var power: Int64 = 1
+            for _ in 0..<(-shift) { power *= 10 }
+            result = mantissa / power
+            let rest = mantissa % power, half = power / 2
+            if rest > half || (rest == half && result % 2 == 1) { result += 1 }
+        }
+        return value < 0 ? -result : result
+    }
+
+    /// C#'taki System.Text.Json'un double yazışı: en kısa geri dönüşlü basamaklar; 1E-05 ve 1E+17'den itibaren bilimsel
+    /// gösterim, tam sayıda ".0" yok ("1", "0.925", "-0").
+    static func numberText(_ value: Double) -> String {
+        guard value.isFinite else { return "0" }
+        let negative = value.sign == .minus
+        // Swift'in description'ı da en kısa geri dönüşlü basamakları verir ("0.0267", "1e-05", "1.0"); biçimi değiştirilir.
+        let description = "\(abs(value))"
+        let pieces = description.lowercased().split(separator: "e")
+        let exponent = pieces.count > 1 ? Int(pieces[1]) ?? 0 : 0
+        let mantissa = pieces[0].split(separator: ".", omittingEmptySubsequences: false)
+        let whole = String(mantissa[0]), fraction = mantissa.count > 1 ? String(mantissa[1]) : ""
+        var digits = Array(whole + fraction)
+        var scale = whole.count + exponent
+        while digits.first == "0" {
+            digits.removeFirst()
+            scale -= 1
+        }
+        while digits.last == "0" { digits.removeLast() }
+        let sign = negative ? "-" : ""
+        if digits.isEmpty { return sign + "0" }
+        if scale > 17 || scale < -3 {
+            let power = scale - 1
+            let magnitude = String(abs(power))
+            return sign + String(digits[0]) + (digits.count > 1 ? "." + String(digits[1...]) : "") + "E" + (power < 0 ? "-" : "+")
+                + (magnitude.count < 2 ? "0" + magnitude : magnitude)
+        }
+        if scale <= 0 { return sign + "0." + String(repeating: "0", count: -scale) + String(digits) }
+        if scale >= digits.count { return sign + String(digits) + String(repeating: "0", count: scale - digits.count) }
+        return sign + String(digits[..<scale]) + "." + String(digits[scale...])
     }
 
     static func quote(_ text: String, into output: inout String) {
@@ -69,15 +129,30 @@ public indirect enum FrameValue: Equatable, Sendable {
             case "\u{08}": output += "\\b"
             case "\u{0C}": output += "\\f"
             default:
-                if scalar.value < 0x20 {
-                    let hex = String(scalar.value, radix: 16)
-                    output += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+                if escaped(scalar) {
+                    // BMP dışındaki karakter (emoji) iki UTF-16 yarısıyla yazılır: "\uD83D\uDE00".
+                    for unit in String(scalar).utf16 {
+                        let hex = String(unit, radix: 16, uppercase: true)
+                        output += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+                    }
                 } else {
                     output.unicodeScalars.append(scalar)
                 }
             }
         }
         output += "\""
+    }
+
+    /// Windows'taki System.Text.Json (UnsafeRelaxedJsonEscaping) "\u" ile yazdığı karakterler: denetim karakterleri,
+    /// boşluk dışındaki aralıklar ve satır / paragraf ayırıcıları, özel kullanım ve tanımsız karakterler, BOM ve BMP dışı
+    /// karakterler. Türkçe ve Arapça harfler olduğu gibi gider.
+    private static func escaped(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.value < 0x20 || scalar.value > 0xFFFF || scalar.value == 0xFEFF { return true }
+        switch scalar.properties.generalCategory {
+        case .control, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned, .surrogate: return true
+        case .spaceSeparator: return scalar.value != 0x20
+        default: return false
+        }
     }
 }
 
@@ -126,11 +201,13 @@ public enum SubtitleFrames {
 
     /// `style` olayının gövdesi (Windows'taki StyleJson ile aynı alanlar). Örtmede çevirinin kendi zemini kapatılır (yalnız
     /// örtü kalır), önceki satır da üstüne yığılmaz. `fontUrl`: fontun sunucudaki adresi (yoksa ""; yalnız font seçiliyse yazılır).
-    public static func styleJSON(_ style: SubtitleStyle, fontUrl: String? = nil) -> [String: FrameValue] {
+    /// `arabicFontUrl`: Arapça altyazının gömülü fontunun adresi (seçilen font Arap harflerini içermeyebilir; yoksa "").
+    public static func styleJSON(_ style: SubtitleStyle, fontUrl: String? = nil, arabicFontUrl: String? = nil) -> [String: FrameValue] {
         let cover = style.placement == .cover
         let palette = style.speakerColor ? SpeakerColors.palette(style.textColor) : []
         let family = SubtitleFonts.family(style.font)
         return [
+            "arabicFontUrl": .string(arabicFontUrl ?? ""),
             "background": .int(Int64(cover ? 0 : min(100, max(0, style.background)))),
             "bold": .bool(style.bold),
             "bottomPercent": .int(Int64(style.bottomPercent)),
@@ -152,8 +229,8 @@ public enum SubtitleFrames {
         ]
     }
 
-    public static func style(_ style: SubtitleStyle, fontUrl: String? = nil) -> String {
-        frame("style", styleJSON(style, fontUrl: fontUrl))
+    public static func style(_ style: SubtitleStyle, fontUrl: String? = nil, arabicFontUrl: String? = nil) -> String {
+        frame("style", styleJSON(style, fontUrl: fontUrl, arabicFontUrl: arabicFontUrl))
     }
 
     /// Sürekli okunan ek alanın çevirisi: alanın kimliği (`id`), çeviri (`text`; boşsa kutu kalkar), yazının karedeki yeri
@@ -180,6 +257,74 @@ public enum SubtitleFrames {
         }
         return frame("screen", ["duration": .int(Int64(durationMs)), "items": .array(list)])
     }
+
+    /// Telefon panelinin bir parçası (başlık, bölüm, liste satırı, gelen ya da giden mesaj): türü, çevirisi, gönderen,
+    /// telefondaki yeri, zemin ve yazı rengi, gönderenin resmi (görüntü adresi; yoksa boş).
+    public struct PhonePanelPiece: Equatable, Sendable {
+        public var kind: String
+        public var text: String
+        public var name: String?
+        public var box: TextBox
+        public var background: String
+        public var foreground: String
+        public var avatar: String?
+
+        public init(kind: String, text: String, name: String? = nil, box: TextBox, background: String, foreground: String, avatar: String? = nil) {
+            self.kind = kind
+            self.text = text
+            self.name = name
+            self.box = box
+            self.background = background
+            self.foreground = foreground
+            self.avatar = avatar
+        }
+    }
+
+    /// `phone` olayı (TV 1.0.21+; Windows'taki SendPhone ile aynı alanlar): telefon ekranının yeri (`screen`), panelin
+    /// açılacağı yan (telefon sağdaysa sol), ekranın zemin ve yazı rengi, `style: "column"` (panel ekranın kenarında tam
+    /// boy sütun) ve parçalar. `screen` nil ise panel kalkar.
+    public static func phone(screen: TextBox?, pieces: [PhonePanelPiece], background: String? = nil, foreground: String? = nil,
+                             column: Bool = false) -> String {
+        var json: [String: FrameValue] = [:]
+        if let screen {
+            json["screen"] = box(screen)
+            json["side"] = .string(screen.left + screen.right > 1 ? "left" : "right")
+            if let background { json["bg"] = .string(background) }
+            if let foreground { json["fg"] = .string(foreground) }
+            if column { json["style"] = .string("column") }
+            json["pieces"] = .array(pieces.map { piece in
+                .object(["kind": .string(piece.kind), "text": .string(piece.text), "name": .string(piece.name ?? ""), "box": box(piece.box),
+                         "bg": .string(piece.background), "fg": .string(piece.foreground), "avatar": .string(piece.avatar ?? "")])
+            })
+        }
+        return frame("phone", json)
+    }
+
+    /// TV uygulamasının sürümü (`/events?app=1.0.33`; eski sürümler göndermez: nil).
+    public static func appVersion(fromTarget target: String) -> String? {
+        guard let query = target.split(separator: "?", maxSplits: 1).dropFirst().first else { return nil }
+        for pair in query.split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1)
+            if parts.count == 2, parts[0] == "app" { return String(parts[1]).removingPercentEncoding ?? String(parts[1]) }
+        }
+        return nil
+    }
+
+    /// Sürüm `minimum`a eşit ya da yeni mi ("1.0.33" ≥ "1.0.21"); okunamayan ya da eksik sürüm eski sayılır.
+    public static func version(_ version: String?, atLeast minimum: [Int]) -> Bool {
+        guard let version else { return false }
+        let parts = version.split(separator: ".").map { Int($0) }
+        guard parts.count >= 2, !parts.contains(where: { $0 == nil }) else { return false }
+        let numbers = parts.compactMap { $0 }
+        for i in 0..<max(numbers.count, minimum.count) {
+            let a = i < numbers.count ? numbers[i] : 0, b = i < minimum.count ? minimum[i] : 0
+            if a != b { return a > b }
+        }
+        return true
+    }
+
+    /// Telefon panelini (`phone` olayı) çizen ilk TV uygulaması sürümü.
+    public static let phoneTvVersion = [1, 0, 21]
 
     public static func speech(url: String, durationMs: Int) -> String {
         frame("speech", ["duration": .int(Int64(durationMs)), "url": .string(url)])

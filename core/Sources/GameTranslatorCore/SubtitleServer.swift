@@ -10,7 +10,8 @@ import Foundation
 import Network
 
 /// TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu (Windows'taki SubtitleServer.cs ile aynı protokol).
-/// `GET /events` akışında `subtitle`, `clear`, `style`, `region`, `screen`, `speech` ve `ping` olaylarını yayınlar;
+/// `GET /events` akışında `subtitle`, `clear`, `style`, `region`, `screen`, `speech`, `phone`, `chat`, `menu`, `hints`,
+/// `speakers`, `profile` ve `ping` olaylarını yayınlar;
 /// `GET /hello` ile TV bilgisayarı ağda tanır, `GET /font/<sha1>.ttf` altyazı fontunu verir.
 public final class SubtitleServer: @unchecked Sendable {
     public enum ServerError: Error { case failedToStart(String) }
@@ -22,6 +23,8 @@ public final class SubtitleServer: @unchecked Sendable {
     private var clients: [ObjectIdentifier: NWConnection] = [:]
     /// OBS katmanı gibi TV olmayan izleyiciler: olayları alır ama "TV bağlı" sayısına katılmaz.
     private var viewers: Set<ObjectIdentifier> = []
+    /// TV uygulamalarının bildirdiği sürüm (`/events?app=`; eski uygulamalar bildirmez: nil).
+    private var appVersions: [ObjectIdentifier: String?] = [:]
     private var lastStyle: SubtitleStyle?
     /// OBS katmanı ve ikinci ekran gibi izleyicilerin görünümü (ayrı ayar yoksa TV'ninkiyle aynı).
     private var lastViewerStyle: SubtitleStyle?
@@ -40,6 +43,18 @@ public final class SubtitleServer: @unchecked Sendable {
     private let obsSource = StableCover()
     private var activeValue = false
     private var sendsToTvValue = true
+    /// Son gönderilen profil, ipucu ve konuşmacı rengi çerçeveleri: aynısı yeniden gönderilmez; profil ve renkler yeni
+    /// bağlanan ekrana da gider.
+    private var lastProfile: String?
+    private var lastHints: String?
+    private var lastSpeakers: String?
+    /// Son gönderilen menü çerçevesi (nil: menü kapalı); yeni bağlanan TV'ye de gönderilir.
+    private var lastMenu: String?
+    /// Menü yazılırken gelen son menü (bağlantı başına); eski menüler kuyrukta birikmez.
+    private var pendingMenus: [ObjectIdentifier: String] = [:]
+    private var menuWriting: Set<ObjectIdentifier> = []
+    /// Menü görüntüleri (`publishImage`), eklenme sırasıyla; en çok 400 tutulur.
+    private var imagePaths: [String] = []
 
     public var onClientsChanged: ((Int) -> Void)?
 
@@ -124,6 +139,9 @@ public final class SubtitleServer: @unchecked Sendable {
             clients.values.forEach { $0.cancel() }
             clients.removeAll()
             viewers.removeAll()
+            appVersions.removeAll()
+            pendingMenus.removeAll()
+            menuWriting.removeAll()
             activeValue = false
         }
     }
@@ -153,6 +171,18 @@ public final class SubtitleServer: @unchecked Sendable {
     /// "Ekranı çevir" sonuçları (bkz. `SubtitleFrames.screen`). TV öncekinin yerine bunları koyar.
     public func sendScreen(_ items: [ScreenTranslation.Item], durationMs: Int) {
         broadcast(SubtitleFrames.screen(items, durationMs: durationMs), subtitle: true)
+    }
+
+    /// Bağlı TV uygulamalarının sürümleri (bildirmeyen eski uygulama: nil; OBS ve ikinci ekran sayılmaz).
+    public var tvAppVersions: [String?] {
+        queue.sync { Array(appVersions.values) }
+    }
+
+    /// Telefon paneli (`phone` olayı; bkz. `SubtitleFrames.phone`). `screen` nil ise panel kalkar.
+    public func sendPhone(screen: TextBox?, pieces: [SubtitleFrames.PhonePanelPiece], background: String? = nil, foreground: String? = nil,
+                          column: Bool = false) {
+        broadcast(SubtitleFrames.phone(screen: screen, pieces: pieces, background: background, foreground: foreground, column: column),
+                  subtitle: true)
     }
 
     /// TV'deki "ekranı çevir" çevirilerini kaldırır (altyazıya dokunmaz).
@@ -209,11 +239,120 @@ public final class SubtitleServer: @unchecked Sendable {
         queue.async { self.fontPaths.removeAll() }
     }
 
+    // MARK: - GTA 6 ve oyun profili olayları
+
+    /// Telefon bildirimi balonu (`chat` olayı; bkz. `SubtitleFrames.chat`). Boş metin balonu kaldırır.
+    public func sendChat(sender: String?, text: String, box: TextBox?, background: String?, foreground: String?,
+                         lineHeight: Double? = nil, avatar: String? = nil, badge: String? = nil) {
+        broadcast(SubtitleFrames.chat(sender: sender, text: text, box: box, background: background, foreground: foreground,
+                                      lineHeight: lineHeight, avatar: avatar, badge: badge), subtitle: true)
+    }
+
+    /// Tuş ipuçlarının çevirileri (`hints` olayı). Aynı ipuçları yeniden gönderilmez.
+    public func sendHints(_ hints: [ButtonHint]) {
+        let frame = SubtitleFrames.hints(hints)
+        queue.async {
+            guard frame != self.lastHints else { return }
+            self.lastHints = frame
+            self.sendFrames(tv: frame, viewer: frame, subtitle: false)
+        }
+    }
+
+    /// Konuşmacıların oyundaki renkleri (`speakers` olayı: ad → "rgb(…)"). Değişmediyse gönderilmez; yeni bağlanan
+    /// ekrana da gönderilir.
+    public func sendSpeakerColors(_ colors: [String: String]) {
+        let frame = SubtitleFrames.speakers(colors)
+        queue.async {
+            guard frame != self.lastSpeakers else { return }
+            self.lastSpeakers = frame
+            self.sendFrames(tv: frame, viewer: frame, subtitle: false)
+        }
+    }
+
+    /// Etkin oyun profili (`profile` olayı): kimliği (nil: profil yok) ve alanları. Değişmediyse gönderilmez; yeni
+    /// bağlanan ekrana da gönderilir.
+    public func sendProfile(id: String?, areas: [SubtitleFrames.ProfileFrameArea]) {
+        let frame = SubtitleFrames.profile(id: id, areas: areas)
+        queue.async {
+            guard frame != self.lastProfile else { return }
+            self.lastProfile = frame
+            self.sendFrames(tv: frame, viewer: frame, subtitle: false)
+        }
+    }
+
+    /// Oyun menüsünün çevirisi (`menu` olayı) yalnız TV'lere gider. Menü sık değişir: her TV'ye sırayla yazılır, yazma
+    /// sürerken gelenlerden yalnız sonuncusu gönderilir (eski menüler kuyrukta birikmez).
+    public func sendMenu(_ menu: SubtitleFrames.MenuFrame) {
+        let frame = SubtitleFrames.menu(menu)
+        queue.async {
+            self.lastMenu = frame
+            self.sendMenuFrame(frame)
+        }
+    }
+
+    /// TV'deki menü çevirisini kaldırır.
+    public func clearMenu() {
+        queue.async {
+            self.lastMenu = nil
+            self.sendMenuFrame(SubtitleFrames.menuClear)
+        }
+    }
+
+    /// Menü görüntüsünü (PNG) `/menu/<özet>.png` adresinden verir ve adresi döner. Adres içerikten türer: aynı görüntü
+    /// aynı adreste kalır, TV önbellekten alır. Son 400 görüntü tutulur.
+    @discardableResult
+    public func publishImage(_ png: Data) -> String {
+        let path = SubtitleFrames.menuImagePath(png)
+        queue.async {
+            guard self.files[path] == nil else { return }
+            self.files[path] = (png, "image/png")
+            self.imagePaths.append(path)
+            while self.imagePaths.count > 400 { self.files[self.imagePaths.removeFirst()] = nil }
+        }
+        return path
+    }
+
+    /// Kuyrukta çağrılır.
+    private func sendMenuFrame(_ frame: String) {
+        guard sendsToTvValue else { return }
+        for (id, connection) in clients where !viewers.contains(id) { queueMenu(frame, to: connection, id: id) }
+    }
+
+    /// Çerçeveyi bekleyen menü yapar; bağlantıya yazan yoksa yazmayı başlatır (kuyrukta).
+    private func queueMenu(_ frame: String, to connection: NWConnection, id: ObjectIdentifier) {
+        pendingMenus[id] = frame
+        guard !menuWriting.contains(id) else { return }
+        menuWriting.insert(id)
+        pumpMenu(connection, id: id)
+    }
+
+    /// Bekleyen menü kalmayana dek yazar. Yazma hatası alan bağlantı kopmuş sayılır.
+    private func pumpMenu(_ connection: NWConnection, id: ObjectIdentifier) {
+        guard let frame = pendingMenus.removeValue(forKey: id), clients[id] != nil else {
+            menuWriting.remove(id)
+            return
+        }
+        connection.send(content: Data(frame.utf8), completion: .contentProcessed { [weak self] error in
+            guard let self else { return }
+            if error != nil {
+                self.menuWriting.remove(id)
+                self.pendingMenus.removeValue(forKey: id)
+                connection.cancel()
+                self.viewers.remove(id)
+                self.appVersions.removeValue(forKey: id)
+                if self.clients.removeValue(forKey: id) != nil { self.notifyClientsChanged() }
+                return
+            }
+            self.pumpMenu(connection, id: id)
+        })
+    }
+
     // MARK: - Fontlar (kuyrukta çağrılır)
 
     private func styleFrame(_ style: SubtitleStyle) -> String {
         let family = SubtitleFonts.family(style.font)
-        return SubtitleFrames.style(style, fontUrl: family.flatMap { fontPath($0) })
+        // Arapça altyazı için gömülü font (seçilen font Arap harflerini içermeyebilir).
+        return SubtitleFrames.style(style, fontUrl: family.flatMap { fontPath($0) }, arabicFontUrl: fontPath(SubtitleFonts.arabicFamily))
     }
 
     /// Font dosyası sunucudaki adrese konur (adres dosyanın içeriğinden türer; aynı font için aynı kalır).
@@ -263,7 +402,7 @@ public final class SubtitleServer: @unchecked Sendable {
         if method == "OPTIONS" {
             respondAndClose(connection, status: "204 No Content")
         } else if method == "GET" && path == "/events" {
-            openStream(connection, viewer: target.contains("viewer=obs"))
+            openStream(connection, viewer: target.contains("viewer=obs"), appVersion: SubtitleFrames.appVersion(fromTarget: target))
         } else if method == "GET" && path == "/obs" {
             respondAndClose(connection, status: "200 OK", data: Self.obsOverlay, type: "text/html; charset=utf-8")
         } else if method == "GET" && path == "/hello" {
@@ -288,7 +427,7 @@ public final class SubtitleServer: @unchecked Sendable {
         connection.send(content: Data(head.utf8) + data, completion: .contentProcessed { _ in connection.cancel() })
     }
 
-    private func openStream(_ connection: NWConnection, viewer: Bool = false) {
+    private func openStream(_ connection: NWConnection, viewer: Bool = false, appVersion: String? = nil) {
         var head = "HTTP/1.1 200 OK\r\n"
         head += "Content-Type: text/event-stream; charset=utf-8\r\n"
         head += "Cache-Control: no-cache, no-transform\r\n"
@@ -299,12 +438,16 @@ public final class SubtitleServer: @unchecked Sendable {
         if let style = viewer ? lastViewerStyle ?? lastStyle : lastStyle {
             head += styleFrame(style)
         }
+        if let lastProfile { head += lastProfile }
+        if let lastSpeakers { head += lastSpeakers }
         connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
 
         let id = ObjectIdentifier(connection)
         clients[id] = connection
-        if viewer { viewers.insert(id) }
+        if viewer { viewers.insert(id) } else { appVersions[id] = appVersion }
         notifyClientsChanged()
+        // Açık menü yeni bağlanan TV'de de görünsün.
+        if !viewer, sendsToTvValue, let lastMenu { queueMenu(lastMenu, to: connection, id: id) }
         watchForClose(connection, id: id)
     }
 
@@ -315,6 +458,8 @@ public final class SubtitleServer: @unchecked Sendable {
             if isComplete || error != nil {
                 connection.cancel()
                 self.viewers.remove(id)
+                self.appVersions.removeValue(forKey: id)
+                self.pendingMenus.removeValue(forKey: id)
                 if self.clients.removeValue(forKey: id) != nil { self.notifyClientsChanged() }
             } else {
                 self.watchForClose(connection, id: id)

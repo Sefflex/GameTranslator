@@ -89,6 +89,29 @@ public enum GamePhone {
         return Chat(contact: header.text.trimmingCharacters(in: .whitespaces), angle: refined?.angle ?? angle, bubbles: bubbles)
     }
 
+    /// Telefon ekranının kaba yeri, tam karenin okumasından (Windows: GamePhone.ScreenArea): telefon ekranı ortaya yakın,
+    /// dar bir yazı sütunudur. Ortası yatayda %30–80 arasında kalan dar (karenin dörtte birinden kısa) satırların ortanca
+    /// ortası bulunur; ortası buna 0,06'dan yakın ve iki yanı 0,15 içinde kalan en az dört satırın kutusu, en az karenin
+    /// dörtte biri yüksekse ekrandır.
+    public static func screenArea(_ reading: Reading) -> TextBox? {
+        func center(_ b: TextBox) -> Double { (b.left + b.right) / 2 }
+        var boxes: [TextBox] = []
+        for line in reading.lines {
+            guard let b = line.box, b.right - b.left <= 0.25, line.text.filter(\.isNetLetterOrDigit).count >= 2 else { continue }
+            let c = center(b)
+            if c >= 0.3 && c <= 0.8 { boxes.append(b) }
+        }
+        if boxes.count < 4 { return nil }
+        let centers = boxes.map(center).sorted()
+        let middle = centers[centers.count / 2]
+        let column = boxes.filter { (b: TextBox) -> Bool in
+            abs(center(b) - middle) <= 0.06 && b.left >= middle - 0.15 && b.right <= middle + 0.15
+        }
+        if column.count < 4 { return nil }
+        let area = column.dropFirst().reduce(column[0]) { $0.union($1) }
+        return area.bottom - area.top >= 0.25 ? area : nil
+    }
+
     // MARK: - Tanıma ipuçları
 
     private static func isPauseMenu(_ lines: [TextLine]) -> Bool {

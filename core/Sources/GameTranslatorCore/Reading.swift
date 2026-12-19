@@ -215,3 +215,91 @@ public enum ButtonPrompts {
         return false
     }
 }
+
+// MARK: - Konuşmacı satırı ve başlıklar (Windows: Reading.WithSpeakerLine / WithoutHeadings)
+
+extension Reading {
+    /// Bazı oyunlar konuşmacı adını sözün üstünde ayrı bir satırda, büyük harflerle ve iki noktasız gösterir
+    /// ("MARKOS" / "We have no option but to try!"). Ad ilk söz satırının başına "MARKOS: …" olarak taşınır; böylece
+    /// adı satır içinde gösteren oyunlarla aynı biçim olur (ad cümlenin öznesi sanılmaz, bölünen cümleler birleşir).
+    public func withSpeakerLine() -> Reading {
+        guard lines.count >= 2, !Self.isHeading(lines[1].text) else { return self }
+        // Ad büyük harfle ("MARKOS") ya da baş harfi büyük tek sözcükle ("Sojiro", "Manager") yazılır. İkincisi yalnız
+        // ad kutusu sözün sol üstündeyse sayılır (ortalı "Yeah / I know." iki satırlık altyazıdır) ve alttaki satır yeni
+        // bir cümle başlatmalı ("Sojiro / will be taking care of me." sarılmış tek cümledir).
+        guard Self.isSpeakerLine(lines[0].text) ||
+            (Self.isTitleName(lines[0].text) && Self.startsSentence(lines[1].text) && Self.nameBoxAbove(lines[0], lines[1])) else { return self }
+        let name = lines[0].text.netTrimmed.netTrimEnd(".")
+        let first = lines[1]
+        let box: TextBox?
+        if let a = lines[0].box, let b = first.box { box = a.union(b) } else { box = first.box ?? lines[0].box }
+        return Reading(lines: [TextLine("\(name.netTrimmed): \(first.text.netTrimmed)", box: box)] + lines.dropFirst(2))
+    }
+
+    /// Başlık, menü ya da ekran yazısı gibi duran satırlardan oluşan okuma boş sayılır ("Engraving Challenges",
+    /// "SORT BY: CATEGORY", "LEVEL 2", tek başına konuşmacı adı). Konuşma içeren okumaya dokunulmaz.
+    public func withoutHeadings() -> Reading {
+        !lines.isEmpty && lines.allSatisfy({ Self.isHeading($0.text) }) ? .empty : self
+    }
+
+    /// Konuşmada tek başına satır olabilen sözcükler; ad sayılmaz.
+    private static let interjections: Set<String> = [
+        "yeah", "yes", "no", "okay", "ok", "wait", "hey", "look", "listen", "well", "sorry", "thanks", "please", "hello",
+        "right", "fine", "sure", "come", "run", "stop", "go", "now", "then", "hmm", "huh", "oh", "ah", "uh", "um", "what",
+        "why", "how", "who", "where", "really", "maybe", "never", "help", "quiet", "enough", "again", "here", "there",
+    ]
+
+    private static let smallWords: Set<String> = ["a", "an", "the", "of", "and", "or", "to", "in", "on", "for", "by", "at", "with", "&"]
+
+    /// Baş harfi büyük, gerisi küçük bir iki sözcük: "Sojiro", "Manager", "Tifa's Dad". Sonda okunan nokta ("Barret.")
+    /// sayılmaz.
+    static func isTitleName(_ text: String) -> Bool {
+        let name = text.netTrimmed.netTrimEnd(".")
+        let words = name.netWords
+        guard words.count == 1 || words.count == 2, (3...20).contains(name.netLength),
+              !interjections.contains(words[0].netLower()) else { return false }
+        return words.allSatisfy { word in
+            let units = word.units
+            return units.count >= 2 && NetChar.isUpper(units[0]) &&
+                units.dropFirst().allSatisfy { NetChar.isLower($0) || $0 == 0x2D || $0 == 0x27 || $0 == 0x2019 }
+        }
+    }
+
+    /// Ad kutusu sözün sol üstünde mi: sol kenarı sözünkinden sağda değil, ortası belirgin biçimde solda.
+    private static func nameBoxAbove(_ name: TextLine, _ speech: TextLine) -> Bool {
+        guard let a = name.box, let b = speech.box else { return false }
+        return a.left <= b.left + 0.02 && (a.left + a.right) / 2 < (b.left + b.right) / 2 - 0.05
+    }
+
+    /// Satır yeni bir cümle başlatıyor mu: ilk harfi büyük (önündeki "..." ya da tırnak sayılmaz).
+    private static func startsSentence(_ text: String) -> Bool {
+        guard let first = text.utf16.first(where: NetChar.isLetterOrDigit) else { return false }
+        return NetChar.isUpper(first) || NetChar.isDigit(first)
+    }
+
+    /// En çok üç sözcüklü, tümü büyük harf, noktalamasız satır: konuşmacı adı ("MARKOS", "YOUNG ALEXIOS").
+    static func isSpeakerLine(_ text: String) -> Bool {
+        let trimmed = text.netTrimmed
+        let letters = trimmed.netLetters
+        return letters.count >= 2 && letters.allSatisfy(NetChar.isUpper) && trimmed.netWhitespaceWords.count <= 3 &&
+            trimmed.utf16.allSatisfy { NetChar.isLetter($0) || $0 == 0x20 || $0 == 0x2D || $0 == 0x2E || $0 == 0x27 || $0 == 0x2019 }
+    }
+
+    /// Cümle gibi bitmeyen, virgülsüz, en çok beş sözcüklü ve ya tümü büyük harf ya da her sözcüğü büyük harfle başlayan
+    /// satır ("Gear Visual Customization", "ACHAIA"). "Thank you" ya da "Hold the gate" başlık değildir.
+    static func isHeading(_ text: String) -> Bool {
+        let trimmed = text.netTrimmed
+        if trimmed.isEmpty { return true }
+        if SubtitleStabilizer.endsSentence(trimmed) || trimmed.contains(",") || trimmed.hasSuffix("--") { return false }
+        let words = trimmed.netWhitespaceWords.filter { $0.utf16.contains(where: NetChar.isLetter) }
+        if words.isEmpty || words.count > 5 { return words.isEmpty }
+        let letters = trimmed.netLetters
+        if letters.allSatisfy(NetChar.isUpper) { return true }
+        // Mesafe ve sayaç göstergeleri ("19m", "12 m", "x3"): rakam ve en çok iki harf.
+        if letters.count <= 2 && trimmed.utf16.contains(where: NetChar.isDigit) { return true }
+        if words.count < 2 { return false }
+        return words.allSatisfy { word in
+            smallWords.contains(word.netLower()) || NetChar.isUpper(word.utf16.first(where: NetChar.isLetter)!)
+        }
+    }
+}

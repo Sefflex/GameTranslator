@@ -34,12 +34,23 @@ object UiPrompts {
         "SIT" to "Otur", "STAND UP" to "Kalk", "SLEEP" to "Uyu", "SHOWER" to "Duş al", "TURN OFF" to "Kapat",
         "TURN ON" to "Aç", "WATCH" to "İzle", "LISTEN" to "Dinle", "DRIVE" to "Sür", "GET IN" to "Bin",
         "GET OUT" to "İn", "STEAL" to "Çal", "HACK" to "Hackle", "LOOT" to "Yağmala", "COLLECT" to "Topla",
+        "SEND" to "Gönder", "VIEW COMMENTS" to "Yorumları gör", "SET WAYPOINT" to "Yol noktası koy", "LEGEND" to "Açıklama",
     )
 
     private val lowerShoulder = Regex("\\b([lr])([123])\\b")
 
     /** Sözcükler tuş çubuğu sözlüğündeki bir komut mu ("Talk", "BACK", "Pick up"; büyük-küçük harf fark etmez). */
     fun isCommand(words: String): Boolean = commands.containsKey(words.trim().uppercase(Locale.ROOT))
+
+    /**
+     * Tek komutun Türkçesi: yalnız büyük harfli yazılmışsa ("SEND"; sıradan cümledeki "Send" değişmez). Sözlükte yoksa
+     * null. Simgeleri ayrı tutulan ipucu satırları için (Windows: UiPrompts.Lookup; [ButtonHints]).
+     */
+    fun lookup(words: String): String? {
+        val trimmed = NetText.trim(words)
+        val upper = NetText.upper(trimmed)
+        return if (trimmed.isNotEmpty() && trimmed == upper) commands[upper] else null
+    }
 
     private fun tokens(text: String) = text.split(' ').filter { it.isNotEmpty() }
 

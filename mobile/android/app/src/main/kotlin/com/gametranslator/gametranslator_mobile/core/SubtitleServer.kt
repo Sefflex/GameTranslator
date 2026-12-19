@@ -60,8 +60,9 @@ object SubtitleColors {
 }
 
 /**
- * TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu. `GET /events` akışında `subtitle`, `clear` ve
- * `style` olaylarını yayınlar; `GET /hello` ile TV telefonu ağda tanır. Windows'taki SubtitleServer.cs ile aynı protokol.
+ * TV uygulamasının bağlandığı yerel Server-Sent Events sunucusu. `GET /events` akışında `subtitle`, `clear`, `style`,
+ * `region`, `screen`, `phone`, `chat`, `menu`, `hints`, `speakers`, `profile` ve `ping` olaylarını yayınlar; `GET /hello`
+ * ile TV telefonu ağda tanır. Windows'taki SubtitleServer.cs ile aynı protokol (yeni olayların çerçeveleri [EventFrames]).
  */
 class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingIntervalMs: Long = 15000) {
     /** /obs adresinde sunulan sayfa; verilmediyse adres 404 döner. */
@@ -78,12 +79,20 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     @Volatile var fontFile: ByteArray? = null
         set(value) {
             field = value
-            fontPath = value?.let { data ->
-                val digest = java.security.MessageDigest.getInstance("SHA-1").digest(data)
-                "/font/" + digest.joinToString("") { "%02x".format(it) }.take(12) + ".ttf"
-            } ?: ""
+            fontPath = value?.let(::fontPathOf) ?: ""
         }
     @Volatile private var fontPath: String = ""
+
+    /**
+     * Arapça altyazının gömülü fontu (Noto Naskh Arabic; seçilen font Arap harflerini içermeyebilir): verilince style
+     * olayı `arabicFontUrl` alanında adresini taşır (Windows'taki gibi). Verilmediyse alan yazılmaz.
+     */
+    @Volatile var arabicFontFile: ByteArray? = null
+        set(value) {
+            field = value
+            arabicFontPath = value?.let(::fontPathOf) ?: ""
+        }
+    @Volatile private var arabicFontPath: String = ""
 
     companion object {
         const val DEFAULT_PORT = 8787
@@ -118,6 +127,12 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
 
         internal fun frame(name: String, json: String) = "event: $name\ndata: $json\n\n"
 
+        /** Font dosyasının sunucudaki adresi: içeriğin SHA-1'inin ilk 12 hanesi ("/font/0123456789ab.ttf"). */
+        internal fun fontPathOf(data: ByteArray): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-1").digest(data)
+            return "/font/" + digest.joinToString("") { "%02x".format(it) }.take(12) + ".ttf"
+        }
+
         internal fun subtitleFrame(text: String, durationMs: Int, box: TextBox?, replaces: Boolean, at: Long): String {
             val json = StringBuilder("{\"at\":").append(at)
             if (box != null) json.append(",\"box\":").append(boxJson(box))
@@ -132,14 +147,16 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
 
         /**
          * Windows'taki StyleJson ile aynı alanlar. Örtmede çevirinin kendi zemini kapatılır (yalnız örtü kalır), önceki
-         * satır da üstüne yığılmaz. fontUrl: gömülü fontun sunucudaki adresi (yoksa "").
+         * satır da üstüne yığılmaz. fontUrl: gömülü fontun sunucudaki adresi (yoksa ""). arabicFontUrl: Arapça altyazının
+         * gömülü fontunun adresi (Windows'taki gibi; null ise alan yazılmaz: Arapça font verilmemiş).
          */
-        internal fun styleFrame(s: SubtitleStyle, fontUrl: String = ""): String {
+        internal fun styleFrame(s: SubtitleStyle, fontUrl: String = "", arabicFontUrl: String? = null): String {
             val cover = s.placement == "cover"
             val palette = if (s.speakerColor) SubtitleColors.speakerPalette(s.textColor) else emptyList()
             val family = fontFamily(s.font)
             val json = StringBuilder("{")
-                .append("\"background\":").append(if (cover) 0 else min(100, max(0, s.background)))
+            if (arabicFontUrl != null) json.append("\"arabicFontUrl\":").append(jsonString(arabicFontUrl)).append(',')
+            json.append("\"background\":").append(if (cover) 0 else min(100, max(0, s.background)))
                 .append(",\"bold\":").append(s.bold)
                 .append(",\"bottomPercent\":").append(s.bottomPercent)
                 .append(",\"color\":").append(jsonString(SubtitleColors.hex(s.textColor)))
@@ -175,9 +192,12 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
         }
     }
 
-    private class Client(val socket: Socket, val viewer: Boolean) {
+    private class Client(val socket: Socket, val viewer: Boolean, val appVersion: String?) {
         val out: OutputStream = socket.getOutputStream()
         val writeLock = Any()
+        /** Menü yazılırken gelen son menü; eski menüler kuyrukta birikmez. */
+        val pendingMenu = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val menuBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     private val clients = CopyOnWriteArrayList<Client>()
@@ -185,6 +205,20 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     private var pingTimer: ScheduledExecutorService? = null
     private val workers = Executors.newCachedThreadPool { r -> Thread(r, "gt-subtitle-server").apply { isDaemon = true } }
     @Volatile private var lastStyle: SubtitleStyle? = null
+    /**
+     * Son gönderilen profil, ipucu ve konuşmacı rengi çerçeveleri: aynısı yeniden gönderilmez; profil ve renkler yeni
+     * bağlanan ekrana da gider. [gate] altında okunur ve yazılır.
+     */
+    private var lastProfile: String? = null
+    private var lastHints: String? = null
+    private var lastSpeakers: String? = null
+    private val gate = Any()
+    /** Son gönderilen menü çerçevesi (null: menü kapalı); yeni bağlanan TV'ye de gönderilir. */
+    @Volatile private var lastMenu: String? = null
+    /** `GET` ile verilen dosyalar (menü görüntüleri): adres → içerik ve tür. */
+    private val files = java.util.concurrent.ConcurrentHashMap<String, Pair<ByteArray, String>>()
+    /** Menü görüntüleri, eklenme sırasıyla; en çok 400 tutulur. */
+    private val imagePaths = ArrayDeque<String>()
 
     /** Çeviri şu an çalışıyor mu (/hello yanıtında TV'ye bildirilir). */
     @Volatile var active: Boolean = false
@@ -193,6 +227,9 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
     var onClientsChanged: ((Int) -> Unit)? = null
 
     val connectedClients: Int get() = clients.count { !it.viewer }
+
+    /** Bağlı TV uygulamalarının sürümleri (`/events?app=`; bildirmeyen eski uygulama: null; OBS ve ikinci ekran sayılmaz). */
+    val tvAppVersions: List<String?> get() = clients.filter { !it.viewer }.map { it.appVersion }
 
     /** Dinlenen port; başlamadıysa 0. */
     @Volatile var boundPort: Int = 0
@@ -237,8 +274,10 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
 
     fun sendStyle(style: SubtitleStyle) {
         lastStyle = style
-        broadcast(styleFrame(style, fontPath))
+        broadcast(currentStyleFrame(style))
     }
+
+    private fun currentStyleFrame(style: SubtitleStyle) = styleFrame(style, fontPath, arabicFontPath.ifEmpty { null })
 
     /** Sürekli okunan ek alanın çevirisi (boş metin: o alanın kutusu kalkar). Ana altyazıya dokunmaz (TV 1.0.11+). */
     fun sendRegion(id: String, text: String, box: TextBox?, lineHeight: Double? = null) =
@@ -246,6 +285,116 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
 
     /** Bütün ek alan kutularını kaldırır. */
     fun clearRegions() = broadcast(frame("region-clear", "{}"))
+
+    /** "Ekranı çevir" sonuçları (bkz. [EventFrames.screen]). TV öncekinin yerine bunları koyar. */
+    fun sendScreen(items: List<EventFrames.ScreenItem>, durationMs: Int) = broadcast(EventFrames.screen(items, durationMs))
+
+    /** TV'deki "ekranı çevir" çevirilerini kaldırır (altyazıya dokunmaz). */
+    fun clearScreen() = broadcast(EventFrames.SCREEN_CLEAR)
+
+    /** Telefon paneli (`phone` olayı, TV 1.0.21+; bkz. [EventFrames.phone]). [screen] null ise panel kalkar. */
+    fun sendPhone(screen: TextBox?, pieces: List<EventFrames.PhonePanelPiece>, background: String? = null, foreground: String? = null,
+        column: Boolean = false) = broadcast(EventFrames.phone(screen, pieces, background, foreground, column))
+
+    /** Telefon bildirimi balonu (`chat` olayı; bkz. [EventFrames.chat]). Boş metin balonu kaldırır. */
+    fun sendChat(sender: String?, text: String, box: TextBox?, background: String?, foreground: String?, lineHeight: Double? = null,
+        avatar: String? = null, badge: String? = null) =
+        broadcast(EventFrames.chat(sender, text, box, background, foreground, lineHeight, avatar, badge))
+
+    /** Tuş ipuçlarının çevirileri (`hints` olayı). Aynı ipuçları yeniden gönderilmez. */
+    fun sendHints(hints: List<ButtonHint>) {
+        val frame = EventFrames.hints(hints)
+        synchronized(gate) {
+            if (frame == lastHints) return
+            lastHints = frame
+            broadcast(frame)
+        }
+    }
+
+    /**
+     * Konuşmacıların oyundaki renkleri (`speakers` olayı: ad → "rgb(…)"). Değişmediyse gönderilmez; yeni bağlanan ekrana da
+     * gönderilir.
+     */
+    fun sendSpeakerColors(colors: Map<String, String>) {
+        val frame = EventFrames.speakers(colors)
+        synchronized(gate) {
+            if (frame == lastSpeakers) return
+            lastSpeakers = frame
+            broadcast(frame)
+        }
+    }
+
+    /**
+     * Etkin oyun profili (`profile` olayı): kimliği (null: profil yok) ve alanları. Değişmediyse gönderilmez; yeni bağlanan
+     * ekrana da gönderilir. Profili tanıyan TV sürümü için bkz. [EventFrames.supportsProfile] ve [tvAppVersions].
+     */
+    fun sendProfile(id: String?, areas: List<EventFrames.ProfileFrameArea>) {
+        val frame = EventFrames.profile(id, areas)
+        synchronized(gate) {
+            if (frame == lastProfile) return
+            lastProfile = frame
+            broadcast(frame)
+        }
+    }
+
+    /**
+     * Oyun menüsünün çevirisi (`menu` olayı) yalnız TV'lere gider. Menü sık değişir: her TV'ye sırayla yazılır, yazma
+     * sürerken gelenlerden yalnız sonuncusu gönderilir (eski menüler kuyrukta birikmez).
+     */
+    fun sendMenu(menu: EventFrames.MenuFrame) {
+        val frame = EventFrames.menu(menu)
+        lastMenu = frame
+        sendMenuFrame(frame)
+    }
+
+    /** TV'deki menü çevirisini kaldırır. */
+    fun clearMenu() {
+        lastMenu = null
+        sendMenuFrame(EventFrames.MENU_CLEAR)
+    }
+
+    /**
+     * Menü görüntüsünü (PNG) `/menu/<özet>.png` adresinden verir ve adresi döner. Adres içerikten türer: aynı görüntü aynı
+     * adreste kalır, TV önbellekten alır. Son 400 görüntü tutulur.
+     */
+    fun publishImage(png: ByteArray): String {
+        val path = EventFrames.menuImagePath(png)
+        synchronized(imagePaths) {
+            if (!files.containsKey(path)) {
+                files[path] = png to "image/png"
+                imagePaths.addLast(path)
+                while (imagePaths.size > 400) files.remove(imagePaths.removeFirst())
+            }
+        }
+        return path
+    }
+
+    private fun sendMenuFrame(frame: String) {
+        for (client in clients) if (!client.viewer) queueMenu(client, frame)
+    }
+
+    /** Çerçeveyi bekleyen menü yapar; bağlantıya yazan yoksa yazmayı başlatır. */
+    private fun queueMenu(client: Client, frame: String) {
+        client.pendingMenu.set(frame)
+        if (client.menuBusy.compareAndSet(false, true)) workers.execute { pumpMenu(client) }
+    }
+
+    /** Bekleyen menü kalmayana dek yazar. Yazma hatası alan bağlantı kopmuş sayılır. */
+    private fun pumpMenu(client: Client) {
+        try {
+            while (true) {
+                val frame = client.pendingMenu.getAndSet(null) ?: break
+                write(client, frame)
+            }
+        } catch (error: java.io.IOException) {
+            client.menuBusy.set(false)
+            remove(client)
+            return
+        }
+        client.menuBusy.set(false)
+        // Bayrak bırakılırken yeni menü geldiyse onu da yaz.
+        if (client.pendingMenu.get() != null && client.menuBusy.compareAndSet(false, true)) workers.execute { pumpMenu(client) }
+    }
 
     private fun acceptLoop(server: ServerSocket) {
         while (true) {
@@ -267,10 +416,14 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             val path = target.substringBefore('?')
             when {
                 method == "OPTIONS" -> respondAndClose(socket, "204 No Content", "")
-                method == "GET" && path == "/events" -> openStream(socket, target.contains("viewer=obs"))
+                method == "GET" && path == "/events" -> openStream(socket, target.contains("viewer=obs"), EventFrames.appVersion(target))
                 method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", helloBody(active))
                 method == "GET" && fontPath.isNotEmpty() && path == fontPath ->
                     fontFile?.let { respondFile(socket, it, "font/ttf") } ?: respondAndClose(socket, "404 Not Found", "")
+                method == "GET" && arabicFontPath.isNotEmpty() && path == arabicFontPath ->
+                    arabicFontFile?.let { respondFile(socket, it, "font/ttf") } ?: respondAndClose(socket, "404 Not Found", "")
+                method == "GET" && files.containsKey(path) ->
+                    files[path]?.let { respondFile(socket, it.first, it.second) } ?: respondAndClose(socket, "404 Not Found", "")
                 method == "GET" && path == "/obs" -> overlayPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
                 method == "GET" && (path == "/ekran" || path == "/screen") ->
                     screenPage?.let { respondPage(socket, it) } ?: respondAndClose(socket, "404 Not Found", "")
@@ -317,7 +470,7 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
         close(socket)
     }
 
-    private fun openStream(socket: Socket, viewer: Boolean) {
+    private fun openStream(socket: Socket, viewer: Boolean, appVersion: String? = null) {
         val head = StringBuilder()
             .append("HTTP/1.1 200 OK\r\n")
             .append("Content-Type: text/event-stream; charset=utf-8\r\n")
@@ -325,12 +478,27 @@ class SubtitleServer(private val port: Int = DEFAULT_PORT, private val pingInter
             .append("Connection: keep-alive\r\n")
             .append("Access-Control-Allow-Origin: *\r\n\r\n")
             .append("retry: 2000\n\n")
-        lastStyle?.let { head.append(styleFrame(it, fontPath)) }
-        val client = Client(socket, viewer)
+        lastStyle?.let { head.append(currentStyleFrame(it)) }
+        val client = Client(socket, viewer, if (viewer) null else appVersion)
         socket.soTimeout = 0
-        write(client, head.toString())
-        clients.add(client)
+        // Profil ve konuşmacı renkleri yeni bağlanan ekrana da gider. Bağlantı aynı kilit altında listeye girer ki arada
+        // gönderilen yeni profil kaçmasın; başlık yazılana dek bağlantıya başka çerçeve yazılmaz.
+        synchronized(client.writeLock) {
+            synchronized(gate) {
+                lastProfile?.let { head.append(it) }
+                lastSpeakers?.let { head.append(it) }
+                clients.add(client)
+            }
+            try {
+                write(client, head.toString())
+            } catch (error: java.io.IOException) {
+                remove(client)
+                throw error
+            }
+        }
         onClientsChanged?.invoke(connectedClients)
+        // Açık menü yeni bağlanan TV'de de görünsün.
+        if (!viewer) lastMenu?.let { queueMenu(client, it) }
         // İstemci bağlantıyı kapattığında listeden çıkarılır.
         try {
             val input = socket.getInputStream()

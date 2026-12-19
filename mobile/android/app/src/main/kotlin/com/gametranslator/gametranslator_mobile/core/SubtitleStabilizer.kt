@@ -35,6 +35,8 @@ class SubtitleStabilizer(
         /** Çöp gibi okunan satır ancak bu kadar süre aynı okununca gider. */
         const val GARBLED_STABLE_MS = 700
         private const val HISTORY_SIZE = 5
+        /** Oyun paketinde aranacak en kısa satır; kısa satırlar pakette rastlantıyla eşleşebilir. */
+        internal const val KNOWN_MIN_LENGTH = 12
 
         /** Satır nokta, ünlem, soru ya da üç noktayla bitiyor mu (kapanan tırnak ve parantezler yok sayılır). */
         fun endsSentence(raw: String): Boolean {
@@ -44,6 +46,12 @@ class SubtitleStabilizer(
     }
 
     private data class Left(val rows: String, val raw: String, val leftAt: Long)
+
+    /**
+     * Satır oyunun çeviri paketinde var mı (null: paket yok; Windows: SubtitleStabilizer.Known). Paketteki satır kesin
+     * doğru okunmuştur: noktalamayla bitmese de ilk karede gider.
+     */
+    @Volatile var known: ((String) -> Boolean)? = null
 
     private var candidate = ""
     private var candidateCount = 0
@@ -83,7 +91,7 @@ class SubtitleStabilizer(
         // Noktalamayla biten satır tamamdır; beklemeden ilk karede gider. Çöp gibi okunan satır beklemeden gitmez.
         val garbled = OcrNoise.looksGarbled(rawText)
         val ready = if (garbled) candidateCount >= stableFrames && time - candidateSince >= GARBLED_STABLE_MS
-        else candidateCount >= stableFrames || endsSentence(rawText)
+        else candidateCount >= stableFrames || endsSentence(rawText) || (candidateCount == 1 && inPack(rawText))
         // Gönderilenin gürültülü yeniden okuması yeni satır değildir.
         if (isSame(text, sent)) return StabilizerAction.None
         if (!ready) return StabilizerAction.None
@@ -108,6 +116,10 @@ class SubtitleStabilizer(
         sent = TextMatch.normalizeRows(sentRaw)
         return StabilizerAction.translate(sentRaw)
     }
+
+    /** Satır pakette mi: kırpılmış hali en az [KNOWN_MIN_LENGTH] karakter ve [known] onu buluyor; arama hata verirse yok sayılır. */
+    internal fun inPack(rawText: String): Boolean =
+        rawText.trim().length >= KNOWN_MIN_LENGTH && runCatching { known?.invoke(rawText) ?: false }.getOrDefault(false)
 
     private fun isSame(text: String, rows: String) = rows.isNotEmpty() && TextMatch.isSameSubtitle(text, rows)
 

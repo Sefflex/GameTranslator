@@ -34,6 +34,17 @@ public enum ExtraAreaPreset: String, CaseIterable, Sendable {
         }
     }
 
+    /// Hazır seçimin oyun profilindeki karşılığı (GTA 6 profilinin alan kimliği; Windows alanları profil kimliğiyle okur):
+    /// TV mesaj kartı gelince "phone_message" kutusunu kaldırır, motor kartı bu kimlikten tanır.
+    public var profileAreaId: String? {
+        switch self {
+        case .bottomObjective: return "objective"
+        case .helpBox: return "help"
+        case .phoneMessage: return "phone_message"
+        default: return nil
+        }
+    }
+
     public static func byKey(_ key: String?) -> ExtraAreaPreset? {
         guard let key else { return nil }
         return ExtraAreaPreset(rawValue: key)
@@ -161,9 +172,14 @@ public struct ExtraSlots: Hashable, Sendable {
 
     /// Sürekli okunan ek alanlar (bölgesi olan ve açık yuvalar).
     public func watchedAreas() -> [WatchedArea] {
-        (1...ExtraAreas.slots).compactMap { slot in
+        (1...ExtraAreas.slots).compactMap { slot -> (Int, TextBox)? in
             guard live(slot), let region = region(slot) else { return nil }
-            return WatchedArea(id: "area\(slot)", name: "Alan \(slot)", region: region)
+            return (slot, region)
+        }.reduce(into: [WatchedArea]()) { areas, item in
+            // Hazır GTA 6 seçimi profildeki kimliğini alır (iki yuvada aynı seçim varsa yalnız ilki).
+            let profileId = ExtraAreaPreset.allCases.first { $0.region == item.1 }?.profileAreaId
+            let id = profileId.flatMap { id in areas.contains { $0.id == id } ? nil : id } ?? "area\(item.0)"
+            areas.append(WatchedArea(id: id, name: "Alan \(item.0)", region: item.1))
         }
     }
 

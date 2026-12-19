@@ -18,6 +18,11 @@ val subtitleFont: File = rootProject.file("../../windows/src/GameTranslator.Core
 // derlemede kopyalanır (copyEnglishWords).
 val englishWords: File = rootProject.file("../../windows/src/GameTranslator.App/Assets/english-words.txt.gz")
 val englishWordsAssets: File = layout.buildDirectory.dir("generated/gt-words").get().asFile
+// Oyun profilleri (GTA 6: alanlar, konuşmacı rolleri) ve Arapça altyazı fontu (Noto Naskh Arabic, SIL OFL): bilgisayar
+// uygulamasındaki dosyaların kendisi; derlemede kopyalanır (copyGameProfiles).
+val gameProfiles: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/profiles")
+val arabicFont: File = rootProject.file("../../windows/src/GameTranslator.Core/Resources/fonts/NotoNaskhArabic.ttf")
+val gameProfileAssets: File = layout.buildDirectory.dir("generated/gt-profiles").get().asFile
 
 android {
     namespace = "com.gametranslator.gametranslator_mobile"
@@ -32,6 +37,11 @@ android {
     sourceSets["main"].assets.srcDir(secondScreenAssets)
     // İngilizce sözcük listesi de bilgisayardakiyle aynı dosyadır (copyEnglishWords).
     sourceSets["main"].assets.srcDir(englishWordsAssets)
+    // Oyun profilleri ve Arapça font da bilgisayardakiyle aynı dosyalardır (copyGameProfiles).
+    sourceSets["main"].assets.srcDir(gameProfileAssets)
+    // Windows çekirdeğinden üretilen eşdeğerlik vektörleri (telefon, menü, olaylar, profil; Swift çekirdeğiyle ortak):
+    // denemeler bunları sınıf yolunun kökünden okur ("/phone-vectors.json").
+    sourceSets["test"].resources.srcDir("../../../core/Tests/GameTranslatorCoreTests/Fixtures")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -39,8 +49,12 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.gametranslator.gametranslator_mobile"
+        // Google Play'deki uygulamanın kimliği com.sefflex.gametranslator'dır: Play paketi GT_APPLICATION_ID ile
+        // (ya da -PgtApplicationId) o kimlikle derlenir. Siteden/GitHub'dan indirilen APK eski kimlikte kalır; değişirse
+        // o kullanıcıların telefonunda ikinci bir uygulama olarak kurulurdu.
+        applicationId = (project.findProperty("gtApplicationId") as String?)
+            ?: System.getenv("GT_APPLICATION_ID")
+            ?: "com.gametranslator.gametranslator_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -75,11 +89,24 @@ android {
         }
     }
 
+    // Play'e giden paketin imzası. Anahtar depoda durmaz: GT_UPLOAD_KEYSTORE (jks yolu) ve
+    // GT_UPLOAD_KEYSTORE_PASSWORD_FILE (şifrenin yazılı olduğu dosya) verilirse sürüm derlemesi onunla imzalanır;
+    // verilmezse `flutter run --release` çalışsın diye debug anahtarıyla.
+    val uploadKeystore = System.getenv("GT_UPLOAD_KEYSTORE")?.let(::file)?.takeIf { it.isFile }
+    val uploadPasswordFile = System.getenv("GT_UPLOAD_KEYSTORE_PASSWORD_FILE")?.let(::file)?.takeIf { it.isFile }
+    if (uploadKeystore != null && uploadPasswordFile != null) {
+        val password = uploadPasswordFile.readText().trim()
+        signingConfigs.create("upload") {
+            storeFile = uploadKeystore
+            storePassword = password
+            keyAlias = System.getenv("GT_UPLOAD_KEY_ALIAS") ?: "gametranslator"
+            keyPassword = password
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -148,10 +175,25 @@ val copyEnglishWords by tasks.registering(Copy::class) {
 }
 tasks.named("preBuild") { dependsOn(copyEnglishWords) }
 
+// Oyun profilleri (assets/profiles/*.json; GameProfiles.load) ve Arapça altyazı fontu (assets/NotoNaskhArabic.ttf;
+// SubtitleServer.arabicFontFile).
+val copyGameProfiles by tasks.registering(Copy::class) {
+    from(gameProfiles) { include("*.json"); into("profiles") }
+    from(arabicFont)
+    into(gameProfileAssets)
+    doFirst {
+        check(gameProfiles.isDirectory) { "Oyun profilleri bulunamadı: $gameProfiles" }
+        check(arabicFont.isFile) { "Arapça font bulunamadı: $arabicFont" }
+    }
+}
+tasks.named("preBuild") { dependsOn(copyGameProfiles) }
+
 // Testler gömülü paketleri depodaki yerinden okur.
 tasks.withType<Test>().configureEach {
     systemProperty("gametranslator.packs", gamePacks.absolutePath)
     systemProperty("gametranslator.secondScreen", secondScreenPage.absolutePath)
     systemProperty("gametranslator.englishWords", englishWords.absolutePath)
+    systemProperty("gametranslator.profiles", gameProfiles.absolutePath)
+    systemProperty("gametranslator.fonts", arabicFont.parentFile.absolutePath)
     maxHeapSize = "2g"
 }

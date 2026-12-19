@@ -20,6 +20,8 @@ let package = Package(
                 // Ücretsiz çevirinin genel terim sözlüğü ve yazım denetiminin sözcük listesi (Windows'takilerin aynısı).
                 .copy("Resources/glossary-en-tr.json"),
                 .copy("Resources/english-words.txt.gz"),
+                // Oyun profilleri (GTA 6 alanları, zamanlama, tanıma ve konuşmacı adları; Windows'takinin aynısı).
+                .copy("Resources/profiles"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

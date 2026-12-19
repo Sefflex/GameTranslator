@@ -43,6 +43,8 @@ public final class ContinuationTranslator: @unchecked Sendable {
     private let looksMisread: ((String) -> Bool)?
     private let names: SpeakerNames
     private let phrasebook: ((String) -> String?)?
+    /// Konuşmacı adının çevirideki karşılığı (GTA 6 profilinde Türkçede rolü: "Local" → "Yerli"); nil ya da boşsa ad kalır.
+    public var speakerRole: ((String) -> String?)?
     private let lock = NSLock()
     private var previous: Previous?
 
@@ -251,6 +253,7 @@ public final class ContinuationTranslator: @unchecked Sendable {
         }
         // Bozuk okunmuş ad ("Minnir") oyunda sık geçen doğrusuna ("Mimir") çevrilir.
         if let read = speaker { speaker = Self.capsName(names.canonical(read)) }
+        if let named = speaker, let role = speakerRole?(named), !role.isEmpty { speaker = role }
         if body.isEmpty { return speaker.map { $0 + ":" } ?? "" }
         let ready = phrasebook?(body)
         let radio = ready == nil && phrasebook != nil ? ShortPhrases.splitRadioTail(body) : nil

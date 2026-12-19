@@ -60,6 +60,11 @@ final class SubtitlePipeline: @unchecked Sendable {
     /// Pakette bulunmayan, motora giden satır (ortak havuz için).
     var onUnpacked: ((String) -> Void)?
     var onPackHit: ((String, PackMatch) -> Void)?
+    /// Bilinen satır (pakette bulunan): kararlı sayılmayı beklemeden ilk karede gönderilir (Windows: KnownLine).
+    var knownLine: ((String) -> Bool)? {
+        get { lock.withLock { stabilizer.known } }
+        set { lock.withLock { stabilizer.known = newValue } }
+    }
 
     init(translator: TextTranslating, sink: SubtitleSink) {
         self.translator = translator

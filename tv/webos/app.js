@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '1.0.33';
+  var APP_VERSION = '1.0.34';
   // Bilgisayarın bildirdiği etkin oyun profili ("profile" olayı); profil kapalıyken null.
   var activeProfile = null;
   // Arapça yedek font bir kez yüklenir (style olayındaki arabicFontUrl).

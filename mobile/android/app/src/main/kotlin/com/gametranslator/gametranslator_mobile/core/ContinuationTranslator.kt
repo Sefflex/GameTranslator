@@ -176,6 +176,12 @@ class ContinuationTranslator(
     private val lock = Any()
     private var previous: Previous? = null
 
+    /**
+     * Konuşmacı adının çevirideki karşılığı (GTA 6 profilinde Türkçede rolü: "Local" → "Yerli"; [GameProfile.speakerRole]);
+     * null ya da boş dönerse ad olduğu gibi kalır.
+     */
+    @Volatile var speakerRole: ((String) -> String?)? = null
+
     override fun translate(text: String): String? {
         val source = relabel(withoutBareLabels(withIconLabels(withoutRepeatedLines(text))))
         // Birkaç kişi konuşuyorsa her konuşma kendi adıyla ayrı çevrilir; adlar çevrilmez.
@@ -237,6 +243,7 @@ class ContinuationTranslator(
         }
         // Bozuk okunmuş ad ("Minnir") oyunda sık geçen doğrusuna ("Mimir") çevrilir.
         if (speaker != null) speaker = synchronized(lock) { capsName(names.canonical(speaker!!)) }
+        speaker?.let { named -> speakerRole?.invoke(named)?.takeIf { it.isNotEmpty() }?.let { speaker = it } }
         if (body.isEmpty()) return if (speaker == null) "" else "$speaker:"
         val ready = phrasebook?.invoke(body)
         val radio = if (ready == null && phrasebook != null) ShortPhrases.splitRadioTail(body) else null

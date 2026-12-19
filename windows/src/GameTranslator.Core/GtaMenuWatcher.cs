@@ -1196,6 +1196,6 @@ public sealed partial class GtaMenuWatcher : IDisposable
     private static partial Regex ModelName();
 
     /// <summary>Sekme çubuğunun iki ucundaki omuz düğmesi ("L1", "R1"; "Rl", "LI" gibi okunabilir).</summary>
-    [GeneratedRegex("^[LR][1Il|]$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^[LR][1Il|]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShoulderButton();
 }

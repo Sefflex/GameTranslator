@@ -33,7 +33,15 @@ class ExtraAreasTest {
         assertTrue(settings.hasExtraPreset(ExtraAreaPreset.BOTTOM_OBJECTIVE))
         assertTrue(settings.hasExtraPreset(ExtraAreaPreset.HELP_BOX))
         assertTrue(settings.hasExtraPreset(ExtraAreaPreset.PHONE_MESSAGE))
-        assertEquals(listOf("area1", "area2", "area3"), settings.watchedAreas().map { it.id })
+        // Windows gibi profildeki kimlikleriyle okunur: mesaj kartı "phone_message" alanından tanınır.
+        assertEquals(listOf("objective", "help", "phone_message"), settings.watchedAreas().map { it.id })
+    }
+
+    @Test
+    fun theSamePresetInTwoSlotsKeepsTheSlotIdForTheSecond() {
+        val region = Region.of(ExtraAreaPreset.PHONE_MESSAGE.region)
+        val settings = Settings().withExtraRegion(1, region).withExtraLive(1, true).withExtraRegion(2, region).withExtraLive(2, true)
+        assertEquals(listOf("phone_message", "area2"), settings.watchedAreas().map { it.id })
     }
 
     /** Hazır alan boş ilk yuvaya girer; üç yuva doluysa ayar değişmez; kapatınca yuva boşalır. */

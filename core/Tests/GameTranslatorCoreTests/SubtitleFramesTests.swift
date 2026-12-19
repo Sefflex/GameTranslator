@@ -41,7 +41,7 @@ final class SubtitleFramesTests: XCTestCase {
                                   displayMode: .overlay, stackPrevious: true, regionBackground: 140, regionTextScale: 40, regionTextColor: .cyan)
         let frame = SubtitleFrames.style(style)
         XCTAssertTrue(frame.hasPrefix("event: style\n"))
-        XCTAssertEqual(data(frame), "{\"background\":40,\"bold\":true,\"bottomPercent\":10,\"color\":\"#FFE600\",\"displayMode\":\"overlay\","
+        XCTAssertEqual(data(frame), "{\"arabicFontUrl\":\"\",\"background\":40,\"bold\":true,\"bottomPercent\":10,\"color\":\"#FFE600\",\"displayMode\":\"overlay\","
             + "\"fontFamily\":\"\",\"fontSize\":58,\"fontUrl\":\"\",\"placement\":\"above\",\"regionBackground\":100,\"regionColor\":\"#38BDF8\","
             + "\"regionScale\":70,\"speakerColor\":\"\",\"speakerColors\":[],\"stackPrevious\":true,\"textColor\":\"yellow\"}")
         // Örtmede çevirinin kendi zemini kapatılır, önceki satır da yığılmaz.
@@ -112,7 +112,9 @@ final class SubtitleFramesTests: XCTestCase {
         XCTAssertEqual(FrameValue.ratioText(0.8), "0.8")
         XCTAssertEqual(FrameValue.ratioText(1.4), "1")
         XCTAssertEqual(FrameValue.ratioText(-1), "0")
-        XCTAssertEqual(FrameValue.ratioText(0.00005), "0.0001")
+        // Windows gibi yarımlar çifte yuvarlanır (decimal, banker's): 0.00005 → 0, 0.00015 → 0.0002.
+        XCTAssertEqual(FrameValue.ratioText(0.00005), "0")
+        XCTAssertEqual(FrameValue.ratioText(0.00015), "0.0002")
         XCTAssertEqual(FrameValue.ratioText(0.0123), "0.0123")
     }
 

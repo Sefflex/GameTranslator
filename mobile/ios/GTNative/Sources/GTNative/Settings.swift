@@ -54,6 +54,16 @@ public struct Settings: Equatable, Sendable {
     public var buttonLayout = "auto"
     /// GTA 6'daki telefonun mesajları kendiliğinden çevrilir, her mesajın çevirisi kendi balonunun üstünde (varsayılan açık).
     public var gta6Phone = true
+    /// Telefon paneli çerçevesiz, yarı saydam bir sütun olarak çizilir (kapalıyken telefonun yanında ikinci bir telefon
+    /// gibi; Windows'taki Gta6Options.PhoneColumn).
+    public var gta6PhoneColumn = false
+    /// GTA 6 seçenekleri (Windows'taki Gta6Options; varsayılanları açık): konuşmacı adı Türkçede rolüyle yazılır,
+    /// sağ alttaki tuş ipuçları çevrilir, telefon bildirim kartı balon olarak çevrilir, sahnedeki yazılar (tabela,
+    /// plaka) altyazı sayılmaz.
+    public var gta6SpeakerNames = true
+    public var gta6Hud = true
+    public var gta6MessageCard = true
+    public var gta6SceneFilter = true
     /// Sürekli okunan ek alan yuvaları (çekirdeğin ExtraSlots'u; JSON biçimi Android'deki `extraAreas` ile aynı).
     public var extraAreas = ExtraSlots()
 
@@ -87,6 +97,11 @@ public struct Settings: Equatable, Sendable {
             "autoRegion": autoRegion,
             "buttonLayout": buttonLayout,
             "gta6Phone": gta6Phone,
+            "gta6PhoneColumn": gta6PhoneColumn,
+            "gta6SpeakerNames": gta6SpeakerNames,
+            "gta6Hud": gta6Hud,
+            "gta6MessageCard": gta6MessageCard,
+            "gta6SceneFilter": gta6SceneFilter,
             "extraAreas": extraAreas.json(),
             "style": style.json,
         ]
@@ -118,6 +133,11 @@ public struct Settings: Equatable, Sendable {
         let layout = (JSONValue.string(json["buttonLayout"]) ?? "auto").lowercased()
         settings.buttonLayout = ["auto", "playstation", "xbox"].contains(layout) ? layout : "auto"
         settings.gta6Phone = JSONValue.bool(json["gta6Phone"]) ?? true
+        settings.gta6PhoneColumn = JSONValue.bool(json["gta6PhoneColumn"]) ?? false
+        settings.gta6SpeakerNames = JSONValue.bool(json["gta6SpeakerNames"]) ?? true
+        settings.gta6Hud = JSONValue.bool(json["gta6Hud"]) ?? true
+        settings.gta6MessageCard = JSONValue.bool(json["gta6MessageCard"]) ?? true
+        settings.gta6SceneFilter = JSONValue.bool(json["gta6SceneFilter"]) ?? true
         settings.style = StyleSettings.from(json["style"] as? [String: Any])
         return settings
     }

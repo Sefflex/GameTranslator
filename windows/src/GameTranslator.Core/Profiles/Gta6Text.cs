@@ -19,7 +19,7 @@ public static class Gta6Text
     {
         var match = Directions.Match(line);
         if (!match.Success) return false;
-        var rest = Regex.Replace(line[match.Length..], @"(?i)\b(left|right|then|in|\d+([.,]\d+)?\s*(ft|mi|yd|km|m))\b", "");
+        var rest = Regex.Replace(line[match.Length..], @"(?i)\b(left|right|then|in|\d+([.,]\d+)?\s*(ft|mi|yd|km|m))\b", "", RegexOptions.CultureInvariant);
         return rest.Count(char.IsLetter) <= 2;
     }
 
@@ -53,7 +53,7 @@ public static class Gta6Text
         if (reading.Lines.Count is > 2 or 0) return false;
         var text = string.Join(' ', reading.Lines.Select(line => line.Text));
         return Regex.IsMatch(text, @"(?<!\d)\d{1,2}:\d{2}(?!\d)") && text.Count(char.IsLetter) <= 24 ||
-               Regex.IsMatch(text, @"\b(Calling|Incoming call|Call ended|Missed call)\b", RegexOptions.IgnoreCase);
+               Regex.IsMatch(text, @"\b(Calling|Incoming call|Call ended|Missed call)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     /// <summary>

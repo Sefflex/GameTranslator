@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+  <!--
+    Telefon alt sisteminin Swift çekirdekle eşdeğerlik test vektörlerini üretir (README: Program.cs başındaki yorum).
+    Windows çözümüne (GameTranslator.Windows.slnx) eklenmez; Mac'te de çalışır (komut Program.cs başında).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GameTranslator.Core\GameTranslator.Core.csproj" />
+  </ItemGroup>
+</Project>

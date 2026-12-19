@@ -118,6 +118,8 @@ public final class RegionWatcher: @unchecked Sendable {
         public var lineHeight: Double?
         public var key: String
         public var colored: [ColoredPhrase] = []
+        /// Çevrilmeden olduğu gibi gösterilecek parçaların sırası (`keepAsIs`).
+        public var kept: [Int] = []
     }
 
     private final class State {
@@ -208,6 +210,9 @@ public final class RegionWatcher: @unchecked Sendable {
     private var keeps = false
     private var skipper: ((String) -> Bool)?
     private var words: ((String) -> Bool)?
+    private var shaper: ((WatchedArea, Reading) -> Reading)?
+    private var retrier: ((WatchedArea, Reading) -> TextBox?)?
+    private var keeper: ((WatchedArea, String) -> Bool)?
 
     /// `translator`: çeviri motoru; hat yeniden kurulunca değiştirilir. `executor`: turların çalıştığı yer (telefonda
     /// ayrı bir iş parçacığı; testlerde aynı iş parçacığı). `prefetchExecutor`: kararlılık beklenirken çevirinin şimdiden
@@ -258,6 +263,23 @@ public final class RegionWatcher: @unchecked Sendable {
     public var wordCheck: ((String) -> Bool)? {
         get { locked { words } }
         set { locked { words = newValue } }
+    }
+
+    /// Okumayı alana göre düzenler (oyun profili: telefon mesajı kartı); nil ise olduğu gibi kalır.
+    public var shapeReading: ((WatchedArea, Reading) -> Reading)? {
+        get { locked { shaper } }
+        set { locked { shaper = newValue } }
+    }
+    /// Okumanın kaçırmış olabileceği satırın yeri (alana oranla; nil: yok). Bu şerit ayrıca okunur, bulunan ilk satır
+    /// okumanın başına eklenir (telefon mesajında gönderen adı).
+    public var retryStrip: ((WatchedArea, Reading) -> TextBox?)? {
+        get { locked { retrier } }
+        set { locked { retrier = newValue } }
+    }
+    /// Çevrilmeyip olduğu gibi gösterilecek parça (ör. mesajı gönderenin adı); nil ise hepsi çevrilir.
+    public var keepAsIs: ((WatchedArea, String) -> Bool)? {
+        get { locked { keeper } }
+        set { locked { keeper = newValue } }
     }
 
     /// Okuyucu simgeleri tanıyorsa (`IconReader`) tuş simgelerinin kumanda kararı; değilse nil.
@@ -348,9 +370,17 @@ public final class RegionWatcher: @unchecked Sendable {
         }
         if currentSession != started { return }
         let (skip, keep, check): (((String) -> Bool)?, Bool, ((String) -> Bool)?) = locked { (skipper, keeps, words) }
+        let (shape, retry, keepPart) = locked { (shaper, retrier, keeper) }
         locked { readCount += 1 }
-        let lines = skip.map { skip in reading.lines.filter { !skip($0.text) } } ?? reading.lines
+        var lines = skip.map { skip in reading.lines.filter { !skip($0.text) } } ?? reading.lines
+        if let strip = retry?(area, Reading(lines: lines)), crop.width > 8, crop.height > 8 {
+            lines = Self.withRetriedLine(lines, strip: strip, crop: crop, reader: reader)
+        }
+        if let shape { lines = shape(area, Reading(lines: lines)).lines }
         var candidate = Self.makeCandidate(lines, region: area.region, keepPrompts: keep, wordCheck: check)
+        if let keepPart, candidate.paragraphs.count > 1 {
+            candidate.kept = candidate.paragraphs.indices.filter { keepPart(area, candidate.paragraphs[$0]) }
+        }
         if !reading.colored.isEmpty {
             let paragraphs = candidate.paragraphs
             candidate.colored = reading.colored.filter { phrase in paragraphs.contains { $0.contains(phrase.text) } }
@@ -364,6 +394,21 @@ public final class RegionWatcher: @unchecked Sendable {
             // Yazı kararlı mı diye bir tur beklenirken çevirisi şimdiden istenir: doğrulanınca çoğu zaman hazırdır.
             prefetch(candidate, state)
         }
+    }
+
+    /// Şerit (alana oranla) ayrıca okunur; en az iki harf ya da rakamı olan ilk satırı, kutusu alana oranla yeniden
+    /// hesaplanıp okumanın başına eklenir. Şerit okunamazsa ilk okuma kalır.
+    private static func withRetriedLine(_ lines: [TextLine], strip: TextBox, crop: PixelImage, reader: RegionReader) -> [TextLine] {
+        let x = Int(strip.left * Double(crop.width)), y = Int(strip.top * Double(crop.height))
+        let width = Int((strip.right - strip.left) * Double(crop.width))
+        let height = Int((strip.bottom - strip.top) * Double(crop.height))
+        guard width >= 8, height >= 8, let read = try? reader.read(crop.crop(x, y, width, height)) else { return lines }
+        guard let first = read.lines.first(where: { $0.text.filter(\.isLetterOrDigit).count >= 2 }) else { return lines }
+        let w = strip.right - strip.left, h = strip.bottom - strip.top
+        let box = first.box.map {
+            TextBox(left: strip.left + $0.left * w, top: strip.top + $0.top * h, right: strip.left + $0.right * w, bottom: strip.top + $0.bottom * h)
+        }
+        return [TextLine(first.text, box: box)] + lines
     }
 
     private func commit(_ original: Candidate, _ area: WatchedArea, _ state: State, _ started: Int) {
@@ -500,13 +545,13 @@ public final class RegionWatcher: @unchecked Sendable {
 
     /// Çevirinin görevini verir (yoksa kurar, henüz başlatmaz); başarısızı listeden çıkar ki sonra yeniden denensin.
     private func translation(_ candidate: Candidate) -> TranslationTask {
-        let key = candidate.key, paragraphs = candidate.paragraphs
+        let key = candidate.key, paragraphs = candidate.paragraphs, kept = candidate.kept
         return locked {
             if let existing = inflight[key] { return existing }
             if inflight.count > 32 { inflight.removeAll() }
             let task = TranslationTask { [weak self] in
                 guard let self else { throw TranslationFailed() }
-                return try self.translateAll(paragraphs)
+                return try self.translateAll(paragraphs, kept: kept)
             }
             task.onFailure = { [weak self, weak task] in
                 guard let self else { return }
@@ -530,13 +575,16 @@ public final class RegionWatcher: @unchecked Sendable {
         executor { task.run() }
     }
 
-    private func translateAll(_ paragraphs: [String]) throws -> Translated {
+    private func translateAll(_ paragraphs: [String], kept: [Int] = []) throws -> Translated {
         let lookup = packLookup, engine = translator
-        var result: [String?] = paragraphs.map { paragraph in
+        var result: [String?] = paragraphs.enumerated().map { i, paragraph in
+            if kept.contains(i) { return nil }
             guard let text = lookup?(paragraph)?.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return text
         }
         let fromPack = result.compactMap { $0 }.count
+        // Olduğu gibi kalacak parçalar çevirmene gitmez.
+        for i in kept where i < result.count { result[i] = paragraphs[i] }
         for i in result.indices where result[i] == nil {
             guard let value = try engine(paragraphs[i]) else { throw TranslationFailed() }
             result[i] = value
@@ -552,6 +600,18 @@ public final class RegionWatcher: @unchecked Sendable {
     }
 
     /// Çeviri durdu ya da hat yeniden kuruldu: süren tur bırakılır, TV'deki ek alan kutuları kalkar.
+    /// Kaynak yarıda kesilmişse ("…" ya da "..." ile bitiyorsa) çeviri de "…" ile biter: çevirmen kesik cümleyi
+    /// tamamlanmış gibi noktayla bitirebiliyor (Windows: RegionWatcher.KeepCut).
+    public static func keepCut(_ source: String, _ translation: String) -> String {
+        let trimmedSource = source.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+        let cut = trimmedSource.hasSuffix("…") || trimmedSource.hasSuffix("...")
+        let trimmed = translation.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+        if !cut || trimmed.hasSuffix("…") || trimmed.hasSuffix("...") { return translation }
+        var end = trimmed
+        while let last = end.last, last == "." || last == " " { end.removeLast() }
+        return end + "…"
+    }
+
     public func reset() {
         let shown: Bool = locked {
             session += 1
