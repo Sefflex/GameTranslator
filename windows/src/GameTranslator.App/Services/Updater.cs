@@ -12,14 +12,14 @@ namespace GameTranslator.App.Services;
 /// <summary>
 /// Uygulamanın kendini güncellemesi (Velopack). Güncelleme dosyaları sürümlerin yayımlandığı yerden düz HTTP ile alınır:
 /// <c>{adres}/releases.win.json</c> (sürüm listesi) ve aynı klasördeki <c>GameTranslator-x.y.z-full.nupkg</c>.
-/// Varsayılan adres GitLab paket deposundaki sabit güncelleme kanalıdır (App projesinde <c>GameTranslatorUpdateUrl</c>;
-/// dosyaları scripts/publish-gitlab-release.py yükler). Yalnız kurulum dosyasıyla (Setup.exe) kurulan kopya kendini
+/// Varsayılan adres GitHub'daki sabit güncelleme kanalıdır ("updates" sürümü; App projesinde <c>GameTranslatorUpdateUrl</c>;
+/// dosyaları scripts/publish-github-release.py yükler). Yalnız kurulum dosyasıyla (Setup.exe) kurulan kopya kendini
 /// günceller; zip'ten açılan kopyada yeni sürüm bildirilir ve indirme sayfası açılır.
 /// </summary>
 internal sealed class Updater : IUpdater
 {
     /// <summary>Sürümlerin insan için sayfası (zip kullanıcısına açılır).</summary>
-    private const string ReleasesPage = "https://gitlab.com/sefflex/GameTranslator/-/releases";
+    private const string ReleasesPage = "https://github.com/Sefflex/GameTranslator/releases";
 
     private readonly UpdateManager? manager;
     private readonly Uri? feed;
