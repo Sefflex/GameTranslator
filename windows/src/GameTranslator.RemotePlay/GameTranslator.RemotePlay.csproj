@@ -26,4 +26,11 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
+  <!-- Akıcı ekran kitaplığı (SmoothScreen.cs): kaynağı kayıp, 1.9.4 paketindeki ikili dosya kullanılır.
+       Depoda tutulmaz; Surum-Cikar-Windows.bat yokluğunu denetler. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\native\bin\gametranslator_smooth.dll')">
+    <None Include="$(MSBuildThisFileDirectory)..\..\native\bin\gametranslator_smooth.dll" Link="gametranslator_smooth.dll"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
 </Project>

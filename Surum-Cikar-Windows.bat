@@ -32,6 +32,7 @@ if not exist "chiaki\*" set "MISSING=%MISSING% [chiaki\ - PS5 bağlantısı]"
 if not exist "windows\build\ct2\python.exe" set "MISSING=%MISSING% [windows\build\ct2\ - internetsiz çeviri]"
 if not exist "scripts\bin\node.exe" set "MISSING=%MISSING% [scripts\bin\node.exe - PS5 eşleştirme]"
 if not exist "windows\native\bin\gametranslator_native.dll" set "MISSING=%MISSING% [windows\native\bin\gametranslator_native.dll - PS5 baglantisi (yoksa uygulama eski chiaki penceresine duser)]"
+if not exist "windows\native\bin\gametranslator_smooth.dll" set "MISSING=%MISSING% [windows\native\bin\gametranslator_smooth.dll - akici ekran (kurulu 1.9.4 klasorunden)]"
 if defined MISSING (
     echo [HATA] Şu parçalar eksik:%MISSING%
     echo   Bunlar depoda yok; Emir'in Windows bilgisayarındaki GameTranslator klasöründen bu klasöre kopyalayın.
@@ -77,6 +78,7 @@ echo [2/3] Uygulama derleniyor...
 if exist publish rmdir /s /q publish
 dotnet publish "windows\src\GameTranslator.App\GameTranslator.App.csproj" -c Release -r win-x64 --self-contained -o publish || goto :fail
 if not exist "publish\gametranslator_native.dll" (echo HATA: publish icinde gametranslator_native.dll yok & goto :fail)
+if not exist "publish\gametranslator_smooth.dll" (echo HATA: publish icinde gametranslator_smooth.dll yok & goto :fail)
 
 echo [3/3] Kurulum dosyası ve güncelleme paketi hazırlanıyor...
 rem Paket adı GameTranslator kalmalı: kurulu uygulamalar güncellemeyi bu adla tanır.
