@@ -1,0 +1,685 @@
+{
+  "ratios": [
+    {
+      "value": "0.8",
+      "text": "0.8"
+    },
+    {
+      "value": "0.875",
+      "text": "0.875"
+    },
+    {
+      "value": "0.87499",
+      "text": "0.875"
+    },
+    {
+      "value": "1.4",
+      "text": "1"
+    },
+    {
+      "value": "-1",
+      "text": "0"
+    },
+    {
+      "value": "5E-05",
+      "text": "0"
+    },
+    {
+      "value": "0.00015",
+      "text": "0.0002"
+    },
+    {
+      "value": "0.00025",
+      "text": "0.0002"
+    },
+    {
+      "value": "0.12345",
+      "text": "0.1234"
+    },
+    {
+      "value": "0.12355",
+      "text": "0.1236"
+    },
+    {
+      "value": "0.33335",
+      "text": "0.3334"
+    },
+    {
+      "value": "0.0123",
+      "text": "0.0123"
+    },
+    {
+      "value": "0.30000000000000004",
+      "text": "0.3"
+    },
+    {
+      "value": "0.99995",
+      "text": "1"
+    },
+    {
+      "value": "0.99994",
+      "text": "0.9999"
+    },
+    {
+      "value": "1",
+      "text": "1"
+    },
+    {
+      "value": "0",
+      "text": "0"
+    },
+    {
+      "value": "0.72",
+      "text": "0.72"
+    },
+    {
+      "value": "0.123449999999",
+      "text": "0.1234"
+    }
+  ],
+  "numbers": [
+    {
+      "value": "1",
+      "text": "1"
+    },
+    {
+      "value": "0.0001",
+      "text": "0.0001"
+    },
+    {
+      "value": "1E-05",
+      "text": "1E-05"
+    },
+    {
+      "value": "1.2345E-05",
+      "text": "1.2345E-05"
+    },
+    {
+      "value": "100000000000000",
+      "text": "100000000000000"
+    },
+    {
+      "value": "1000000000000000",
+      "text": "1000000000000000"
+    },
+    {
+      "value": "10000000000000000",
+      "text": "10000000000000000"
+    },
+    {
+      "value": "1E+17",
+      "text": "1E+17"
+    },
+    {
+      "value": "1.2345678901234568E+17",
+      "text": "1.2345678901234568E+17"
+    },
+    {
+      "value": "-0",
+      "text": "-0"
+    },
+    {
+      "value": "0.30000000000000004",
+      "text": "0.30000000000000004"
+    },
+    {
+      "value": "0.925",
+      "text": "0.925"
+    },
+    {
+      "value": "1.5",
+      "text": "1.5"
+    },
+    {
+      "value": "-2.25",
+      "text": "-2.25"
+    },
+    {
+      "value": "12345.678",
+      "text": "12345.678"
+    },
+    {
+      "value": "0.0267",
+      "text": "0.0267"
+    },
+    {
+      "value": "0.0244",
+      "text": "0.0244"
+    },
+    {
+      "value": "5E-324",
+      "text": "5E-324"
+    },
+    {
+      "value": "1.7976931348623157E+308",
+      "text": "1.7976931348623157E+308"
+    },
+    {
+      "value": "0.012",
+      "text": "0.012"
+    },
+    {
+      "value": "100",
+      "text": "100"
+    },
+    {
+      "value": "2.5E-05",
+      "text": "2.5E-05"
+    }
+  ],
+  "round4": [
+    {
+      "value": "0.12345",
+      "text": "0.1234"
+    },
+    {
+      "value": "0.03125",
+      "text": "0.0312"
+    },
+    {
+      "value": "5E-05",
+      "text": "0"
+    },
+    {
+      "value": "0.00015",
+      "text": "0.0001"
+    },
+    {
+      "value": "1.23456789",
+      "text": "1.2346"
+    },
+    {
+      "value": "-0.33335",
+      "text": "-0.3334"
+    },
+    {
+      "value": "0.0444449",
+      "text": "0.0444"
+    },
+    {
+      "value": "2.00005",
+      "text": "2"
+    },
+    {
+      "value": "0.30000000000000004",
+      "text": "0.3"
+    }
+  ],
+  "strings": [
+    {
+      "value": "Merhaba \"dünya\"\n\t\\ İıŞşĞğÜüÖöÇç",
+      "text": "\"Merhaba \\\"dünya\\\"\\n\\t\\\\ İıŞşĞğÜüÖöÇç\""
+    },
+    {
+      "value": "مرحبا",
+      "text": "\"مرحبا\""
+    },
+    {
+      "value": "a\u0001b\u001Fc\u007Fd\u0085e\u009F",
+      "text": "\"a\\u0001b\\u001Fc\\u007Fd\\u0085e\\u009F\""
+    },
+    {
+      "value": "emoji \uD83D\uDE00\uD83D\uDC4D\uD83C\uDFFD",
+      "text": "\"emoji \\uD83D\\uDE00\\uD83D\\uDC4D\\uD83C\\uDFFD\""
+    },
+    {
+      "value": "nbsp\u00A0x\u2028y\u2029z",
+      "text": "\"nbsp\\u00A0x\\u2028y\\u2029z\""
+    },
+    {
+      "value": "zw​j‍k\uFEFFl­m",
+      "text": "\"zw​j‍k\\uFEFFl­m\""
+    },
+    {
+      "value": "<>&'`+=",
+      "text": "\"<>&'`+=\""
+    },
+    {
+      "value": "\u2009thin\u3000ideo",
+      "text": "\"\\u2009thin\\u3000ideo\""
+    },
+    {
+      "value": "€£¥©®™…–—“”‘’«»",
+      "text": "\"€£¥©®™…–—“”‘’«»\""
+    },
+    {
+      "value": "\uE000private",
+      "text": "\"\\uE000private\""
+    },
+    {
+      "value": "\u0378undefined",
+      "text": "\"\\u0378undefined\""
+    },
+    {
+      "value": "ﬁ ß ẞ",
+      "text": "\"ﬁ ß ẞ\""
+    },
+    {
+      "value": "̀combining é",
+      "text": "\"̀combining é\""
+    },
+    {
+      "value": "�\uFFFE\uFFFF",
+      "text": "\"�\\uFFFE\\uFFFF\""
+    },
+    {
+      "value": "日本語 한국어 中文",
+      "text": "\"日本語 한국어 中文\""
+    },
+    {
+      "value": "؜‎‏‪⁦",
+      "text": "\"؜‎‏‪⁦\""
+    }
+  ],
+  "chat": [
+    {
+      "sender": "Lucia",
+      "text": "Neredesin? \"Hemen\" gel.\nBekliyorum…",
+      "box": [
+        0.7,
+        0.8,
+        0.99,
+        0.95
+      ],
+      "bg": "#1c1c26",
+      "fg": "#ffffff",
+      "line": 0.0312,
+      "avatar": "/chat/1.png?v=1",
+      "badge": "/chat/2.png?v=2",
+      "frame": "event: chat\ndata: {\"avatar\":\"/chat/1.png?v=1\",\"badge\":\"/chat/2.png?v=2\",\"bg\":\"#1c1c26\",\"box\":{\"bottom\":0.95,\"left\":0.7,\"right\":0.99,\"top\":0.8},\"fg\":\"#ffffff\",\"line\":0.0312,\"sender\":\"Lucia\",\"text\":\"Neredesin? \\\"Hemen\\\" gel.\\nBekliyorum…\"}\n\n"
+    },
+    {
+      "sender": null,
+      "text": "",
+      "box": null,
+      "bg": null,
+      "fg": null,
+      "line": null,
+      "avatar": null,
+      "badge": null,
+      "frame": "event: chat\ndata: {\"sender\":\"\",\"text\":\"\"}\n\n"
+    },
+    {
+      "sender": null,
+      "text": "Paket geldi",
+      "box": [
+        0.70004999,
+        5E-05,
+        1.2,
+        -0.1
+      ],
+      "bg": "#2a2a33",
+      "fg": null,
+      "line": 0.12345,
+      "avatar": null,
+      "badge": null,
+      "frame": "event: chat\ndata: {\"bg\":\"#2a2a33\",\"box\":{\"bottom\":0,\"left\":0.7,\"right\":1,\"top\":0},\"line\":0.1234,\"sender\":\"\",\"text\":\"Paket geldi\"}\n\n"
+    },
+    {
+      "sender": "Cal & Jason",
+      "text": "Tamam",
+      "box": [
+        0.123449999999,
+        0.5,
+        0.75,
+        0.875
+      ],
+      "bg": null,
+      "fg": "#eeeeee",
+      "line": 0.03125,
+      "avatar": null,
+      "badge": "/chat/3.png?v=3",
+      "frame": "event: chat\ndata: {\"badge\":\"/chat/3.png?v=3\",\"box\":{\"bottom\":0.875,\"left\":0.1234,\"right\":0.75,\"top\":0.5},\"fg\":\"#eeeeee\",\"line\":0.0312,\"sender\":\"Cal & Jason\",\"text\":\"Tamam\"}\n\n"
+    },
+    {
+      "sender": "Boss",
+      "text": "مرحبا بك",
+      "box": [
+        0.1,
+        0.2,
+        0.3,
+        0.4
+      ],
+      "bg": "#000000",
+      "fg": "#ffffff",
+      "line": 0.0444449,
+      "avatar": null,
+      "badge": null,
+      "frame": "event: chat\ndata: {\"bg\":\"#000000\",\"box\":{\"bottom\":0.4,\"left\":0.1,\"right\":0.3,\"top\":0.2},\"fg\":\"#ffffff\",\"line\":0.0444,\"sender\":\"Boss\",\"text\":\"مرحبا بك\"}\n\n"
+    }
+  ],
+  "hints": [
+    {
+      "items": [
+        {
+          "text": "HEDEF BELİRLE",
+          "box": [
+            0.8,
+            0.9,
+            0.95,
+            0.93
+          ],
+          "above": false
+        },
+        {
+          "text": "GERİ",
+          "box": [
+            0.85,
+            0.94,
+            0.95,
+            0.97
+          ],
+          "above": true
+        }
+      ],
+      "frame": "event: hints\ndata: {\"items\":[{\"above\":false,\"box\":{\"bottom\":0.93,\"left\":0.8,\"right\":0.95,\"top\":0.9},\"text\":\"HEDEF BELİRLE\"},{\"above\":true,\"box\":{\"bottom\":0.97,\"left\":0.85,\"right\":0.95,\"top\":0.94},\"text\":\"GERİ\"}]}\n\n"
+    },
+    {
+      "items": [],
+      "frame": "event: hints\ndata: {\"items\":[]}\n\n"
+    },
+    {
+      "items": [
+        {
+          "text": "ŞİMDİ ÖDE",
+          "box": [
+            0.70005,
+            0.12345,
+            1.01,
+            0.99995
+          ],
+          "above": false
+        }
+      ],
+      "frame": "event: hints\ndata: {\"items\":[{\"above\":false,\"box\":{\"bottom\":1,\"left\":0.7,\"right\":1,\"top\":0.1234},\"text\":\"ŞİMDİ ÖDE\"}]}\n\n"
+    }
+  ],
+  "speakers": [
+    {
+      "colors": {
+        "Lucia": "rgb(255, 120, 200)",
+        "Jason": "rgb(100, 200, 255)"
+      },
+      "frame": "event: speakers\ndata: {\"colors\":{\"Jason\":\"rgb(100, 200, 255)\",\"Lucia\":\"rgb(255, 120, 200)\"}}\n\n"
+    },
+    {
+      "colors": {},
+      "frame": "event: speakers\ndata: {\"colors\":{}}\n\n"
+    },
+    {
+      "colors": {
+        "boss": "rgb(1, 2, 3)",
+        "Brian": "rgb(4, 5, 6)",
+        "Cal": "rgb(7, 8, 9)",
+        "Zed": "rgb(9, 9, 9)",
+        "Oscar": "rgb(1, 1, 1)",
+        "Ömer": "rgb(2, 2, 2)",
+        "Ivan": "rgb(3, 3, 3)",
+        "İbrahim": "rgb(4, 4, 4)",
+        "ırmak": "rgb(5, 5, 5)",
+        "Jason Duval": "rgb(6, 6, 6)",
+        "jason": "rgb(7, 7, 7)",
+        "Çetin": "rgb(8, 8, 8)",
+        "Cem": "rgb(9, 9, 9)",
+        "Şule": "rgb(1, 9, 9)",
+        "Sam": "rgb(2, 9, 9)",
+        "Dr. Hale": "rgb(3, 9, 9)",
+        "DJ": "rgb(4, 9, 9)",
+        "Lucia": "rgb(5, 9, 9)"
+      },
+      "frame": "event: speakers\ndata: {\"colors\":{\"Brian\":\"rgb(4, 5, 6)\",\"Cal\":\"rgb(7, 8, 9)\",\"Cem\":\"rgb(9, 9, 9)\",\"DJ\":\"rgb(4, 9, 9)\",\"Dr. Hale\":\"rgb(3, 9, 9)\",\"Ivan\":\"rgb(3, 3, 3)\",\"Jason Duval\":\"rgb(6, 6, 6)\",\"Lucia\":\"rgb(5, 9, 9)\",\"Oscar\":\"rgb(1, 1, 1)\",\"Sam\":\"rgb(2, 9, 9)\",\"Zed\":\"rgb(9, 9, 9)\",\"boss\":\"rgb(1, 2, 3)\",\"jason\":\"rgb(7, 7, 7)\",\"Çetin\":\"rgb(8, 8, 8)\",\"Ömer\":\"rgb(2, 2, 2)\",\"İbrahim\":\"rgb(4, 4, 4)\",\"ırmak\":\"rgb(5, 5, 5)\",\"Şule\":\"rgb(1, 9, 9)\"}}\n\n"
+    },
+    {
+      "colors": {
+        "lucia": "rgb(1, 2, 3)",
+        "Lucia": "rgb(4, 5, 6)",
+        "LUCIA": "rgb(7, 8, 9)",
+        "Mike": "rgb(1, 1, 1)",
+        "mike": "rgb(2, 2, 2)"
+      },
+      "frame": "event: speakers\ndata: {\"colors\":{\"LUCIA\":\"rgb(7, 8, 9)\",\"Lucia\":\"rgb(4, 5, 6)\",\"Mike\":\"rgb(1, 1, 1)\",\"lucia\":\"rgb(1, 2, 3)\",\"mike\":\"rgb(2, 2, 2)\"}}\n\n"
+    }
+  ],
+  "profile": [
+    {
+      "id": "gta6",
+      "areas": [
+        {
+          "id": "objective",
+          "kind": "objective",
+          "box": [
+            "0.28",
+            "0.925",
+            "0.72",
+            "0.99"
+          ]
+        },
+        {
+          "id": "help",
+          "kind": "help",
+          "box": [
+            "0.01",
+            "0.22",
+            "0.27",
+            "0.53"
+          ]
+        },
+        {
+          "id": "phone_message",
+          "kind": "phone_message",
+          "box": [
+            "0.7",
+            "0.78",
+            "0.995",
+            "0.99"
+          ]
+        }
+      ],
+      "frame": "event: profile\ndata: {\"areas\":[{\"box\":{\"bottom\":0.99,\"left\":0.28,\"right\":0.72,\"top\":0.925},\"id\":\"objective\",\"kind\":\"objective\"},{\"box\":{\"bottom\":0.53,\"left\":0.01,\"right\":0.27,\"top\":0.22},\"id\":\"help\",\"kind\":\"help\"},{\"box\":{\"bottom\":0.99,\"left\":0.7,\"right\":0.995,\"top\":0.78},\"id\":\"phone_message\",\"kind\":\"phone_message\"}],\"id\":\"gta6\"}\n\n"
+    },
+    {
+      "id": null,
+      "areas": [],
+      "frame": "event: profile\ndata: {\"areas\":[],\"id\":\"\"}\n\n"
+    },
+    {
+      "id": "gta6",
+      "areas": [
+        {
+          "id": "extra1",
+          "kind": "",
+          "box": [
+            "0.30000000000000004",
+            "1E-05",
+            "1",
+            "0.5"
+          ]
+        },
+        {
+          "id": "help",
+          "kind": "help",
+          "box": [
+            "0.01",
+            "0.22",
+            "0.27",
+            "0.53"
+          ]
+        }
+      ],
+      "frame": "event: profile\ndata: {\"areas\":[{\"box\":{\"bottom\":0.5,\"left\":0.30000000000000004,\"right\":1,\"top\":1E-05},\"id\":\"extra1\",\"kind\":\"\"},{\"box\":{\"bottom\":0.53,\"left\":0.01,\"right\":0.27,\"top\":0.22},\"id\":\"help\",\"kind\":\"help\"}],\"id\":\"gta6\"}\n\n"
+    }
+  ],
+  "menu": [
+    {
+      "menu": {
+        "tabs": [],
+        "cards": [],
+        "full": false,
+        "list": [
+          {
+            "rect": [
+              "0.0625",
+              "0.2778",
+              "0.2083",
+              "0.0333"
+            ],
+            "bg": "#d8d8e0",
+            "fg": "#1c1c26",
+            "text": "HARİTA",
+            "sel": true,
+            "cap": "0.0333"
+          },
+          {
+            "rect": [
+              "0.0625",
+              "0.3148",
+              "0.2083",
+              "0.0333"
+            ],
+            "bg": "#1a1d2b",
+            "fg": "#ffffff",
+            "text": "AYARLAR",
+            "sel": false,
+            "cap": "0.0333"
+          }
+        ]
+      },
+      "frame": "event: menu\ndata: {\"cards\":[],\"full\":false,\"kind\":\"menu\",\"list\":[{\"bg\":\"#d8d8e0\",\"cap\":0.0333,\"fg\":\"#1c1c26\",\"rect\":[0.0625,0.2778,0.2083,0.0333],\"sel\":true,\"text\":\"HARİTA\"},{\"bg\":\"#1a1d2b\",\"cap\":0.0333,\"fg\":\"#ffffff\",\"rect\":[0.0625,0.3148,0.2083,0.0333],\"sel\":false,\"text\":\"AYARLAR\"}],\"tabs\":[]}\n\n"
+    },
+    {
+      "menu": {
+        "tabs": [
+          {
+            "rect": [
+              "0.1",
+              "0.05",
+              "0.08",
+              "0.03"
+            ],
+            "bg": "#ffffff",
+            "fg": "#000000",
+            "text": "HARİTA",
+            "sel": true,
+            "cap": "0.0185"
+          },
+          {
+            "rect": [
+              "0.2",
+              "0.05",
+              "0.1",
+              "0.03"
+            ],
+            "bg": "#202020",
+            "fg": "#ffffff",
+            "text": "İSTATİSTİKLER",
+            "sel": false,
+            "cap": "0.0185"
+          }
+        ],
+        "cards": [
+          {
+            "area": [
+              "0.6",
+              "0.3",
+              "0.25",
+              "0.55"
+            ],
+            "bg": "#14161f",
+            "border": "#ffcc00",
+            "borderH": "0.0028",
+            "head": "GÖREV",
+            "label": true,
+            "pic": "/menu/pic.png",
+            "prompts": [
+              {
+                "rect": [
+                  "0.62",
+                  "0.66",
+                  "0.1",
+                  "0.02"
+                ],
+                "text": "HEDEF BELİRLE"
+              }
+            ],
+            "rect": [
+              "0.6",
+              "0.3",
+              "0.25",
+              "0.4"
+            ],
+            "rows": [
+              {
+                "caps": true,
+                "text": "GÖREV"
+              },
+              {
+                "icon": "/menu/abc.png",
+                "iconH": "0.0204",
+                "text": "Lucia'yı bul"
+              },
+              {
+                "text": "Ödül",
+                "value": "$1.500",
+                "valueFg": "#d7a000"
+              },
+              {
+                "text": "Zorluk",
+                "valueH": "0.02",
+                "valuePic": "/menu/def.png"
+              },
+              {
+                "text": ""
+              }
+            ],
+            "text": "Lucia'yı bul Ödül Zorluk",
+            "textH": "0.0244",
+            "title": "ESKİ DOSTLAR",
+            "titleH": "0.0267"
+          },
+          {
+            "bg": "#000000",
+            "rect": [
+              "0.1",
+              "0.2",
+              "0.3",
+              "0.4"
+            ],
+            "rows": [],
+            "text": "",
+            "textH": "0.0244",
+            "title": "",
+            "titleH": "0.0267"
+          }
+        ],
+        "full": true
+      },
+      "frame": "event: menu\ndata: {\"cards\":[{\"area\":[0.6,0.3,0.25,0.55],\"bg\":\"#14161f\",\"border\":\"#ffcc00\",\"borderH\":0.0028,\"head\":\"GÖREV\",\"label\":true,\"pic\":\"/menu/pic.png\",\"prompts\":[{\"rect\":[0.62,0.66,0.1,0.02],\"text\":\"HEDEF BELİRLE\"}],\"rect\":[0.6,0.3,0.25,0.4],\"rows\":[{\"caps\":true,\"text\":\"GÖREV\"},{\"icon\":\"/menu/abc.png\",\"iconH\":0.0204,\"text\":\"Lucia'yı bul\"},{\"text\":\"Ödül\",\"value\":\"$1.500\",\"valueFg\":\"#d7a000\"},{\"text\":\"Zorluk\",\"valueH\":0.02,\"valuePic\":\"/menu/def.png\"},{\"text\":\"\"}],\"text\":\"Lucia'yı bul Ödül Zorluk\",\"textH\":0.0244,\"title\":\"ESKİ DOSTLAR\",\"titleH\":0.0267},{\"bg\":\"#000000\",\"rect\":[0.1,0.2,0.3,0.4],\"rows\":[],\"text\":\"\",\"textH\":0.0244,\"title\":\"\",\"titleH\":0.0267}],\"full\":true,\"kind\":\"menu\",\"tabs\":[{\"bg\":\"#ffffff\",\"cap\":0.0185,\"fg\":\"#000000\",\"rect\":[0.1,0.05,0.08,0.03],\"sel\":true,\"text\":\"HARİTA\"},{\"bg\":\"#202020\",\"cap\":0.0185,\"fg\":\"#ffffff\",\"rect\":[0.2,0.05,0.1,0.03],\"sel\":false,\"text\":\"İSTATİSTİKLER\"}]}\n\n"
+    }
+  ],
+  "menuClear": "event: menu-clear\ndata: {}\n\n",
+  "style": [
+    {
+      "fontSize": 46,
+      "placement": "cover",
+      "textColor": "white",
+      "speakerColor": false,
+      "font": "",
+      "frame": "event: style\ndata: {\"arabicFontUrl\":\"/font/11056fff634e.ttf\",\"background\":0,\"bold\":false,\"bottomPercent\":7,\"color\":\"#FFFFFF\",\"displayMode\":\"inApp\",\"fontFamily\":\"\",\"fontSize\":46,\"fontUrl\":\"\",\"placement\":\"cover\",\"regionBackground\":100,\"regionColor\":\"\",\"regionScale\":100,\"speakerColor\":\"\",\"speakerColors\":[],\"stackPrevious\":false,\"textColor\":\"white\"}\n\n"
+    },
+    {
+      "fontSize": 58,
+      "placement": "above",
+      "textColor": "yellow",
+      "speakerColor": true,
+      "font": "quicksand",
+      "frame": "event: style\ndata: {\"arabicFontUrl\":\"/font/11056fff634e.ttf\",\"background\":72,\"bold\":false,\"bottomPercent\":7,\"color\":\"#FFE600\",\"displayMode\":\"inApp\",\"fontFamily\":\"Quicksand\",\"fontSize\":58,\"fontUrl\":\"/font/f3adbd64fa9a.ttf\",\"placement\":\"above\",\"regionBackground\":100,\"regionColor\":\"\",\"regionScale\":100,\"speakerColor\":\"#64D2FF\",\"speakerColors\":[\"#64D2FF\",\"#FF9F0A\",\"#30D158\",\"#FF7AB6\",\"#C49BFF\"],\"stackPrevious\":true,\"textColor\":\"yellow\"}\n\n"
+    }
+  ],
+  "repeats": [
+    "event: hints\ndata: {\"items\":[{\"above\":false,\"box\":{\"bottom\":0.95,\"left\":0.8,\"right\":0.9,\"top\":0.9},\"text\":\"GERİ\"}]}\n\n",
+    "event: profile\ndata: {\"areas\":[],\"id\":\"gta6\"}\n\n",
+    "event: speakers\ndata: {\"colors\":{\"Lucia\":\"rgb(1, 2, 3)\"}}\n\n",
+    "event: hints\ndata: {\"items\":[]}\n\n",
+    "event: hints\ndata: {\"items\":[{\"above\":false,\"box\":{\"bottom\":0.95,\"left\":0.8,\"right\":0.9,\"top\":0.9},\"text\":\"GERİ\"}]}\n\n"
+  ]
+}

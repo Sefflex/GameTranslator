@@ -13,6 +13,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import com.gametranslator.gametranslator_mobile.core.UiText
 
 /**
  * Çeviri sürerken uygulamayı ayakta tutan ön plan servisi: ekran kapansa ya da başka uygulamaya geçilse de PS5
@@ -32,6 +33,14 @@ class TranslatorService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, TranslatorService::class.java))
         }
+
+        @Volatile private var live: TranslatorService? = null
+
+        /** Arayüz dili değişti: servis çalışıyorsa bildirim yeni dille yeniden yazılır. */
+        fun refreshNotification() {
+            val service = live ?: return
+            (service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, service.buildNotification())
+        }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -44,16 +53,31 @@ class TranslatorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        CrashLog.install(this)
+        Engine.note(2, "hizmet başladı (${if (intent == null) "sistem yeniden başlattı" else "kullanıcı başlattı"})")
+        // intent == null: hizmeti sistem yeniden başlattı. Uygulama az önce çökerek kapandıysa çeviri kendiliğinden
+        // yeniden başlatılmaz; yoksa aynı hata her seferinde uygulamayı yeniden kapatır (kullanıcı "çeviri
+        // başlatılıyor" görüp ana ekrana atılıyordu). Neden günlükte yazar, kullanıcı çeviriyi kendisi başlatır.
+        if (intent == null && CrashLog.crashedRecently(this)) {
+            Engine.noteLastExit(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(NOTIFICATION_ID, notification)
+        live = this
         acquireLocks()
         Engine.start(this)
-        return START_STICKY
+        // START_NOT_STICKY: süreç ölürse (çökme, bellek) sistem hizmeti kendiliğinden yeniden başlatmaz. Eskiden
+        // yeniden başlatıyordu ve çeviri kullanıcı "başlat" demeden açılıyordu: çökme döngüsü, ve Xbox'ta kullanıcı
+        // istemeden açılıp kapanan uzaktan oynatma oturumu. Çeviriyi kullanıcı yeniden başlatır.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        live = null
         Engine.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         wifiLock?.let { if (it.isHeld) it.release() }
@@ -74,21 +98,23 @@ class TranslatorService : Service() {
         }
     }
 
+    /** Bildirim arayüz diliyle yazılır (Flutter'dan geçmez: [UiText]). */
     private fun buildNotification(): Notification {
+        UiText.use(Store(this).settings.uiLanguage)
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Çeviri", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, UiText.t("notification.channel"), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, TranslatorService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
         else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder
-            .setContentTitle("GameTranslator çalışıyor")
-            .setContentText("Oyun altyazıları çevriliyor")
+            .setContentTitle(UiText.t("notification.title"))
+            .setContentText(UiText.t("notification.text"))
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Durdur", stop).build())
+            .addAction(Notification.Action.Builder(null, UiText.t("notification.stop"), stop).build())
             .build()
     }
 }

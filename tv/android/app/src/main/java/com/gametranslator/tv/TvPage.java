@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// CouchSubs'tan uyarlanmıştır (AGPL-3.0, github.com/yorulmazsinan/couchsubs, tv-android/).
+package com.gametranslator.tv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.View;
+import android.view.WindowManager;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
+
+/**
+ * LG ve Samsung'la ortak arayüzü (altyazı, üst üste satırlar, renk, boyut) çalıştıran şeffaf WebView ve sayfanın
+ * "AndroidTV" köprüsü. Uygulama içi mod (MainActivity) ve katman modu (OverlayService) aynı sayfayı kullanır;
+ * HDMI'yı nasıl gösterecekleri kendilerine kalır.
+ */
+final class TvPage {
+    /** Sayfayı barındıran taraf. Hepsi UI iş parçacığında çağrılır. */
+    interface Host {
+        void showHdmi(int port);
+
+        void exit();
+
+        /** Bilgisayar görüntü modunu değiştirdi (yeni mod kaydedildikten sonra çağrılır). */
+        void displayModeChanged(String mode);
+    }
+
+    private static final String LOG_TAG = "TVConsole";
+    private static final String PREFS = "gametranslator";
+    private static final String KEY_DISPLAY_MODE = "displayMode";
+
+    final WebView webView;
+    private final Context context;
+    private final Host host;
+    private final boolean overlay;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private String launchParams;
+
+    TvPage(Context context, Host host, String launchParams, boolean overlay) {
+        this.context = context;
+        this.host = host;
+        this.launchParams = launchParams;
+        this.overlay = overlay;
+
+        webView = new WebView(context);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        // Sayfa file:// adresinden bilgisayarın sunucusuna bağlanır (EventSource, dublaj sesi).
+        settings.setAllowFileAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        WebView.setWebContentsDebuggingEnabled(true);
+        // Türkçe dublaj: bilgisayardan gelen ses kumandaya basılmadan çalabilsin.
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        // Sayfanın 1920 piksellik viewport'u kullanılır ve ekrana sığdırılır (bkz. index.html); yoksa yazılar iki kat büyük.
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setSupportZoom(false);
+        // Ölçek fiziksel piksel başına yüzde: 1920 CSS pikseli ekranın tam genişliğine sığar (1080p'de %100).
+        webView.setInitialScale(fitScalePercent());
+        webView.addJavascriptInterface(new Bridge(), "AndroidTV");
+        // Sayfanın konsol iletileri ve yükleme hataları logcat'e (TVConsole) düşer; TV'de sorun ararken adb logcat ile okunur.
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                Log.d(LOG_TAG, (overlay ? "[katman] " : "") + message.message()
+                        + " [" + message.sourceId() + ":" + message.lineNumber() + "]");
+                return true;
+            }
+        });
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                Log.e(LOG_TAG, "WebView error " + errorCode + ": " + description + " at " + failingUrl);
+            }
+        });
+    }
+
+    void load() {
+        webView.loadUrl("file:///android_asset/tv/index.html");
+    }
+
+    /** Uygulama yeniden başlatıldı: yeni parametreler sayfaya iletilir. */
+    void relaunch(String params) {
+        if (params == null || params.isEmpty()) return;
+        launchParams = params;
+        evaluate("window.__onRelaunch(" + quoted(params) + ")");
+    }
+
+    String launchParams() { return launchParams; }
+
+    void status(String kind) {
+        evaluate("window.__onHdmiStatus(" + quoted(kind) + ")");
+    }
+
+    /** Uygulama arka plana geçti ya da öne geldi: arka plandayken dublaj sesi çıkmaz (bkz. platform.js). */
+    void background(boolean hidden) {
+        evaluate("window.__onBackground && window.__onBackground(" + hidden + ")");
+    }
+
+    void key(int code) {
+        evaluate("window.__onKey(" + code + ")");
+    }
+
+    void destroy() {
+        ui.removeCallbacksAndMessages(null);
+        webView.destroy();
+    }
+
+    private void evaluate(String script) {
+        ui.post(() -> webView.evaluateJavascript(script, null));
+    }
+
+    private static String quoted(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /** Sayfanın 1920 CSS piksellik genişliğini ekranın fiziksel genişliğine sığdıran WebView ölçeği (yüzde). */
+    private int fitScalePercent() {
+        DisplayMetrics metrics = new DisplayMetrics();
+        WindowManager windows = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        windows.getDefaultDisplay().getRealMetrics(metrics);
+        int width = Math.max(metrics.widthPixels, metrics.heightPixels);
+        return width > 0 ? Math.max(1, Math.round(width * 100f / 1920f)) : 0;
+    }
+
+    // --- Görüntü modu tercihi ---
+
+    static String storedDisplayMode(Context context) {
+        String mode = DisplayMode.normalize(prefs(context).getString(KEY_DISPLAY_MODE, null));
+        return mode == null ? DisplayMode.IN_APP : mode;
+    }
+
+    /** Yeni modu kaydeder; kayıtlı olandan farklıysa true döner. */
+    static boolean storeDisplayMode(Context context, String mode) {
+        if (!DisplayMode.isChange(storedDisplayMode(context), mode)) return false;
+        prefs(context).edit().putString(KEY_DISPLAY_MODE, DisplayMode.normalize(mode)).apply();
+        return true;
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public String launchParams() { return launchParams; }
+
+        @JavascriptInterface
+        public void showHdmi(int port) { ui.post(() -> host.showHdmi(port)); }
+
+        /**
+         * Konsolun girişi (bkz. HdmiInputs.pick): CEC'te PS5/Xbox adı, en son görüntü gelen giriş, tek bağlı giriş;
+         * bulunamazsa 0. Sayfa kayıtlı elle seçim yoksa açılışta ve "0" tuşunda sorar.
+         */
+        @JavascriptInterface
+        public int consolePort() { return HdmiInputs.pick(context, 0).port; }
+
+        @JavascriptInterface
+        public String localAddress() {
+            try {
+                for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                    if (!face.isUp() || face.isLoopback()) continue;
+                    for (InetAddress address : Collections.list(face.getInetAddresses())) {
+                        if (address instanceof Inet4Address && address.isSiteLocalAddress()) return address.getHostAddress();
+                    }
+                }
+            } catch (Exception ignored) {
+                return "";
+            }
+            return "";
+        }
+
+        @JavascriptInterface
+        public void exit() { ui.post(host::exit); }
+
+        /** Sayfa katman penceresinde mi çalışıyor (kumanda yok, bekleme kutusu gizlenir). */
+        @JavascriptInterface
+        public boolean isOverlay() { return overlay; }
+
+        /** Bilgisayarın style olayındaki displayMode; yalnız değişiklik ise modu değiştirir. */
+        @JavascriptInterface
+        public void setDisplayMode(String mode) {
+            ui.post(() -> {
+                if (storeDisplayMode(context, mode)) host.displayModeChanged(DisplayMode.normalize(mode));
+            });
+        }
+
+        /** Panelde görünen sürüm: Android uygulamasının kendi sürümü (ortak sayfadaki sayı diğer TV'lerinkidir). */
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                return "";
+            }
+        }
+    }
+}

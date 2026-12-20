@@ -48,10 +48,13 @@ class AndroidTvInstaller(host: String, private val keyFile: File, port: Int = DE
                 adb.run("shell:cmd package install-existing $PACKAGE_NAME")
                 val installed = versionFromDumpsys(adb.run("shell:dumpsys package $PACKAGE_NAME"))
                 if (!force && installed != null && !Versions.isNewer(version, installed)) {
+                    // Bu izni vermeyen eski bir sürümün kurduğu güncel uygulama da izni alsın.
+                    grantOverlay(adb)
                     onProgress("launching")
                     if (!launch(adb, server).contains("Error")) return@guard Result(installed, false)
                 }
                 install(adb, apk, cancel)
+                grantOverlay(adb)
                 onProgress("launching")
                 launch(adb, server)
                 Result(version, true)
@@ -94,6 +97,21 @@ class AndroidTvInstaller(host: String, private val keyFile: File, port: Int = DE
         return result
     }
 
+    /**
+     * "Diğer uygulamaların üzerinde göster" iznini verir: TV uygulamasının katman modu (HDMI'yı TV kendi gösterir, altyazı
+     * üstteki şeffaf pencerede) bunu ister. Android TV'de bu ayar çoğu zaman menüde yoktur; ADB ile verilir. Verilemezse
+     * kurulum yine başarılıdır, TV uygulaması nasıl verileceğini kendisi anlatır. CouchSubs'tan uyarlanmıştır (AGPL-3.0).
+     */
+    private fun grantOverlay(adb: AdbClient): Boolean = try {
+        var output = adb.run("shell:appops set $PACKAGE_NAME SYSTEM_ALERT_WINDOW allow")
+        // Bazı Android sürümlerinde appops yerine izin olarak verilir.
+        if (overlayGrantFailed(output)) output = adb.run("shell:pm grant $PACKAGE_NAME android.permission.SYSTEM_ALERT_WINDOW")
+        !overlayGrantFailed(output)
+    } catch (error: TvInstallException) {
+        if (error.error == TvError.CONNECTION_LOST) throw error
+        false
+    }
+
     /** APK'yı kurar. İmzası farklı eski bir kopya varsa önce onu kaldırır. */
     private fun install(adb: AdbClient, apk: ByteArray, cancel: Cancel) {
         adb.timeout(180_000)
@@ -134,6 +152,12 @@ class AndroidTvInstaller(host: String, private val keyFile: File, port: Int = DE
     companion object {
         const val DEFAULT_PORT = 5555
         const val PACKAGE_NAME = "com.gametranslator.tv"
+
+        /** appops ve pm başarıda bir şey yazmaz; hata metni döner. */
+        fun overlayGrantFailed(output: String): Boolean {
+            val text = output.lowercase()
+            return text.contains("error") || text.contains("exception") || text.contains("unknown") || text.contains("not allowed")
+        }
 
         fun versionFromDumpsys(output: String): String? = Regex("versionName=(\\S+)").find(output)?.groupValues?.get(1)
 

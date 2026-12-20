@@ -32,6 +32,56 @@ public enum OcrNoise {
         return kept.joined(separator: " ")
     }
 
+    /// Bir okumanın ne kadar sözcük gibi göründüğü (Windows: OcrNoise.Score): düzgün sözcüklerin harfleri artı, çöp
+    /// parçalar (simge, karışık büyük-küçük harf, sözcük ortasında ayraç, ünlüsüz sözcük) harf başına iki eksi sayılır.
+    public static func score(_ text: String) -> Int {
+        var score = 0
+        for token in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+            let core = split(token).1
+            let letters = core.filter(\.isLetter)
+            if letters.isEmpty { continue }
+            score += isCleanWord(core, letters: String(letters)) ? letters.count : -2 * letters.count
+        }
+        return score
+    }
+
+    /// Okuma çöp gibi mi: harflerinin altıda birinden çoğu bozuk sözcüklerde (Windows: OcrNoise.LooksGarbled).
+    public static func looksGarbled(_ text: String) -> Bool {
+        var good = 0, bad = 0
+        for token in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+            let core = split(token).1
+            let letters = core.filter(\.isLetter)
+            if letters.isEmpty { continue }
+            if isCleanWord(core, letters: String(letters)) { good += letters.count } else { bad += letters.count }
+        }
+        return bad * 6 > good + bad
+    }
+
+    private static func isCleanWord(_ core: String, letters: String) -> Bool {
+        cleanCore(core) == core && normalCase(core) && !core.contains(where: { "[]()".contains($0) }) && !vowelless(letters)
+    }
+
+    /// Ünlüsüz ama gerçek ünlemler ("Hmm", "Shh", "Brr"); art arda tekrarlar tek harf sayılır.
+    private static let interjections: Set<String> = ["hm", "m", "sh", "br", "gr", "pst", "pft", "tsk", "hrm", "z", "pht"]
+
+    /// Üç ve daha çok harfli, ünlüsüz ve kısaltma olmayan sözcük: İngilizcede olmaz ("Gtt", "rnnk").
+    private static func vowelless(_ letters: String) -> Bool {
+        guard letters.count >= 3, !letters.allSatisfy(\.isUppercase) else { return false }
+        let lower = letters.lowercased()
+        if lower.contains(where: { "aeiouyäöüıàáâèéêìíîòóôùúû".contains($0) }) { return false }
+        var collapsed = ""
+        for character in lower where collapsed.last != character { collapsed.append(character) }
+        return !interjections.contains(collapsed)
+    }
+
+    /// "word", "WORD", "Word", "McDonald", "don't": büyük harf yalnız başta ya da baştan bir dizi.
+    private static func normalCase(_ core: String) -> Bool {
+        let letters = Array(core.filter(\.isLetter))
+        if letters.allSatisfy(\.isUppercase) || letters.dropFirst().allSatisfy(\.isLowercase) { return true }
+        // Tek iç büyük harf ("McDonald", "iPhone") olağan; daha fazlası OCR karışıklığıdır.
+        return letters.dropFirst().filter(\.isUppercase).count == 1 && letters.filter(\.isLowercase).count >= 2
+    }
+
     /// Sözcüğün kendisi; nil ise tamamen çöptür.
     private static func cleanCore(_ core: String) -> String? {
         let letters = core.filter(\.isLetter).count

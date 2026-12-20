@@ -162,7 +162,8 @@ object TvDiscovery {
         if (hosts.isEmpty()) hosts = LocalNetwork.hostsWithOpenPort(8001, 600, cancel)
         return hosts.mapNotNull { host ->
             val name = runCatching { samsungName(LanHttp.get(host, 8001, "/api/v2/", 2000).text) }.getOrNull()
-            if (name == null && hosts.size > 1) null else FoundTv(TvBrand.SAMSUNG, host, name ?: "Samsung TV", false)
+            if (name == null && hosts.size > 1) null
+            else FoundTv(TvBrand.SAMSUNG, host, name ?: "Samsung TV", LocalNetwork.isPortOpen(host, SamsungInstaller.SDB_PORT, 800))
         }
     }
 
@@ -180,7 +181,7 @@ object TvDiscovery {
     fun isReady(brand: TvBrand, host: String): Boolean = when (brand) {
         TvBrand.LG -> LocalNetwork.isPortOpen(host, LgInstaller.SSH_PORT, 1500)
         TvBrand.ANDROID -> LocalNetwork.isPortOpen(host.substringBefore(':'), host.substringAfter(':', "5555").toIntOrNull() ?: 5555, 1500)
-        TvBrand.SAMSUNG -> LocalNetwork.isPortOpen(host, 26101, 1500)
+        TvBrand.SAMSUNG -> LocalNetwork.isPortOpen(host, SamsungInstaller.SDB_PORT, 1500)
     }
 
     /** LG Key Server açık mı? */

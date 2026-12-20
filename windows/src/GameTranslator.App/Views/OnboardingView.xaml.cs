@@ -42,12 +42,16 @@ public partial class OnboardingView : UserControl
             selectedTvPlatform = "PC";
         }
         InitializeComponent();
+        LanguageSwitch.Controller = controller;
         UpdateTvPlatformSelection();
         UpdateStepView();
     }
 
     /// <summary>Ekran görüntüsü aracı (--render-screens) her adımı ayrı çizebilsin diye.</summary>
     internal void ShowStep(int step) => SetStep(step);
+
+    /// <summary>Arayüz dili değişip ekran yeniden kurulurken aynı adımda kalınsın diye.</summary>
+    internal int CurrentStep => currentStep;
 
     private void SetStep(int step)
     {
@@ -57,7 +61,7 @@ public partial class OnboardingView : UserControl
 
     private void UpdateStepView()
     {
-        StepBadgeText.Text = $"Adım {currentStep} / 4";
+        StepBadgeText.Text = Localizer.Current.Format("Step %lld of %lld", currentStep, 4);
 
         // Panel Görünürlükleri
         Step1Panel.Visibility = currentStep == 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -67,7 +71,7 @@ public partial class OnboardingView : UserControl
 
         // Butonlar
         BackButton.Visibility = currentStep == 1 ? Visibility.Hidden : Visibility.Visible;
-        NextButton.Content = currentStep == 4 ? "Bitir" : "Devam";
+        NextButton.Content = currentStep == 4 ? Localizer.Current["Finish"] : Localizer.Current["Continue"];
         SkipButton.Visibility = currentStep == 4 ? Visibility.Hidden : Visibility.Visible;
 
         // Kapsül Renkleri (Progress Pills)
@@ -78,6 +82,7 @@ public partial class OnboardingView : UserControl
 
         if (currentStep == 2)
         {
+            UpdateConsoleKind();
             if (controller.HasAccount)
             {
                 UpdatePsnIdDisplay();
@@ -94,7 +99,7 @@ public partial class OnboardingView : UserControl
                 var host = controller.Console?.Host ?? Typed(Ps5HostInput);
                 if (!string.IsNullOrWhiteSpace(host) && ChiakiLauncher.IsRegistered(host))
                 {
-                    PairStatusText.Text = $"✓ PS5 zaten eşleşmiş ({host}). Devam edebilirsin.";
+                    PairStatusText.Text = Localizer.Current.Format("✓ The PS5 is already paired (%@). You can continue.", host);
                     PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
                 }
                 else if (string.IsNullOrWhiteSpace(Ps5HostInput?.Text))
@@ -120,26 +125,157 @@ public partial class OnboardingView : UserControl
         }
     }
 
+    /// <summary>Adım göstergesi: geçilen ve o anki adım vurgu renginde, sıradakiler soluk.</summary>
     private void UpdatePill(Border bar, TextBlock text, int step)
     {
-        if (step < currentStep)
+        var reached = step <= currentStep;
+        bar.SetResourceReference(Border.BackgroundProperty, reached ? "accentBrush" : "cardStrongBrush");
+        if (bar.Child is TextBlock number) number.SetResourceReference(TextBlock.ForegroundProperty, reached ? "onAccentBrush" : "textSecondaryBrush");
+        text.SetResourceReference(TextBlock.ForegroundProperty, step == currentStep ? "textPrimaryBrush" : reached ? "textSecondaryBrush" : "textTertiaryBrush");
+        text.FontWeight = step == currentStep ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    // --- Konsol seçimi: PS5 (Remote Play) ya da Xbox (ev yayını) ---
+
+    private XboxLoginChallenge? xboxLogin;
+    private bool xboxSigningIn, xboxLoadingConsoles, xboxConsolesLoaded, fillingXboxList;
+    private string? xboxError;
+
+    private bool XboxChosen => controller.Settings.VideoSource == VideoSourceType.Xbox;
+
+    private void OnConsoleKind(object sender, RoutedEventArgs e)
+    {
+        var xbox = ConsoleXbox.IsChecked == true;
+        if (xbox != XboxChosen)
+            controller.Settings = controller.Settings with { VideoSource = xbox ? VideoSourceType.Xbox : VideoSourceType.RemotePlay };
+        UpdateConsoleKind();
+    }
+
+    /// <summary>Seçili konsola göre adımın içeriği: PS5'te giriş ve eşleştirme, Xbox'ta Microsoft girişi ve konsol seçimi.</summary>
+    private void UpdateConsoleKind()
+    {
+        if (ConsoleXbox == null || XboxSetup == null) return;
+        var text = Localizer.Current;
+        // Xbox bileşeni bu kopyada yoksa (kaynak koddan derlenen kopya) seçenek kapalıdır
+        ConsoleXbox.IsEnabled = controller.XboxAvailable;
+        var xbox = XboxChosen && controller.XboxAvailable;
+        ConsoleXbox.IsChecked = xbox;
+        ConsolePs5.IsChecked = !xbox;
+        Ps5Setup.Visibility = xbox ? Visibility.Collapsed : Visibility.Visible;
+        XboxSetup.Visibility = xbox ? Visibility.Visible : Visibility.Collapsed;
+        ConsoleLead.Text = xbox
+            ? text["Sign in with your Microsoft account, then choose your Xbox. You only do this once."]
+            : text["Sign in with the second account, then enter the code from the PS5. You only do this once."];
+        if (!xbox) return;
+
+        var signedIn = controller.HasXboxAccount;
+        XboxSignInButton.IsEnabled = !xboxSigningIn;
+        XboxSignInButton.Content = xboxSigningIn ? text["Waiting for sign-in…"] : signedIn ? text["Sign in with another account"] : text["Sign in with a Microsoft account"];
+        XboxCodeCard.Visibility = xboxSigningIn && xboxLogin is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (xboxLogin is not null) XboxCodeValue.Text = xboxLogin.Code;
+        XboxSignInStatus.Text = xboxError ?? (signedIn ? text["✓ Signed in."] : xboxSigningIn ? text["Waiting for the Microsoft sign-in"] : "");
+        XboxSignInStatus.SetResourceReference(TextBlock.ForegroundProperty, xboxError is not null ? "dangerBrush" : signedIn ? "successBrush" : "textSecondaryBrush");
+
+        XboxConsoleList.IsEnabled = signedIn;
+        var console = controller.SelectedXboxConsole;
+        XboxConsoleStatus.Text = !signedIn ? text["Sign in first."]
+            : xboxLoadingConsoles ? text["Looking for consoles…"]
+            : console is not null ? text.Format("✓ Ready: %@. You can continue.", console.Name)
+            : XboxConsoleList.Items.Count == 0 ? text["No Xbox was found on this account. Make sure you are signed in on the console with the same Microsoft account, then press \"Refresh consoles\"."]
+            : text["Choose your Xbox"];
+        XboxConsoleStatus.SetResourceReference(TextBlock.ForegroundProperty, console is not null && signedIn ? "successBrush" : "textSecondaryBrush");
+        if (signedIn && !xboxConsolesLoaded && !xboxLoadingConsoles) _ = LoadXboxConsolesAsync();
+    }
+
+    private async void OnXboxSignIn(object sender, RoutedEventArgs e)
+    {
+        if (xboxSigningIn) return;
+        xboxSigningIn = true;
+        xboxError = null;
+        xboxLogin = null;
+        UpdateConsoleKind();
+        try
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(156, 163, 175));
-            text.FontWeight = FontWeights.Normal;
+            xboxLogin = await controller.BeginXboxLoginAsync();
+            UpdateConsoleKind();
+            await controller.CompleteXboxLoginAsync();
+            xboxConsolesLoaded = false;
         }
-        else if (step == currentStep)
+        catch (Exception error)
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-            text.FontWeight = FontWeights.Bold;
+            xboxError = Localizer.Current.Format("Could not finish the Microsoft sign-in: %@", error.Message);
         }
-        else
+        finally
         {
-            bar.Background = new SolidColorBrush(Color.FromRgb(35, 43, 62));
-            text.Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128));
-            text.FontWeight = FontWeights.Normal;
+            xboxSigningIn = false;
+            xboxLogin = null;
+            UpdateConsoleKind();
         }
+    }
+
+    private void OnXboxCopyCode(object sender, RoutedEventArgs e)
+    {
+        if (xboxLogin is null) return;
+        try { Clipboard.SetText(xboxLogin.Code); }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+
+    private void OnXboxOpenPage(object sender, RoutedEventArgs e)
+    {
+        if (xboxLogin is not null) controller.OpenInBrowser(xboxLogin.Url);
+    }
+
+    private void OnXboxRefresh(object sender, RoutedEventArgs e)
+    {
+        xboxError = null;
+        _ = LoadXboxConsolesAsync();
+    }
+
+    /// <summary>Hesaptaki konsolları listeler; uzaktan özellikleri açık tek konsol varsa kendiliğinden seçilir.</summary>
+    private async Task LoadXboxConsolesAsync()
+    {
+        if (xboxLoadingConsoles || !controller.HasXboxAccount) return;
+        xboxLoadingConsoles = true;
+        UpdateConsoleKind();
+        try
+        {
+            var consoles = await controller.DiscoverXboxConsolesAsync();
+            xboxConsolesLoaded = true;
+            var usable = consoles.Where(c => c.StreamingEnabled).ToList();
+            if (controller.SelectedXboxConsole is null && usable.Count == 1) controller.SelectXboxConsole(usable[0]);
+            fillingXboxList = true;
+            XboxConsoleList.Items.Clear();
+            foreach (var item in consoles)
+            {
+                var entry = new ComboBoxItem
+                {
+                    Content = item.StreamingEnabled ? $"{item.Name} ({item.Model})" : Localizer.Current.Format("%1$@ (%2$@) · remote features off", item.Name, item.Model),
+                    Tag = item, IsEnabled = item.StreamingEnabled,
+                };
+                XboxConsoleList.Items.Add(entry);
+                if (item.Id == controller.SelectedXboxConsole?.Id) XboxConsoleList.SelectedItem = entry;
+            }
+            fillingXboxList = false;
+        }
+        catch (Exception error)
+        {
+            xboxConsolesLoaded = true;   // her güncellemede yeniden denenmesin; kullanıcı "yenile"ye basar
+            fillingXboxList = false;
+            xboxError = Localizer.Current.Format("Could not get the consoles: %@", error.Message);
+        }
+        finally
+        {
+            xboxLoadingConsoles = false;
+            UpdateConsoleKind();
+        }
+    }
+
+    private void OnXboxConsolePicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (fillingXboxList || XboxConsoleList.SelectedItem is not ComboBoxItem { Tag: XboxConsole selected }) return;
+        xboxError = null;
+        controller.SelectXboxConsole(selected);
+        UpdateConsoleKind();
     }
 
     private void OnBack(object sender, RoutedEventArgs e)
@@ -193,7 +329,9 @@ public partial class OnboardingView : UserControl
                     break;
                 case "PC":
                 default:
-                    _ = controller.PairAsync(new LgTv("PC & OBS", "127.0.0.1", TvBrand.AndroidTv));
+                    if (controller.Settings.PcOverlay is null) controller.Settings = controller.Settings with { PcOverlay = true };
+                    DesktopSubtitleOverlay.IsOverlayEnabled = controller.Settings.PcOverlay == true;
+                    _ = controller.PairAsync(new LgTv(MainView.PcScreenTarget, "127.0.0.1", TvBrand.AndroidTv));
                     break;
             }
         }
@@ -223,12 +361,12 @@ public partial class OnboardingView : UserControl
         {
             if (PsnStatusText != null)
             {
-                PsnStatusText.Text = "✓ PlayStation Network hesabı başarıyla bağlandı!";
+                PsnStatusText.Text = Localizer.Current["✓ PlayStation Network account connected!"];
                 PsnStatusText.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
             }
             if (PsnSignInButton != null)
             {
-                PsnSignInButton.Content = "✓ PSN Hesabı Bağlı (Değiştir)";
+                PsnSignInButton.Content = Localizer.Current["✓ PSN Account Connected (Change)"];
                 PsnSignInButton.Background = new SolidColorBrush(Color.FromRgb(16, 185, 129));
             }
         }
@@ -254,7 +392,7 @@ public partial class OnboardingView : UserControl
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             }
             catch { }
-            PsnStatusText.Text = $"Giriş bilgisi: {ex.Message}";
+            PsnStatusText.Text = Localizer.Current.Format("Sign-in note: %@", ex.Message);
             PsnStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
         }
     }
@@ -267,7 +405,7 @@ public partial class OnboardingView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Tarayıcı açılamadı: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Localizer.Current.Format("Could not open the browser: %@", ex.Message), Localizer.Current["Error"], MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -310,20 +448,20 @@ public partial class OnboardingView : UserControl
         var raw = PsnCodeInput.Text.Trim();
         if (string.IsNullOrWhiteSpace(raw))
         {
-            MessageBox.Show("Tarayıcıdaki adresi ya da kodu yapıştır.", "Kod gerekli", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current["Paste the address from the browser, or the code."], Localizer.Current["Code required"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var code = ExtractCode(raw);
         if (string.IsNullOrWhiteSpace(code))
         {
-            PsnStatusText.Text = "Bu adreste kod yok. Adreste 'code=' geçmeli.";
+            PsnStatusText.Text = Localizer.Current["There is no code in this address. It must contain 'code='."];
             PsnStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
             return;
         }
 
         PsnVerifyButton.IsEnabled = false;
-        PsnStatusText.Text = "⏳ Kod Sony ile doğrulanıyor...";
+        PsnStatusText.Text = Localizer.Current["⏳ Verifying the code with Sony..."];
         PsnStatusText.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
 
         try
@@ -334,7 +472,7 @@ public partial class OnboardingView : UserControl
         }
         catch (Exception ex)
         {
-            PsnStatusText.Text = $"❌ Doğrulama hatası: {ex.Message}";
+            PsnStatusText.Text = Localizer.Current.Format("❌ Verification error: %@", ex.Message);
             PsnStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
         }
         finally
@@ -350,7 +488,7 @@ public partial class OnboardingView : UserControl
     // ==========================================
     private async void OnScanPs5(object sender, RoutedEventArgs e)
     {
-        PairStatusText.Text = "Yerel ağda PS5 konsolu taranıyor...";
+        PairStatusText.Text = Localizer.Current["Scanning the local network for a PS5..."];
         PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
         try
         {
@@ -359,18 +497,18 @@ public partial class OnboardingView : UserControl
             if (first != null)
             {
                 Ps5HostInput.Text = first.Host;
-                PairStatusText.Text = $"✓ PS5 Bulundu: {first.Host} ({first.Name})";
+                PairStatusText.Text = Localizer.Current.Format("✓ PS5 Found: %1$@ (%2$@)", first.Host, first.Name);
                 PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
             }
             else
             {
-                PairStatusText.Text = "PS5 bulunamadı. Açık ve aynı ağda mı? Adresini elle de yazabilirsin.";
+                PairStatusText.Text = Localizer.Current["No PS5 found. Is it on and on the same network? You can also type its address by hand."];
                 PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
             }
         }
         catch (Exception ex)
         {
-            PairStatusText.Text = $"Arama bilgisi: {ex.Message}";
+            PairStatusText.Text = Localizer.Current.Format("Search note: %@", ex.Message);
         }
     }
 
@@ -385,7 +523,7 @@ public partial class OnboardingView : UserControl
         var host = Typed(Ps5HostInput);
         if (string.IsNullOrWhiteSpace(host))
         {
-            PairStatusText.Text = "PS5'in adresini yaz.";
+            PairStatusText.Text = Localizer.Current["Type the PS5's address."];
             PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
             return;
         }
@@ -394,14 +532,14 @@ public partial class OnboardingView : UserControl
         var digits = new string([.. pin.Where(char.IsDigit)]);
         if (digits.Length != 8)
         {
-            PairStatusText.Text = "PS5 ekranındaki 8 haneli kodu gir (Ayarlar › Sistem › Uzaktan Oynatma › Cihaz Eşleştir).";
+            PairStatusText.Text = Localizer.Current["Enter the 8-digit code on the PS5 screen (Settings › System › Remote Play › Pair Device)."];
             PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
             return;
         }
 
         PairButton.IsEnabled = false;
-        PairButton.Content = "⏳ PS5 ile Eşleştiriliyor...";
-        PairStatusText.Text = $"{host} adresindeki PS5 ile şifreli bağlantı kuruluyor ve PIN doğrulanıyor...";
+        PairButton.Content = Localizer.Current["⏳ Pairing with the PS5..."];
+        PairStatusText.Text = Localizer.Current.Format("Setting up an encrypted connection to the PS5 at %@ and verifying the PIN...", host);
         PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
 
         try
@@ -410,9 +548,9 @@ public partial class OnboardingView : UserControl
             ChiakiLauncher.SyncConfig(host, accountId);
             await controller.RegisterAsync(host, digits);
 
-            PairStatusText.Text = $"✓ PS5 Konsolu Başarıyla Eşleşti! ({host}) TV kurulum adımına geçiliyor...";
+            PairStatusText.Text = Localizer.Current.Format("✓ PS5 Paired! (%@) Moving on to the TV setup step...", host);
             PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-            PairButton.Content = "✓ Eşleşti!";
+            PairButton.Content = Localizer.Current["✓ Paired!"];
 
             await Task.Delay(800);
             SetStep(3);
@@ -420,8 +558,8 @@ public partial class OnboardingView : UserControl
         catch (Exception ex)
         {
             PairButton.IsEnabled = true;
-            PairButton.Content = "🎮 PS5 Konsolu ile Eşleştir ➔";
-            PairStatusText.Text = $"Eşleştirme başarısız: {ex.Message}";
+            PairButton.Content = Localizer.Current["🎮 Pair with the PS5 ➔"];
+            PairStatusText.Text = Localizer.Current.Format("Pairing failed: %@", ex.Message);
             PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
         }
     }
@@ -437,13 +575,13 @@ public partial class OnboardingView : UserControl
             if (controller.Console == null)
             {
                 var mockKey = new byte[16];
-                var mockConsole = new RegisteredConsole("127.0.0.1", "Yakalama Kartı / OBS", mockKey, mockKey);
+                var mockConsole = new RegisteredConsole("127.0.0.1", Localizer.Current["Capture Card / OBS"], mockKey, mockKey);
                 controller.SetRegisteredConsole(mockConsole);
             }
         }
         catch { }
 
-        PairStatusText.Text = "✓ Yakalama Kartı / OBS modu etkinleştirildi. TV adımına geçiliyor...";
+        PairStatusText.Text = Localizer.Current["✓ Capture Card / OBS mode turned on. Moving on to the TV step..."];
         PairStatusText.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         SetStep(3);
     }
@@ -455,12 +593,15 @@ public partial class OnboardingView : UserControl
     {
         selectedTvPlatform = "PC";
         UpdateTvPlatformSelection();
+        // Bilgisayar ekranında oynayan çeviriyi görsün: altyazı katmanı açılır ve hatırlanır
+        controller.Settings = controller.Settings with { PcOverlay = true };
+        DesktopSubtitleOverlay.IsOverlayEnabled = true;
         try
         {
-            await controller.PairAsync(new LgTv("PC & OBS", "127.0.0.1", TvBrand.AndroidTv));
+            await controller.PairAsync(new LgTv(MainView.PcScreenTarget, "127.0.0.1", TvBrand.AndroidTv));
         }
         catch { }
-        TvStatusFeedback.Text = "✓ Bilgisayar & OBS modu kaydedildi.";
+        TvStatusFeedback.Text = Localizer.Current["✓ Computer & OBS mode saved."];
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
     }
 
@@ -473,7 +614,7 @@ public partial class OnboardingView : UserControl
             var host = (Typed(SamsungHostInput) is { Length: > 0 } typedSamsungHostInput ? typedSamsungHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("Samsung Smart TV", host, TvBrand.Samsung));
-            TvStatusFeedback.Text = "✓ Samsung Smart TV modu seçildi.";
+            TvStatusFeedback.Text = Localizer.Current["✓ Samsung Smart TV mode selected."];
             TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         }
         catch { }
@@ -488,7 +629,7 @@ public partial class OnboardingView : UserControl
             var host = (Typed(LgHostInput) is { Length: > 0 } typedLgHostInput ? typedLgHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("LG webOS TV", host, TvBrand.Lg));
-            TvStatusFeedback.Text = "✓ LG webOS TV modu seçildi.";
+            TvStatusFeedback.Text = Localizer.Current["✓ LG webOS TV mode selected."];
             TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         }
         catch { }
@@ -503,7 +644,7 @@ public partial class OnboardingView : UserControl
             var host = (Typed(AndroidHostInput) is { Length: > 0 } typedAndroidHostInput ? typedAndroidHostInput : controller.Tv?.Host);
             if (!string.IsNullOrWhiteSpace(host))
                 await controller.PairAsync(new LgTv("Android TV", host, TvBrand.AndroidTv));
-            TvStatusFeedback.Text = "✓ Android TV modu seçildi.";
+            TvStatusFeedback.Text = Localizer.Current["✓ Android TV mode selected."];
             TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         }
         catch { }
@@ -511,8 +652,8 @@ public partial class OnboardingView : UserControl
 
     private void UpdateTvPlatformSelection()
     {
-        var blueBrush = new SolidColorBrush(Color.FromRgb(10, 132, 255));
-        var defBrush = new SolidColorBrush(Color.FromRgb(35, 43, 62));
+        var blueBrush = (Brush)FindResource("accentBrush");
+        var defBrush = (Brush)FindResource("hairlineBrush");
 
         // Kenarlıklar
         TvBorderPc.BorderBrush = selectedTvPlatform == "PC" ? blueBrush : defBrush;
@@ -535,22 +676,25 @@ public partial class OnboardingView : UserControl
 
     private void OnCopyObsUrl(object sender, RoutedEventArgs e)
     {
-        Clipboard.SetText("http://localhost:8787/obs");
-        MessageBox.Show("OBS URL adresi panoya kopyalandı:\nhttp://localhost:8787/obs", "Kopyalandı", MessageBoxButton.OK, MessageBoxImage.Information);
+        // 8787 başka bir programdaysa sunucu başka porttadır; gösterilen ve kopyalanan adres gerçek port olmalı
+        var url = $"http://localhost:{controller.ServerPort}/obs";
+        ObsUrlText.Text = url;
+        Clipboard.SetText(url);
+        MessageBox.Show(Localizer.Current.Format("The OBS URL was copied to the clipboard:\n%@", url), Localizer.Current["Copied"], MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private async void OnSaveSamsung(object sender, RoutedEventArgs e)
     {
         var host = Typed(SamsungHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
-        TvStatusFeedback.Text = $"Samsung TV ({host}) kaydediliyor...";
+        TvStatusFeedback.Text = Localizer.Current.Format("Saving the Samsung TV (%@)...", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
         try
         {
             await controller.PairAsync(new LgTv("Samsung Smart TV", host, TvBrand.Samsung));
         }
         catch { }
-        TvStatusFeedback.Text = $"✓ Samsung TV kaydedildi ({host}). TV'de GameTranslator'ı aç.";
+        TvStatusFeedback.Text = Localizer.Current.Format("✓ Samsung TV saved (%@). Open GameTranslator on the TV.", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
     }
 
@@ -558,14 +702,14 @@ public partial class OnboardingView : UserControl
     {
         var host = Typed(LgHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
-        TvStatusFeedback.Text = $"LG TV ({host}) kaydediliyor...";
+        TvStatusFeedback.Text = Localizer.Current.Format("Saving the LG TV (%@)...", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
         try
         {
             await controller.PairAsync(new LgTv("LG webOS TV", host, TvBrand.Lg));
         }
         catch { }
-        TvStatusFeedback.Text = $"✓ LG TV kaydedildi ({host}). TV'de GameTranslator'ı aç.";
+        TvStatusFeedback.Text = Localizer.Current.Format("✓ LG TV saved (%@). Open GameTranslator on the TV.", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
     }
 
@@ -574,7 +718,7 @@ public partial class OnboardingView : UserControl
         ScanAndroidTvButton.IsEnabled = false;
         AndroidInstallStatus.Visibility = Visibility.Visible;
         AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-        AndroidInstallStatus.Text = "🔍 Ağdaki Android TV aranıyor...";
+        AndroidInstallStatus.Text = Localizer.Current["🔍 Looking for an Android TV on the network..."];
         try
         {
             string? first = controller.ConnectedTvIp;
@@ -594,20 +738,20 @@ public partial class OnboardingView : UserControl
             {
                 AndroidHostInput.Text = first;
                 AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-                AndroidInstallStatus.Text = $"✓ Android TV bulundu: {first}. Bağlanılıyor...";
+                AndroidInstallStatus.Text = Localizer.Current.Format("✓ Android TV found: %@. Connecting...", first);
                 await controller.PairAsync(new LgTv("Android TV", first, TvBrand.AndroidTv));
-                TvStatusFeedback.Text = $"✓ Android TV bulundu ({first}) ve bağlantı sağlandı!";
+                TvStatusFeedback.Text = Localizer.Current.Format("✓ Android TV found (%@) and connected!", first);
                 TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
             }
             else
             {
                 AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-                AndroidInstallStatus.Text = "TV bulunamadı. Adresini yukarıya yaz ya da TV'de uygulamayı aç.";
+                AndroidInstallStatus.Text = Localizer.Current["No TV found. Type its address above or open the app on the TV."];
             }
         }
         catch (Exception ex)
         {
-            AndroidInstallStatus.Text = $"Tarama bilgisi: {ex.Message}";
+            AndroidInstallStatus.Text = Localizer.Current.Format("Scan note: %@", ex.Message);
         }
         finally
         {
@@ -620,14 +764,14 @@ public partial class OnboardingView : UserControl
         var host = Typed(AndroidHostInput);
         if (string.IsNullOrWhiteSpace(host))
         {
-            MessageBox.Show("TV'nin adresini yaz.", "Adres gerekli", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localizer.Current["Type the TV's address."], Localizer.Current["Address required"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         AndroidInstallButton.IsEnabled = false;
         AndroidInstallStatus.Visibility = Visibility.Visible;
         AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-        AndroidInstallStatus.Text = $"⏳ {host} adresindeki Android TV'ye ADB ile bağlanılıyor...";
+        AndroidInstallStatus.Text = Localizer.Current.Format("⏳ Connecting over ADB to the Android TV at %@...", host);
 
         try
         {
@@ -638,25 +782,25 @@ public partial class OnboardingView : UserControl
                     if (ev.Kind == TvInstallEventKind.ApproveOnTv)
                     {
                         AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-                        AndroidInstallStatus.Text = "⚠️ LÜTFEN TV'YE BAKIN: Ekrandaki 'Ağ / USB Hata Ayıklamaya izin verilsin mi?' sorusuna kumandayla 'Her zaman izin ver' deyip Tamam'a basın!";
+                        AndroidInstallStatus.Text = Localizer.Current["⚠️ PLEASE LOOK AT THE TV: when it asks whether to allow USB / network debugging, choose 'Always allow' with the remote and press OK!"];
                     }
                     else
                     {
                         AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-                        AndroidInstallStatus.Text = "⏳ APK paketi TV'ye yükleniyor ve kuruluyor...";
+                        AndroidInstallStatus.Text = Localizer.Current["⏳ Sending the APK package to the TV and installing it..."];
                     }
                 });
             });
 
             AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-            AndroidInstallStatus.Text = $"✓ Başarılı! GameTranslator v{version} TV'ye kuruldu ve açıldı.";
-            TvStatusFeedback.Text = $"✓ Android TV ({host}) bağlandı ve uygulama hazır.";
+            AndroidInstallStatus.Text = Localizer.Current.Format("✓ Done! GameTranslator v%@ was installed on the TV and opened.", version);
+            TvStatusFeedback.Text = Localizer.Current.Format("✓ Android TV (%@) connected and the app is ready.", host);
             TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         }
         catch (Exception ex)
         {
             AndroidInstallStatus.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-            AndroidInstallStatus.Text = $"❌ Kurulum hatası: {ex.Message}\n(TV'de Geliştirici Seçenekleri > Ağ/USB Hata Ayıklama (ADB) açık ve TV ekranı açık olmalıdır)";
+            AndroidInstallStatus.Text = Localizer.Current.Format("❌ Install error: %@\n(On the TV, Developer options > Network/USB debugging (ADB) must be on, and the TV screen must be on)", ex.Message);
         }
         finally
         {
@@ -668,14 +812,14 @@ public partial class OnboardingView : UserControl
     {
         var host = Typed(AndroidHostInput);
         if (string.IsNullOrWhiteSpace(host)) return;
-        TvStatusFeedback.Text = $"Android TV ({host}) ile eşleşiliyor...";
+        TvStatusFeedback.Text = Localizer.Current.Format("Pairing with the Android TV (%@)...", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248));
         try
         {
             await controller.PairAsync(new LgTv("Android TV", host, TvBrand.AndroidTv));
         }
         catch { }
-        TvStatusFeedback.Text = $"✓ Android TV kaydedildi ({host}) ve bağlantı sinyali iletildi.";
+        TvStatusFeedback.Text = Localizer.Current.Format("✓ Android TV saved (%@) and the connect signal was sent.", host);
         TvStatusFeedback.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
     }
 
@@ -716,13 +860,13 @@ public partial class OnboardingView : UserControl
     // ==========================================
     private void OnTestDesktopOverlay(object sender, RoutedEventArgs e)
     {
-        DesktopSubtitleOverlay.Display("GameTranslator: Masaüstü Ekran Altyazısı Başarıyla Çalışıyor! [HUD TESTİ]", 6000);
+        DesktopSubtitleOverlay.Display(Localizer.Current["GameTranslator: Desktop Screen Subtitles Are Working! [HUD TEST]"], 6000);
     }
 
     private void OnTestTv(object sender, RoutedEventArgs e)
     {
         controller.SendTestSubtitle();
-        DesktopSubtitleOverlay.Display("GameTranslator: Canlı Türkçe Altyazı Testi Başarılı!", 6000);
-        MessageBox.Show("Deneme yazısı gönderildi. TV'de görünüyorsa her şey hazır.", "Gönderildi", MessageBoxButton.OK, MessageBoxImage.Information);
+        DesktopSubtitleOverlay.Display(Localizer.Current["GameTranslator: Live Subtitle Test Passed!"], 6000);
+        MessageBox.Show(Localizer.Current["A test line was sent. If you can see it on the TV, everything is ready."], Localizer.Current["Sent"], MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }

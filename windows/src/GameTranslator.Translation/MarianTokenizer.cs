@@ -76,6 +76,13 @@ public sealed class MarianTokenizer
     }
 
     /// <summary>Kod çözücü çıktısını metne çevirir; özel belirteçler atlanır.</summary>
+    /// <summary>CTranslate2 kimlik yerine SentencePiece belirteçlerini alır (CouchSubs #150).</summary>
+    public string[] EncodeTokens(string text) => Encode(text).Select(id => _idToPiece[id]).ToArray();
+
+    /// <summary>CTranslate2'nin çıktı belirteçlerini mevcut Türkçe çözümleyiciyle açar.</summary>
+    public string DecodeTokens(IEnumerable<string> tokens) => Decode(tokens.Select(token =>
+        _vocab.TryGetValue(token, out var id) ? id : UnkId));
+
     public string Decode(IEnumerable<int> ids)
     {
         var sb = new StringBuilder();

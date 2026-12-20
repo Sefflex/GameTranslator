@@ -40,3 +40,11 @@ public sealed class Not : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
     public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
+
+/// <summary>Yüksekliğin yarısı kadar köşe yuvarlaklığı: düğme her boyda tam hap biçiminde durur (büyük bir sabit değer WPF'te elips çizer).</summary>
+public sealed class HalfHeight : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        new CornerRadius(value is double height && height > 0 ? height / 2 : 0);
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}

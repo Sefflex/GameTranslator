@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+  <!--
+    GTA 6 telefon bildirim kartının (MessageNotification, NotificationTracker, FramePng ve AppController'daki kart
+    kuralları) Swift çekirdekle eşdeğerlik test vektörlerini üretir (README: Program.cs başındaki yorum).
+    Windows çözümüne eklenmez; Mac'te de çalışır.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GameTranslator.Core\GameTranslator.Core.csproj" />
+  </ItemGroup>
+</Project>

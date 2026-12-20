@@ -38,11 +38,33 @@ public static class AiRequest
         "Keep line breaks. Keep the meaning and tone; do not add or leave out anything. " +
         "Reply with only the translation, no explanations, notes or quotes.";
 
+    /// <summary>
+    /// Verilen dil çifti için sistem istemi. İngilizce→Türkçede <see cref="SystemPrompt"/> ile birebir aynıdır; başka
+    /// dillerde Türkçeye özgü hitap kuralı ("sen"/"siz") yerine genel "samimi konuşma dili" istenir.
+    /// </summary>
+    public static string SystemPromptFor(string? source, string? target)
+    {
+        var from = Languages.Find(source)?.EnglishName ?? "English";
+        var to = Languages.Find(target) ?? Languages.OrDefault(Languages.Turkish);
+        if (from == "English" && to.Code == Languages.Turkish) return SystemPrompt;
+        var address = to.Code == Languages.Turkish
+            ? "Characters address each other informally (use \"sen\", not \"siz\") unless the line is clearly formal. "
+            : "Characters address each other informally unless the line is clearly formal. ";
+        return $"You translate {from} video game subtitles into natural, spoken {to.EnglishName}, the way people really talk. " +
+               address +
+               "Keep character names, place names and speaker labels such as \"ATREUS:\" exactly as they are. " +
+               "Keep line breaks. Keep the meaning and tone; do not add or leave out anything. " +
+               "Reply with only the translation, no explanations, notes or quotes.";
+    }
+
     private static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Kullanıcı iletisi: önceki satırlar (yalnız bağlam) ve çevrilecek cümleler.</summary>
-    public static string UserMessage(IReadOnlyList<string> sentences, IReadOnlyList<AiContextLine> context, string? game = null)
+    public static string UserMessage(IReadOnlyList<string> sentences, IReadOnlyList<AiContextLine> context, string? game = null,
+                                     string? source = null, string? target = null)
     {
+        var from = Languages.Find(source)?.EnglishName ?? "English";
+        var to = (Languages.Find(target) ?? Languages.OrDefault(Languages.Turkish)).EnglishName;
         var parts = new List<string>();
         if (!string.IsNullOrEmpty(game)) parts.Add($"Game: {game}");
         if (context.Count > 0)
@@ -50,14 +72,14 @@ public static class AiRequest
             var lines = new List<string> { "Previous subtitles, for context only (do not translate them again):" };
             foreach (var line in context)
             {
-                lines.Add($"English: {line.Source}");
-                if (line.Translation is { } translation) lines.Add($"Turkish: {translation}");
+                lines.Add($"{from}: {line.Source}");
+                if (line.Translation is { } translation) lines.Add($"{to}: {translation}");
             }
             parts.Add(string.Join("\n", lines));
         }
         var list = new JsonArray([.. sentences.Select(s => (JsonNode?)JsonValue.Create(s))]).ToJsonString(Compact);
-        parts.Add($"Translate each string in this JSON array into Turkish. Reply with only a JSON array of {sentences.Count} " +
-                  $"Turkish strings in the same order.\n{list}");
+        parts.Add($"Translate each string in this JSON array into {to}. Reply with only a JSON array of {sentences.Count} " +
+                  $"{to} strings in the same order.\n{list}");
         return string.Join("\n\n", parts);
     }
 
@@ -67,10 +89,11 @@ public static class AiRequest
     /// <summary>Hizmete giden HTTP isteği. <paramref name="server"/>: yerel modelin sunucusu (verilmezse Ollama'nın varsayılan adresi).</summary>
     public static HttpRequestMessage Build(AiProvider provider, string key, AiModel model, IReadOnlyList<string> sentences,
                                            IReadOnlyList<AiContextLine> context, string? game = null, LocalAiServer? server = null,
-                                           int maxOutputTokens = MaxOutputTokens)
+                                           int maxOutputTokens = MaxOutputTokens, string? source = null, string? target = null)
     {
         key = key.Trim();
-        var user = UserMessage(sentences, context, game);
+        var user = UserMessage(sentences, context, game, source, target);
+        var system = SystemPromptFor(source, target);
         HttpRequestMessage request;
         JsonObject body;
         switch (provider)
@@ -84,7 +107,7 @@ public static class AiRequest
                 request.Headers.Add("x-goog-api-key", key);
                 body = new JsonObject
                 {
-                    ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = SystemPrompt }) },
+                    ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = system }) },
                     ["contents"] = new JsonArray(new JsonObject
                     {
                         ["role"] = "user",
@@ -103,7 +126,7 @@ public static class AiRequest
                 {
                     ["model"] = model.Id,
                     ["messages"] = new JsonArray(
-                        new JsonObject { ["role"] = "developer", ["content"] = SystemPrompt },
+                        new JsonObject { ["role"] = "developer", ["content"] = system },
                         new JsonObject { ["role"] = "user", ["content"] = user }),
                     ["max_completion_tokens"] = maxOutputTokens,
                 };
@@ -120,7 +143,7 @@ public static class AiRequest
                 {
                     ["model"] = model.Id,
                     ["messages"] = new JsonArray(
-                        new JsonObject { ["role"] = "system", ["content"] = SystemPrompt },
+                        new JsonObject { ["role"] = "system", ["content"] = system },
                         new JsonObject { ["role"] = "user", ["content"] = user }),
                     ["temperature"] = LocalTemperature,
                     ["max_tokens"] = maxOutputTokens,
@@ -138,7 +161,7 @@ public static class AiRequest
                 {
                     ["model"] = model.Id,
                     ["max_tokens"] = maxOutputTokens,
-                    ["system"] = SystemPrompt,
+                    ["system"] = system,
                     ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = user }),
                 };
                 if (model.Effort is { } claudeEffort) body["output_config"] = new JsonObject { ["effort"] = claudeEffort };
@@ -394,6 +417,8 @@ public sealed class AiTranslator : ITextTranslator, IOnlineTranslator
     private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
     private OnlineKeyState? _failure;
 
+    private readonly string _source, _target;
+
     /// <param name="model">Kayıtlı model kimliği; listede yoksa varsayılan model.</param>
     /// <param name="cache">Kalıcı önbellek; verilmezse yalnız bellekte tutulur.</param>
     /// <param name="budget">
@@ -407,9 +432,11 @@ public sealed class AiTranslator : ITextTranslator, IOnlineTranslator
     /// </param>
     public AiTranslator(AiProvider provider, string key, string? model, ITextTranslator? fallback, HttpClient? http = null,
                         TranslationCache? cache = null, RequestBudget? budget = null, LocalAiServer? server = null,
-                        Func<string?>? game = null)
+                        Func<string?>? game = null, string source = "en", string target = "tr")
     {
         _game = game;
+        _source = source;
+        _target = target;
         Provider = provider;
         Model = provider.Model(model);
         Server = provider.IsLocal() ? server ?? LocalAiServer.Create(LocalAiServer.OllamaUrl, Model.Id) : null;
@@ -518,7 +545,7 @@ public sealed class AiTranslator : ITextTranslator, IOnlineTranslator
             try
             {
                 var sentences = chunk.Select(i => texts[i]).ToList();
-                using var request = AiRequest.Build(Provider, _key, Model, sentences, [], _game?.Invoke(), Server, maxOutputTokens: AiRequest.ScreenOutputTokens);
+                using var request = AiRequest.Build(Provider, _key, Model, sentences, [], _game?.Invoke(), Server, maxOutputTokens: AiRequest.ScreenOutputTokens, source: _source, target: _target);
                 using var response = await _screenHttp.SendAsync(request, cancellationToken).ConfigureAwait(false);
                 var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
@@ -605,7 +632,7 @@ public sealed class AiTranslator : ITextTranslator, IOnlineTranslator
 
     private async Task<string[]> RequestAsync(List<string> sentences, List<AiContextLine> context, CancellationToken cancellationToken)
     {
-        using var request = AiRequest.Build(Provider, _key, Model, sentences, context, _game?.Invoke(), Server);
+        using var request = AiRequest.Build(Provider, _key, Model, sentences, context, _game?.Invoke(), Server, source: _source, target: _target);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)

@@ -1,13 +1,17 @@
 ﻿// SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using GameTranslator.Core;
 using GameTranslator.Core.Dubbing;
 using GameTranslator.Core.LgTv;
+using GameTranslator.Core.Profiles;
 using GameTranslator.RemotePlay;
 using GameTranslator.Translation;
 
@@ -33,6 +37,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private OnboardingStep step;
     private byte[]? accountId;
     private RegisteredConsole? console;
+    private string? xboxToken;
+    private XboxConsole? xboxConsole;
+    /// <summary>Hesap unutulunca artar; eski oturumdan geç gelen jeton yenilemesi yeni kaydın üstüne yazmasın.</summary>
+    private int xboxGeneration;
     private LgTv? tv;
     private TvAppState tvApp = TvAppState.Unknown;
     /// <summary>Son eşleşmede TV uygulaması açılamadı.</summary>
@@ -89,6 +97,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         this.post = post;
         accountId = store.Load<byte[]>(StoreKeys.AccountId);
         console = store.Load<RegisteredConsole>(StoreKeys.Console);
+        if (services.Xbox is { } xbox) xbox.TokenUpdated += OnXboxTokenUpdated;
+        xboxToken = store.Load<string>(StoreKeys.XboxToken);
+        xboxConsole = store.Load<XboxConsole>(StoreKeys.XboxConsole);
         tv = store.Load<LgTv>(StoreKeys.Tv);
         settings = settingsStore.Load();
         history = services.HistoryFile is { } historyFile ? SubtitleHistory.Load(historyFile) : new SubtitleHistory();
@@ -149,6 +160,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     // --- Ortak havuz (CouchSubs) ---
 
     private Timer? poolTimer;
+    /// <summary>PS5'in bildirdiği çalışan oyun (kimlikli); PS5'e sorulamıyorsa ya da oyun yoksa null.</summary>
+    private volatile RunningGame? ps5Game;
 
     private void StartPool()
     {
@@ -163,6 +176,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         if (settings.SourceLanguage != "en" || services.Pool is not { } pool) return;
         if (CommunityPatchManager.Shared.Match(text) is not null) return;
+        // Oyun: PS5'in bildirdiği (kimlikli) önce; PS5'e sorulamıyorsa elle seçilen ya da tanınan oyun (yalnız adıyla,
+        // yalnız kendi havuzumuza gider: capture kart ve Xbox ile oynayanların satırları da oyuna göre toplanır)
+        pool.SetGame(ps5Game ?? CommunityPatchManager.Shared.GameForPool);
         pool.Offer(text);
     }
 
@@ -184,6 +200,110 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public byte[]? AccountId => accountId;
     public string? AccountIdBase64 => accountId != null && accountId.Length > 0 ? Convert.ToBase64String(accountId) : null;
     public RegisteredConsole? Console => console;
+
+    // --- Xbox (ev yayını, Beta; CouchSubs'tan) ---
+
+    /// <summary>Görüntü kaynağı Xbox ve akışı uygulama kendisi açıyor (kullanıcının açtığı pencere değil).</summary>
+    public bool UsesXboxStream => settings.VideoSource == VideoSourceType.Xbox && !settings.XboxExternalWindow;
+    /// <summary>Bu derlemede Xbox ev yayını var mı (yardımcı program paketlenmiş mi).</summary>
+    public bool XboxAvailable => services.Xbox is not null;
+    public bool HasXboxAccount => xboxToken is not null;
+    public XboxConsole? SelectedXboxConsole => xboxConsole;
+    /// <summary>Xbox ile çeviri başlatılabilir mi: Microsoft girişi yapılmış ve konsol seçilmiş.</summary>
+    public bool XboxReady => xboxToken is not null && xboxConsole is not null;
+
+    private IXboxService XboxOrThrow() => services.Xbox ?? throw new InvalidOperationException(text["Xbox streaming is not available in this version."]);
+
+    /// <summary>Cihaz koduyla Microsoft girişini başlatır ve giriş sayfasını tarayıcıda açar; kod kullanıcıya gösterilir.</summary>
+    public async Task<XboxLoginChallenge> BeginXboxLoginAsync()
+    {
+        var login = await XboxOrThrow().BeginLoginAsync();
+        OpenInBrowser(login.Url);
+        return login;
+    }
+
+    /// <summary>Kullanıcı kodu girene kadar bekler; jeton şifreli depoya kaydedilir.</summary>
+    public async Task CompleteXboxLoginAsync()
+    {
+        var generation = xboxGeneration;
+        var token = await XboxOrThrow().CompleteLoginAsync();
+        if (generation != xboxGeneration) return;
+        xboxToken = token;
+        store.Save(StoreKeys.XboxToken, token);
+        Changed(nameof(HasXboxAccount), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+    }
+
+    private void OnXboxTokenUpdated(string token)
+    {
+        var generation = xboxGeneration;
+        post(() =>
+        {
+            if (generation != xboxGeneration || xboxToken is null || token == xboxToken) return;
+            xboxToken = token;
+            store.Save(StoreKeys.XboxToken, token);
+        });
+    }
+
+    /// <summary>Hesaptaki Xbox konsolları.</summary>
+    public Task<IReadOnlyList<XboxConsole>> DiscoverXboxConsolesAsync() =>
+        XboxOrThrow().DiscoverAsync(xboxToken ?? throw new InvalidOperationException(text["The Microsoft sign-in is not finished."]));
+
+    public void SelectXboxConsole(XboxConsole selected)
+    {
+        if (!selected.StreamingEnabled || selected == xboxConsole) return;
+        xboxConsole = selected;
+        store.Save(StoreKeys.XboxConsole, selected);
+        Changed(nameof(SelectedXboxConsole), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+        if (isRunning && UsesXboxStream) RestartStream();
+    }
+
+    /// <summary>Microsoft oturumunu ve seçili konsolu siler (başka hesap ya da konsol için).</summary>
+    public void ForgetXbox()
+    {
+        if (isRunning && UsesXboxStream) Stop();
+        xboxGeneration++;
+        services.Xbox?.Clear();
+        store.Remove(StoreKeys.XboxToken);
+        store.Remove(StoreKeys.XboxConsole);
+        xboxToken = null;
+        xboxConsole = null;
+        Changed(nameof(HasXboxAccount), nameof(SelectedXboxConsole), nameof(XboxReady), nameof(Ps5StatusText), nameof(Ps5Tone));
+    }
+
+    private string XboxStatusText() => sessionState.Phase switch
+    {
+        _ when !isRunning => xboxConsole is null ? (xboxToken is null ? text["Xbox not connected"] : text["No console selected"]) : text.Format("%@ is ready", xboxConsole.Name),
+        SessionPhase.Streaming => text["Connected"],
+        SessionPhase.Connecting => text["Connecting…"],
+        _ when !string.IsNullOrWhiteSpace(sessionState.Reason?.Detail) => text.Format("Retrying: %@", sessionState.Reason.Detail),
+        _ => text["Retrying…"],
+    };
+
+    /// <summary>
+    /// Seçili kaynağın yerine kullanılacak görüntü oturumu (Windows uygulaması verir): Akıcı Ekran capture card'ı
+    /// tutarken ya da PS5 eşlenmemişken görüntü capture card'dan alınır. Bunun yerine geçecek bir şey yoksa null döner.
+    /// </summary>
+    public Func<IStreamSession?>? SourceOverride { get; set; }
+
+    /// <summary>Seçili kaynağa göre görüntü oturumu: yerine geçen kaynak, Xbox ev yayını ya da PS5 / pencere / yakalama kartı.</summary>
+    private IStreamSession MakeSessionStream()
+    {
+        if (SourceOverride?.Invoke() is not { } replaced)
+        {
+            return UsesXboxStream && services.Xbox is { } xbox && xboxConsole is not null && xboxToken is not null
+                ? xbox.MakeStream(xboxConsole, xboxToken)
+                : services.MakeStream(console, accountId, settings);
+        }
+        return replaced;
+    }
+
+    /// <summary>Şu an yerine geçen bir kaynak var mı; denemek için açılan oturum hemen kapatılır.</summary>
+    private bool HasSourceOverride()
+    {
+        if (SourceOverride?.Invoke() is not { } probe) return false;
+        probe.Dispose();
+        return true;
+    }
     public SubtitleServer Server => server;
     public CommunityPatchManager PatchManager => CommunityPatchManager.Shared;
 
@@ -193,20 +313,39 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         store.Save(StoreKeys.Console, registered);
         Changed(nameof(Console), nameof(CanAdvance), nameof(Ps5StatusText), nameof(Ps5Tone));
     }
+
+    /// <summary>
+    /// Seçili oyun profilini ve sürekli okunan alanlarını TV'ye / OBS'ye bildirir (sayfa alanların kutularını profile göre
+    /// çizer); profil yoksa boş gider.
+    /// </summary>
+    private void SendProfile()
+    {
+        var profile = settings.ActiveProfile;
+        server.SendProfile(profile?.Id, profile is null ? [] :
+        [
+            .. settings.WatchedAreas().Select(area => (area.Id, profile.Areas.FirstOrDefault(a => a.Id == area.Id)?.Kind ?? "",
+                new TextBox(area.Region.Left, area.Region.Top, area.Region.Right, area.Region.Bottom))),
+        ]);
+        Changed(nameof(TvOutdatedForProfile));
+    }
     public LgTv? Tv => tv;
-    public bool IsRunning { get => isRunning; private set => Set(ref isRunning, value, [nameof(Ps5StatusText), nameof(Ps5Tone), nameof(TvTone)]); }
+    public bool IsRunning { get => isRunning; private set { Set(ref isRunning, value, [nameof(Ps5StatusText), nameof(Ps5Tone), nameof(TvTone)]); server.Active = value; } }
     public bool IsStarting { get => isStarting; private set => Set(ref isStarting, value); }
     public SessionState SessionState { get => sessionState; private set => Set(ref sessionState, value, [nameof(Ps5StatusText), nameof(Ps5Tone)]); }
     public string Ps5StatusText
     {
         get
         {
+            if (UsesXboxStream) return XboxStatusText();
             if (isRunning) return StatusText(sessionState, isRunning, text);
-            if (console is not null) return $"Eşleşti ({console.Host})";
-            return "Eşleşmedi";
+            if (console is not null) return text.Format("Paired (%@)", console.Host);
+            return text["Not paired"];
         }
     }
-    public StatusTone Ps5Tone => isRunning ? Ps5ToneFor(sessionState, isRunning) : (console is not null ? StatusTone.Good : StatusTone.Idle);
+    public StatusTone Ps5Tone => isRunning ? Ps5ToneFor(sessionState, isRunning)
+        : ((UsesXboxStream ? XboxReady : console is not null) ? StatusTone.Good : StatusTone.Idle);
+    /// <summary>Oyun profili seçili ama bağlı TV'lerden birinin uygulaması profili bilmeyecek kadar eski (güncellenmeli).</summary>
+    public bool TvOutdatedForProfile => settings.ActiveProfile is not null && server.TvAppVersions.Any(version => !SubtitleServer.SupportsProfile(version));
     public int TvClients { get => tvClients; private set => Set(ref tvClients, value, [nameof(TvTone), nameof(TvStatusText), nameof(ConnectedTvIp)]); }
     public string? ConnectedTvIp => server.LastClientAddress;
     public StatusTone TvTone => tvClients > 0 ? StatusTone.Good : (tv is not null ? StatusTone.Warning : StatusTone.Idle);
@@ -214,9 +353,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            if (tvClients > 0) return tvClients == 1 ? $"{tv?.Name ?? "TV"} (Bağlandı)" : $"{tvClients} TV Bağlandı";
-            if (tv is not null) return $"{tv.Name} (Bağlantı Bekleniyor)";
-            return "TV uygulaması bekleniyor";
+            if (tvClients > 0) return tvClients == 1 ? text.Format("%@ (Connected)", tv?.Name ?? "TV") : text.Format("%@ TVs Connected", tvClients);
+            if (tv is not null) return text.Format("%@ (Waiting)", tv.Name);
+            return text["Waiting for the TV app"];
         }
     }
     public string LastSource { get => lastSource; private set => Set(ref lastSource, value); }
@@ -248,18 +387,21 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             if (!Set(ref settings, value)) return;
             settingsStore.Save(value);
             if (old.SharePool != value.SharePool) services.Pool?.SetEnabled(value.SharePool);
-            server.SendStyle(value.Style);
+            server.SendStyle(value.Style, value.ObsStyle);
+            if (old.GameProfile != value.GameProfile || old.Gta6 != value.Gta6) SendProfile();
             if (old.Dubbing != value.Dubbing) DubbingSettingsChanged(old.Dubbing);
             if (isRunning && (old.SourceLanguage != value.SourceLanguage || old.TargetLanguage != value.TargetLanguage
-                              || old.OnlineTranslation != value.OnlineTranslation || old.Engine != value.Engine))
+                              || old.OnlineTranslation != value.OnlineTranslation || old.Engine != value.Engine || old.UseGpu != value.UseGpu))
             {
                 RefreshTranslatorStatus();
                 MakePipeline();
             }
-            if (isRunning && (old.VideoSource != value.VideoSource || old.DesktopWindowName != value.DesktopWindowName || old.ScreenIndex != value.ScreenIndex))
+            if (isRunning && (old.VideoSource != value.VideoSource || old.DesktopWindowName != value.DesktopWindowName || old.ScreenIndex != value.ScreenIndex
+                              || old.XboxExternalWindow != value.XboxExternalWindow))
             {
                 RestartStream();
             }
+            UpdateRegionWatcher();
         }
     }
 
@@ -299,7 +441,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public async Task<string> InstallAndroidTvAppAsync(string host, Action<TvInstallEvent> onEvent)
     {
         var app = services.BundledApp(TvBrand.AndroidTv)
-                  ?? throw new FileNotFoundException("Android TV APK paketi (tv-app\\gametranslator-androidtv_1.0.0.apk) bulunamadı.");
+                  ?? throw new FileNotFoundException(text["The Android TV APK package (tv-app\\gametranslator-androidtv_1.0.0.apk) was not found."]);
         var version = await services.InstallAndroidAppAsync(host, app, onEvent);
         var target = new LgTv("Android TV", host, TvBrand.AndroidTv);
         tv = target;
@@ -432,6 +574,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     /// <summary>Samsung'da geliştirici modunda "Host PC IP" olarak yazılacak bu bilgisayarın adresi.</summary>
     public string? ComputerAddress => LocalAddress(tv is { Host.Length: > 0 } target ? target.Host : null);
+
+    /// <summary>
+    /// İkinci ekran adresi: TV uygulaması kurulamayan TV'lerde aynı Wi-Fi'deki bir telefon, tablet ya da bilgisayar bu
+    /// adresi tarayıcıda açar ve çeviriyi büyük yazıyla gösterir. Ağ adresi bulunamazsa null.
+    /// </summary>
+    public string? SecondScreenUrl => LocalAddress(null) is { } address ? $"http://{address}:{ServerPort}{SubtitleServer.SecondScreenPath}" : null;
 
     /// <summary>
     /// Geliştirici modu açık TV'de uygulamayı eksikse kurar, eskiyse günceller.
@@ -684,14 +832,30 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     public Task WaitForModelAsync() => modelDownload ?? Task.CompletedTask;
 
+    private Func<string, FontFile?>? fontFinder;
+
+    /// <summary>Kurulu fontun dosyasını bulan işlev (Windows uygulaması verir); TV, OBS ve ikinci ekran fontu buradan alır.</summary>
+    public Func<string, FontFile?>? FontFinder
+    {
+        get => fontFinder;
+        set => server.FindFont = fontFinder = value;
+    }
+
+    /// <summary>Yeni kurulan font aransın ve görünüm yeniden gönderilsin.</summary>
+    public void RefreshFonts()
+    {
+        server.ForgetFonts();
+        SyncStyle();
+    }
+
     public void SyncStyle()
     {
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
     }
 
     public void SendTestSubtitle()
     {
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
         // Oyunda henüz altyazı görülmediyse altyazı bölgesinin altına yakın tipik bir yer kullanılır.
         var region = settings.Region;
         var box = lastSubtitleBox ?? new TextBox(0.3, region.Bottom - 0.1, 0.7, region.Bottom - 0.03);
@@ -715,7 +879,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             server.Clear();
             post(() => SubtitlesCleared?.Invoke());
         }
-        server.SendStyle(settings.Style);
+        // Duraklatınca ek bölgeler de okunmaz, kutuları kalkar.
+        UpdateRegionWatcher();
+        server.SendStyle(settings.Style, settings.ObsStyle);
         server.SendSubtitle(text[pause ? "Subtitle translation paused" : "Subtitle translation resumed"], 1800);
     }
 
@@ -735,6 +901,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     /// <summary>Çeviri bilgisayarda da gösterilecekse (metin, kalma süresi ms) ile çağrılır.</summary>
     public event Action<string, int>? PcResultReady;
+
+    /// <summary>Oynanan oyunun profili bulundu (profil seçili değilken); arayüz kullanıcıya önerir.</summary>
+    public event Action<GameProfile>? ProfileSuggested;
 
     /// <summary>
     /// 1, 2 ya da 3 numaralı ek bölgeyi şimdi bir kez okuyup çevirir; sonuç ayardaki yere (TV, bilgisayar ya da ikisi) gider
@@ -782,7 +951,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 var message = text["No text found in this area."];
                 if (toTv)
                 {
-                    server.SendStyle(settings.Style);
+                    server.SendStyle(settings.Style, settings.ObsStyle);
                     server.SendSubtitle(message, 2500, new TextBox(region.Left, region.Top, region.Right, region.Bottom));
                 }
                 if (toPcPopup) post(() => PcResultReady?.Invoke(message, 2500));
@@ -791,7 +960,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             var milliseconds = RegionTranslation.DisplayMilliseconds(result.Translation);
             if (toTv)
             {
-                server.SendStyle(settings.Style);
+                server.SendStyle(settings.Style, settings.ObsStyle);
                 server.SendSubtitle(result.Translation, milliseconds, result.Box, result.Structured);
             }
             post(() =>
@@ -836,7 +1005,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
         using var work = new CancellationTokenSource();
         screenWork = work;
-        server.SendStyle(settings.Style);
+        server.SendStyle(settings.Style, settings.ObsStyle);
         server.SendSubtitle(text["Translating the screen…"], 2500);
         try
         {
@@ -883,11 +1052,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.Clear();
         var reason = (error as TranslatorException)?.Status switch
         {
-            TranslatorStatus.NeedsDownload => "ücretsiz çeviri modeli henüz inmedi.",
-            TranslatorStatus.EngineFailed => "ücretsiz çeviri başlatılamadı.",
-            _ => "bir sorun oldu, yeniden dene.",
+            TranslatorStatus.NeedsDownload => text["the free translation model is not downloaded yet."],
+            TranslatorStatus.EngineFailed => text["the free translation could not start."],
+            _ => text["something went wrong, try again."],
         };
-        server.SendSubtitle($"Ekran çevrilemedi: {reason}", 6000);
+        server.SendSubtitle(text.Format("Couldn't translate the screen: %@", reason), 6000);
     }
 
     private void HideScreen()
@@ -901,14 +1070,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public void ResetSetup()
     {
         Stop();
-        foreach (var key in new[] { StoreKeys.AccountId, StoreKeys.Console, StoreKeys.Tv, StoreKeys.TvKey, StoreKeys.TvDevKey, StoreKeys.TvAppVersion }) store.Remove(key);
+        xboxGeneration++;
+        services.Xbox?.Clear();
+        foreach (var key in new[] { StoreKeys.AccountId, StoreKeys.Console, StoreKeys.XboxToken, StoreKeys.XboxConsole, StoreKeys.Tv, StoreKeys.TvKey, StoreKeys.TvDevKey, StoreKeys.TvAppVersion }) store.Remove(key);
         accountId = null;
         console = null;
+        xboxToken = null;
+        xboxConsole = null;
         tv = null;
         tvAppMissing = false;
         TvApp = TvAppState.Unknown;
         Step = OnboardingStep.Welcome;
-        Changed(nameof(HasAccount), nameof(Console), nameof(Tv));
+        Changed(nameof(HasAccount), nameof(Console), nameof(Tv), nameof(HasXboxAccount), nameof(SelectedXboxConsole), nameof(XboxReady));
     }
 
     /// <summary>Tüm kullanıcı ayarlarını varsayılana sıfırlar.</summary>
@@ -923,18 +1096,39 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         // Düğmeye iki kez basılması ya da beklerken tekrar çağrılması ikinci bir oturum açmaz.
         if (isRunning || isStarting) return;
-        if (settings.VideoSource == VideoSourceType.RemotePlay && (console is null || accountId is null)) return;
+        // Yerine geçen kaynak (capture card) varsa PS5 eşlemesi ya da Xbox girişi gerekmez.
+        var overridden = HasSourceOverride();
+        if (!overridden && settings.VideoSource == VideoSourceType.RemotePlay && (console is null || accountId is null))
+        {
+            SubtitleLog.Write("çeviri başlamadı: kaynak Remote Play ama PS5 eşlenmemiş");
+            return;
+        }
+        // Xbox ev yayını: Microsoft girişi ve konsol seçimi olmadan başlamaz (arayüz kullanıcıyı oraya yönlendirir)
+        if (!overridden && UsesXboxStream && (services.Xbox is null || !XboxReady))
+        {
+            SubtitleLog.Write("çeviri başlamadı: Xbox girişi ya da konsol seçimi eksik");
+            return;
+        }
+        if (overridden) SubtitleLog.Write("çeviri: görüntü kaynağın yerine capture card'dan (Akıcı Ekran ya da eşlenmemiş Remote Play)");
         IsStarting = true;
         try
         {
             RefreshTranslatorStatus();
             try { await StartServerAsync(); } catch { /* port açılamadıysa TV durumu "bekleniyor" kalır */ }
-            server.SendStyle(settings.Style);
+            server.SendStyle(settings.Style, settings.ObsStyle);
+            SendProfile();
             SubtitlesPaused = false;
             MakePipeline();
-            if (settings.Dubbing.Enabled && DubbingInstalled) MakeDubber()?.Prepare();
+            if (DubbingActive) MakeDubber()?.Prepare();
 
-            var stream = services.MakeStream(console, accountId, settings);
+            // Xbox'ta oyunun PS5 kimliği yoktur: önceki PS5 oturumundan kalan oyun havuz satırlarına yazılmasın
+            if (settings.VideoSource == VideoSourceType.Xbox)
+            {
+                ps5Game = null;
+                CommunityPatchManager.Shared.SetRunningGame(null);
+            }
+
+            var stream = MakeSessionStream();
             stream.StateChanged += state => post(() => SessionStateChanged(state));
             stream.ConsoleMoved += moved => post(() => ConsoleMoved(moved));
             stream.FrameReceived += HandleFrame;
@@ -963,6 +1157,45 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
     }
 
+    // --- Oyun profili önerisi ---
+
+    /// <summary>Son turda eşleşen paket; paket iki turda üst üste eşleşirse profil önerisine sayılır.</summary>
+    private string? lastMatchedPack;
+    /// <summary>Bu oturumda önerilmiş profiller; aynı profil bir kez önerilir.</summary>
+    private readonly HashSet<string> suggestedProfiles = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Oynanan oyun bilindi (PS5'in bildirdiği ya da Xbox pencere başlığından); profili varsa önerilir.</summary>
+    public void NoteGame(RunningGame? game) => Suggest(GameProfiles.Match(game, null));
+
+    /// <summary>Oyun paketi seçildi ya da tanındı; o pakete bağlı profil varsa önerilir.</summary>
+    public void NotePack(string? packId) => Suggest(GameProfiles.MatchPack(packId));
+
+    /// <summary>
+    /// Profil seçili değilken bulunan profili arayüze önerir (<see cref="ProfileSuggested"/>); reddedilmiş ya da bu
+    /// oturumda zaten önerilmiş profil önerilmez.
+    /// </summary>
+    private void Suggest(GameProfile? found)
+    {
+        if (settings.GameProfile is not null || found is not { } profile) return;
+        if (settings.DismissedProfiles?.Contains(profile.Id, StringComparer.OrdinalIgnoreCase) == true) return;
+        lock (suggestedProfiles)
+        {
+            if (!suggestedProfiles.Add(profile.Id)) return;
+        }
+        SubtitleLog.Write($"profil önerildi: {profile.Name}");
+        post(() => ProfileSuggested?.Invoke(profile));
+    }
+
+    /// <summary>Önerilen profil kabul edildi: seçilir (altyazı bölgesi profile göre ayarlanır).</summary>
+    public void AcceptProfile(string id) => Settings = Settings.WithGameProfile(id);
+
+    /// <summary>Önerilen profil reddedildi; bir daha önerilmez.</summary>
+    public void DismissProfile(string id)
+    {
+        if (Settings.DismissedProfiles?.Contains(id, StringComparer.OrdinalIgnoreCase) == true) return;
+        Settings = Settings with { DismissedProfiles = [.. Settings.DismissedProfiles ?? [], id] };
+    }
+
     /// <summary>PS5'e çalışan oyunu sorma aralığı (soru PS5'i uyandırmaz).</summary>
     public static readonly TimeSpan RunningGameEvery = TimeSpan.FromSeconds(45);
     private int watchingGame;
@@ -978,17 +1211,27 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             while (isRunning)
             {
-                if (console is { Host.Length: > 0 } target &&
+                // Xbox kaynağında oyun pencere başlığından okunur; kayıtlı PS5'in yanıtı onu ezmemeli
+                if (settings.VideoSource != VideoSourceType.Xbox && console is { Host.Length: > 0 } target &&
                     await Ps5Status.QueryAsync(target.Host, TimeSpan.FromSeconds(2)).ConfigureAwait(false) is { } info)
                 {
                     var pm = CommunityPatchManager.Shared;
                     // Havuz satırları oyunun kimliği ve adıyla gider; paket hazırlarken oyunlar ayrılır.
-                    services.Pool?.SetGame(info.Game);
+                    ps5Game = info.Game;
+                    NoteGame(info.Game);
                     if (pm.SetRunningGame(info.Game))
                         SubtitleLog.Write(info.Game is { } game
                             ? $"PS5'te çalışan oyun: {game.Name} ({game.TitleId}){(pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")}"
                             : "PS5'te oyun çalışmıyor");
                 }
+                // Xbox'ta oyun pencere başlığından tanınır.
+                if (settings.VideoSource == VideoSourceType.Xbox) NoteGame(CommunityPatchManager.Shared.RunningGame);
+                // Paketten profil önerisi: elle seçilen ya da tanınan paket hemen, satırlardan eşleşen paket ancak iki
+                // turda üst üste eşleşirse (tek bir genel satırın başka oyunun paketine düşmesi profil önermesin).
+                var patches = CommunityPatchManager.Shared;
+                var matched = patches.MatchedGameId;
+                NotePack(patches.SelectedGameId ?? patches.DetectedGameId ?? (matched is not null && matched == lastMatchedPack ? matched : null));
+                lastMatchedPack = matched;
                 await Task.Delay(RunningGameEvery).ConfigureAwait(false);
             }
         }
@@ -1005,6 +1248,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         keeper = null;
         pipeline?.Reset();
         pipeline = null;
+        regionWatcher?.Reset();
+        regionWatcher = null;
+        menuWatcher?.Reset();
         // Yeni "Başlat" eski oturumdan kalan (belki takılmış) okumayı beklemeden temiz başlar.
         frameGate.Reset();
         activeReader = null;
@@ -1037,7 +1283,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         session = null;
         LastFrame = null;
 
-        var stream = services.MakeStream(console, accountId, settings);
+        var stream = MakeSessionStream();
         stream.StateChanged += state => post(() => SessionStateChanged(state));
         stream.ConsoleMoved += moved => post(() => ConsoleMoved(moved));
         stream.FrameReceived += HandleFrame;
@@ -1082,7 +1328,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        if (services.Xbox is { } xbox) xbox.TokenUpdated -= OnXboxTokenUpdated;
         Stop();
+        menuWatcher?.Dispose();
+        if (services.Xbox is IDisposable disposableXbox) disposableXbox.Dispose();
         server.Dispose();
         poolTimer?.Dispose();
         // Kapanırken kuyruk bir kez daha gönderilir; en çok birkaç saniye beklenir.
@@ -1101,6 +1350,16 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         pipeline?.Reset();
         pipeline = null;
+        // Ek bölge okuyucusu da yeni dil ve motorla yeniden kurulur.
+        regionWatcher?.Reset();
+        regionWatcher = null;
+        menuWatcher?.Reset();
+        // Telefon çevirmeni de yeni motorla kurulur; eski dildeki çeviriler atılır.
+        phoneTranslator = null;
+        phoneCache.Clear();
+        phoneWatcher.Reset();
+        phoneSession?.Reset();
+        Volatile.Write(ref phoneArea, null);
         // Eski hatta süren okuma beklenmez; yeni hat ilk karesini hemen alır.
         frameGate.Reset();
         ActiveSourceLanguage = settings.SourceLanguage;
@@ -1123,20 +1382,41 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             hybrid.NeedsStrong = names.NeedsCheck;
             hybrid.StrongRead = names.Confirm;
         }
+        // Yedek okuyucu (aynı nesne dönerse yedek yoktur): asıl okuyucu boş okuyunca derin okumayı hat onunla yapar. O da
+        // konuşmacı adlarını aynı biçimde doğrular; yedek varken asıl okuyucu boş karede ayrıca yoklama yapmaz.
+        var spare = services.MakeSubtitleReader(settings.SourceLanguage);
+        if (spare == reader) spare = null;
+        if (spare is HybridReader spareHybrid)
+        {
+            spareHybrid.NeedsStrong = names.NeedsCheck;
+            spareHybrid.StrongRead = names.Confirm;
+        }
+        if (reader is HybridReader probing && spare is not null) probing.ProbeWhenEmpty = false;
         // (Önce cihaz üstü çeviri gösterip Gemini'ninkini sonra yerine koyma denendi: ekrandaki yazının değişmesi
         // kullanıcıya göre mantıklı değildi; Gemini seçiliyse çeviri yine doğrudan Gemini'den gelir. Hattın Upgrader'ı kaldı.)
-        var built = new SubtitlePipeline(reader, new ContinuationTranslator(MakeTranslator(), looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false)
+        var built = new SubtitlePipeline(reader, new ContinuationTranslator(new NumberGuardTranslator(MakeTranslator()), looksMisread: text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false)
         {
             Phrasebook = phrasebook,
             Names = names,
+            // GTA 6 profilinde konuşmacı adı Türkçede rolüyle yazılır (profilin ad → rol listesinden).
+            SpeakerRole = label => settings.TargetLanguage == "tr" && settings.Gta6.SpeakerNames ? settings.ActiveProfile?.SpeakerRole(label) : null,
         }, server, new ReadScheduler());
         // Paket yalnız oynanan oyunun paketiyse kullanılır (başka oyunun genel satırları yanlış çeviri basıyordu).
         var packGate = new PackGate();
-        built.PackMissed += OfferToPool;
-        // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
-        built.PackLookup = text => CommunityPatchManager.Shared.GameKnown
-            ? CommunityPatchManager.Shared.Match(text)
-            : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
+        // Her çeviri dilinin kendi paketleri var (Türkçe, Arapça): paketi olmayan dilde paket aranmaz. Pakette bulunmayan
+        // satır ortak havuza yalnız Türkçede sunulur (havuz Türkçe paketler için).
+        if (PackLanguage is { } packLanguage) CommunityPatchManager.Shared.SetPackLanguage(packLanguage);
+        if (PackLanguage is not null)
+        {
+            if (TurkishExtras) built.PackMissed += OfferToPool;
+            // Oyun elle seçildiyse paket ilk satırdan kullanılır (oyunun tanınması beklenmez).
+            built.PackLookup = text => GameKnown
+                ? CommunityPatchManager.Shared.Match(text)
+                : packGate.Filter(text, CommunityPatchManager.Shared.Match(text));
+            // Pakette bulunan satır okuyucu için bilinen satırdır.
+            if (reader is HybridReader known) known.Known = text => built.PackLookup?.Invoke(text) is not null;
+        }
+        built.SpareReader = spare;
         // Paket beklemesi kısa tutulur: 1.5.1'deki 300 / 800 ms her satıra gecikme ekliyordu. Tam cümle zaten
         // beklemez; yarım görünen satır ve bozuk görünen okuma yalnız daha iyisine fırsat verecek kadar bekler.
         // (Başka oyunların paketleri genel satırlarda ("Leave me alone!") isabet verdiği için isabete göre ayarlanmaz.)
@@ -1144,6 +1424,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // sahnede düzgün okuma çoğunlukla yarım saniye içinde geliyor; temiz satır bundan etkilenmez.
         built.CleanWait = 150;
         built.PackWait = 450;
+        built.EnglishSource = settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        built.SkipsTurkish = Languages.IsTurkish(settings.TargetLanguage);
         // Aynı okuma yinelenirse (yazı tanıma satırı hep böyle okuyor) beklemenin kalanı atlanır.
         built.SettledRelease = SubtitlePipeline.SettledAfterMs;
         built.TidySpeakersAndHeadings = true;
@@ -1152,9 +1434,28 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Şeride düşen arayüz yazısı (envanter çubuğu, savaş günlüğü) kısa sürede aynen yinelenir ve cümle gibi
         // bitmez; üç kez çevrildikten sonra bir süre okunmaz.
         var repeats = new RepeatedText();
-        built.LineFilter = (read, area) => WithoutGarbageLines(repeats.Without(settings.AutoRegion
+        built.LineFilter = (read, area) => WithoutGarbageLines(repeats.Without(WithoutWatchedAreas(settings.AutoRegion
             ? autoBand is { } band ? SubtitleFinder.Grow(read, area, (band.Item1, band.Item2)) : WithoutOffCenterLines(read, area)
-            : read));
+            : read, area, settings.ActiveProfile is null ? WithPhone(settings.SubtitleExclusions()) : settings.SubtitleExclusions())));
+        // Profil seçiliyken pakette bulunan satır altyazı sayılır.
+        built.KnownLine = text => settings.ActiveProfile is not null && built.PackLookup?.Invoke(text) is not null;
+        // Profil seçiliyken telefondaki ve telefona benzeyen satırlar, yol tarifi ve az önce telefonda görülen yazı altyazı
+        // değildir.
+        var phoneLines = built.LineFilter;
+        built.LineFilter = (read, area) =>
+        {
+            if (settings.ActiveProfile is null) return phoneLines(read, area);
+            read = WithoutPhoneLikeLines(WithoutPhoneCandidate(read, area), area);
+            if (read.Lines.Any(line => Gta6Text.IsDirections(line.Text)))
+                read = new Reading(read.Lines.Where(line => !Gta6Text.IsDirections(line.Text)));
+            return phoneLines(read.Lines.Any(line => IsPhoneText(line.Text)) ? new Reading(read.Lines.Where(line => !IsPhoneText(line.Text))) : read, area);
+        };
+        // Oyun sahnesindeki yazılar (tabela, ekran) altyazı değildir (GTA 6 seçeneği).
+        var sceneLines = built.LineFilter;
+        built.LineFilter = (read, area) => settings.ActiveProfile is not null && settings.Gta6.SceneFilter ? sceneLines(SceneText.Without(read, area), area) : sceneLines(read, area);
+        // Açık GTA menüsünün içindeki yazılar menü olarak ayrıca çevrilir; altyazı sayılmaz.
+        var menuLines = built.LineFilter;
+        built.LineFilter = (read, area) => WithoutMenuLines(menuLines(read, area), area);
         built.PairShown += (source, _) =>
         {
             if (repeats.Note(source) is { } blocked) SubtitleLog.Write($"arayüz yazısı: {SubtitleLog.Excerpt(blocked)} yineleniyor, artık çevrilmeyecek");
@@ -1200,6 +1501,185 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         built.TranslationResult += error => post(() => TranslatorStatus = error ?? TranslatorStatus.Ready);
         built.SpeechReady += lines => post(() => Speak(lines));
         pipeline = built;
+        UpdateRegionWatcher();
+    }
+
+    private RegionWatcher? regionWatcher;
+    /// <summary>Ek alanın okuyucusu (tuş simgelerinin kumandası ayarlanır).</summary>
+    private IIconReader? regionReader;
+
+    /// <summary>Ek alanın çevirisi TV'ye gittiğinde (kimlik, metin, yer, satır yüksekliği); bilgisayardaki pencere de gösterir.</summary>
+    public event Action<string, string, TextBox?, double?>? RegionShown;
+    /// <summary>GTA 6 telefonunun çevirisi bilgisayardaki pencerede de gösterilsin; null: telefon kapandı.</summary>
+    public event Action<PhonePanelView?>? PhoneShown;
+    /// <summary>Ek alan kutuları kalktı.</summary>
+    public event Action? RegionsCleared;
+    /// <summary>Telefon mesajı kartının çevirisi bilgisayardaki pencerede de gösterilsin; null: kart kalktı.</summary>
+    public event Action<ChatView?>? ChatShown;
+    /// <summary>GTA menüsünün çevirisi (JSON, TV'ye gidenin aynısı) bilgisayarda da gösterilsin; null: menü kapandı.</summary>
+    public event Action<string?>? MenuShown;
+    /// <summary>Ekranın altındaki tuş ipuçlarının çevirisi bilgisayarda da gösterilsin (boş liste: ipucu kalktı).</summary>
+    public event Action<IReadOnlyList<ButtonHint>>? HintsShown;
+
+    /// <summary>Ek alanın çevirisini hem TV'ye / OBS'ye hem bilgisayardaki pencereye iletir.</summary>
+    private sealed class RegionFanout(AppController owner) : IRegionSender
+    {
+        public void SendRegion(string id, string text, TextBox? box, double? lineHeight = null)
+        {
+            owner.server.SendRegion(id, text, box, lineHeight);
+            // Telefon mesajı kartı TV'de ve bilgisayarda ayrıca oyundaki gibi bir sohbet balonu olarak da gösterilir.
+            if (id == "phone_message") owner.SendChat(text, lineHeight);
+            owner.post(() => owner.RegionShown?.Invoke(id, text, box, lineHeight));
+        }
+
+        public void ClearRegions()
+        {
+            owner.server.ClearRegions();
+            owner.post(() => owner.RegionsCleared?.Invoke());
+        }
+    }
+
+    /// <summary>
+    /// Sürekli okunan ek bölgelerin okuyucusu gerekiyorsa kurulur, gerekmiyorsa kaldırılır (kutuları TV'den kalkar).
+    /// Kendi yazı tanıma motoru vardır: aynı motor iki okumayı birden yapamaz, ek bölge okuması altyazıyı bekletmesin.
+    /// Paketler altyazıyla aynıdır; ek bölge satırları havuza gönderilmez (CouchSubs / Nino ile aynı).
+    /// </summary>
+    private void UpdateRegionWatcher()
+    {
+        if (regionWatcher is null) regionReader = null;
+        if (pipeline is null || subtitlesPaused || settings.WatchedAreas().Count == 0)
+        {
+            regionWatcher?.Reset();
+            regionWatcher = null;
+            return;
+        }
+        if (regionWatcher is null)
+        {
+            if (services.MakeReader(settings.SourceLanguage) is not { } reader) return;
+            // Ek alanın kendi okuyucusu kumanda simgelerini görüntüden tanır ("Hold ✕ to climb" → "Tırmanmak için ✕ basılı
+            // tut"). Ana altyazının okuyucusu bundan etkilenmez. Tuş ipuçları ek alanda tutulmaz: ekranın altındaki tuş
+            // ipuçları ayrıca okunup çevrilir (TryReadHints).
+            if (reader is IIconReader) ((IIconReader)reader).ReadsIcons = true;
+            regionReader = reader as IIconReader;
+            regionWatcher = new RegionWatcher(reader, MakeTranslator(), new RegionFanout(this)) { Log = SubtitleLog.Write, KeepsPrompts = false, PrefetchesTranslations = true };
+            // Ek alana düşen altyazı satırı (konuşmacı adlı ya da o an gösterilen altyazıya benzeyen) ek alanda çevrilmez:
+            // altyazı alta kadar uzayınca son satırı görev alanında gri kutuda da gösteriliyordu.
+            regionWatcher.SkipLine = text => HasSpeakerLabel(text) ||
+                (pipeline?.LastPair is { } shown && TextMatch.IsSimilar(TextMatch.Normalize(shown.Source), TextMatch.Normalize(text), 0.8)) ||
+                // Uzun altyazı satırının alana taşan ucu ("ot it?", "nd..."): kısa da olsa altyazının içinde geçiyorsa atlanır.
+                (pipeline?.LastPair is { } last && TextMatch.Normalize(text) is { Length: >= 3 } part &&
+                 TextMatch.Normalize(last.Source).Contains(part, StringComparison.Ordinal));
+        }
+        // GTA 6 alanları: ipucu kutusunun yalnız ipucu bloğu okunur; telefon mesajı kartında arama kartı çevrilmez, kartın
+        // süsleri ve satır başındaki simge atılır (kalan satırlar sohbet balonu için saklanır).
+        regionWatcher.ShapeReading = (area, reading) => area.Id switch
+        {
+            "help" => Gta6Text.TipBlock(reading),
+            "phone_message" when Gta6Text.IsCallCard(reading) => Reading.Empty,
+            "phone_message" => NoteCard(new Reading([
+                    .. reading.Lines.Where(line => !Gta6Text.IsMessageCardNoise(line.Text))
+                        .Select(line => line with { Text = Gta6Text.WithoutLeadingIcon(line.Text) }),
+                ])),
+            _ => reading,
+        };
+        // Açık menünün içine düşen satırlar ek alanda da çevrilmez (telefon mesajı kartı menüyle örtüşmez).
+        var shapeReading = regionWatcher.ShapeReading;
+        regionWatcher.ShapeReading = (area, reading) => shapeReading(area, area.Id == "phone_message" ? reading
+            : WithoutMenuLines(reading, new TextBox(area.Region.Left, area.Region.Top, area.Region.Right, area.Region.Bottom)));
+        // Mesaj kartının ilk satırı aşağıdaysa kartın üstü kırpılmış olabilir: kartın üstündeki şerit yeniden okunur.
+        regionWatcher.RetryStrip = (area, reading) =>
+            area.Id == "phone_message" && reading.Lines.Count > 0 && reading.Lines[0].Box is { } first && first.Top > 0.25 && first.Top > 0.08
+                ? new CropRegion(0, first.Top - 0.02, 0.125, 0.625)
+                : null;
+        // Mesaj kartındaki gönderen adı çevrilmez.
+        regionWatcher.KeepAsIs = (area, paragraph) => area.Id == "phone_message" && Gta6Text.IsSenderName(paragraph);
+        // Tuş simgelerinin kumandası: seçim ya da kaynak değişince Otomatik karar sıfırlanır (okuyucu kendisi bakar).
+        if (regionReader is not null) regionReader.ButtonLayout = settings.EffectiveButtonLayout;
+        // Görev yazısı gibi kısa satırlar başka oyunların paketlerinde de geçer: paket yalnız oyun bilindiğinde kullanılır.
+        // Tuş çubuğundaki komutlar ("OPEN ✕", "PUT DOWN ○") sözlükten, simgeleriyle; motora gitmez.
+        var turkish = TurkishExtras;
+        regionWatcher.PackLookup = PackLanguage is not null
+            ? text => turkish && UiPrompts.Translate(text) is { } command ? new PackMatch(command, [])
+                : GameKnown ? CommunityPatchManager.Shared.Match(text) : null
+            : null;
+    }
+
+    /// <summary>
+    /// Altyazı değişirken bir anlığına okunan parça gibi mi: konuşmacı adsız tek satır ve ya tek sözcük ("Yeah?",
+    /// "Sit?") ya da en çok üç sözcük olup cümlenin ortasından başlıyor (",to me.", "pin Ito me."). Böyle okuma bozuk
+    /// sayılır: kısa süre bekletilir, ardından tam satır gelirse atılır, gelmezse her zamanki gibi çevrilir.
+    /// </summary>
+    public static bool LooksLikeFragment(string text)
+    {
+        var line = text.Trim();
+        if (line.Length == 0 || line.Contains('\n') || HasSpeakerLabel(line)) return false;
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter));
+        if (words == 1) return true;
+        if (words > 3) return false;
+        var first = line.FirstOrDefault(char.IsLetter);
+        return char.IsLower(first) || ",;.:-'".Contains(line[0]);
+    }
+
+    /// <summary>
+    /// Birden çok satırlı okumadan okunamayan satırları çıkarır (yazı belirirken ikinci satır "wee eats etic lid entia"
+    /// okunuyor ve okunan her bozuk hâli ayrı çeviri olarak gösteriliyordu). Hiç düzgün satır yoksa okuma olduğu gibi
+    /// kalır; bütünüyle bozuk okumayı okuma hattının kendi denetimi ele alır.
+    /// </summary>
+    /// <summary>
+    /// Altyazının yeri henüz öğrenilmeden geniş alan okunur; orada ekranın ortasından belirgin biçimde uzaktaki satırlar
+    /// (sol üstteki görev yazısı "Activate the statues", köşe göstergeleri) altyazı sayılmaz.
+    /// </summary>
+    public static Reading WithoutOffCenterLines(Reading reading, TextBox area)
+    {
+        if (reading.Lines.Count == 0) return reading;
+        var kept = reading.Lines.Where(line => line.Box is not { } box ||
+            Math.Abs((box.PlacedIn(area).Left + box.PlacedIn(area).Right) / 2 - 0.5) <= 0.2).ToList();
+        return kept.Count == reading.Lines.Count ? reading : new Reading(kept);
+    }
+
+    /// <summary>
+    /// Zemindeki dokudan ya da filigrandan okunan, tek "sözcüklük", tümü büyük harfli ve gerçek sözcük olmayan satır
+    /// ("IETTET", "HIITIIE"). Büyük harfli gerçek sözcük ("NO!", "RUN") ve kısaltmalar (en çok 3 harf) kalır.
+    /// </summary>
+    public static bool IsCapsJunk(string text, Func<string, bool>? isWord)
+    {
+        var token = text.Trim().Trim('.', ',', '!', '?', '-', '•', '\'', '"');
+        if (token.Length < 4 || token.Contains(' ') || !token.All(char.IsUpper)) return false;
+        return isWord is null ? !"AEIOU".Any(token.Contains) || token.Distinct().Count() * 2 <= token.Length : !isWord(token.ToLowerInvariant());
+    }
+
+    private static Reading WithoutGarbageLines(Reading reading)
+    {
+        if (reading.Lines.Count < 2 || SubtitlePipeline.ExtraGarbageCheck is not { } garbage) return reading;
+        var word = SubtitlePipeline.ExtraWordCheck;
+        var kept = reading.Lines.Where(line => !garbage(line.Text) && !IsCapsJunk(line.Text, word)).ToList();
+        return kept.Count == reading.Lines.Count || kept.Count == 0 ? reading : new Reading(kept);
+    }
+
+    /// <summary>Satır "Ad: söz" biçiminde mi (ad büyük harfle başlar, en çok üç sözcüktür).</summary>
+    private static bool HasSpeakerLabel(string text)
+    {
+        var line = text.TrimStart();
+        var colon = line.IndexOf(": ", StringComparison.Ordinal);
+        // "&" sözcük sayılmaz: iki kişinin birlikte konuştuğu satır ("A & B: …") da adlıdır.
+        return colon is >= 2 and <= 30 && char.IsUpper(line[0]) && line[..colon].Split(' ').Count(word => word != "&") <= 3 &&
+               line[..colon].All(c => char.IsLetter(c) || c is ' ' or '-' or '.' or '\'' or '’' or '&');
+    }
+
+    /// <summary>
+    /// Sürekli okunan ek alanların içine düşen satırlar altyazı değildir (GTA 6'da altyazı şeridi %76–100, alttaki görev
+    /// yazısı %94–97: görev yazısı altyazı gibi de çevriliyordu). Satırın ortası bir ek alanın içindeyse atılır.
+    /// </summary>
+    public static Reading WithoutWatchedAreas(Reading reading, TextBox area, IReadOnlyList<WatchedArea> watched)
+    {
+        if (watched.Count == 0 || reading.Lines.Count == 0) return reading;
+        var kept = reading.Lines.Where(line => line.Box is not { } box || !watched.Any(w =>
+        {
+            var placed = box.PlacedIn(area);
+            double cx = (placed.Left + placed.Right) / 2, cy = (placed.Top + placed.Bottom) / 2;
+            return cx >= w.Region.Left && cx <= w.Region.Right && cy >= w.Region.Top && cy <= w.Region.Bottom;
+        })).ToList();
+        return kept.Count == reading.Lines.Count ? reading : new Reading(kept);
     }
 
     /// <summary>
@@ -1270,7 +1750,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (settings.Engine == TranslationEngine.Gemini && HasGeminiKey)
         {
             if (store.Load<string>(StoreKeys.GeminiKey) is { Length: > 0 } key &&
-                services.MakeGeminiTranslator(key, local is UnavailableTranslator ? null : local) is { } gemini)
+                services.MakeGeminiTranslator(key, local is UnavailableTranslator ? null : local, settings.SourceLanguage, settings.TargetLanguage) is { } gemini)
             {
                 return gemini;
             }
@@ -1278,7 +1758,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         else if (settings.Engine == TranslationEngine.DeepL && HasDeepLKey)
         {
             if (store.Load<string>(StoreKeys.DeepLKey) is { Length: > 0 } key &&
-                services.MakeOnlineTranslator(key, local is UnavailableTranslator ? null : local) is { } online)
+                services.MakeOnlineTranslator(key, local is UnavailableTranslator ? null : local, settings.SourceLanguage, settings.TargetLanguage) is { } online)
             {
                 return online;
             }
@@ -1291,6 +1771,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         var translation = services.Translation;
         var (source, target) = (settings.SourceLanguage, settings.TargetLanguage);
+        translation.UseGpu = settings.UseGpu;
         return translation.Create(source, target);
     }
 
@@ -1322,9 +1803,35 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         RefreshTranslatorStatus();
     }
 
-    /// <summary>DeepL yalnız İngilizce→Türkçe için açılır (ayar ekranındaki dil seçenekleri de bunlar).</summary>
+    /// <summary>DeepL, seçili çeviri dilini destekliyorsa açılır (desteklemediği dilde ücretsiz motor çevirir).</summary>
     private bool OnlineTranslationActive =>
-        settings.OnlineTranslation && settings.SourceLanguage == "en" && settings.TargetLanguage == "tr" && HasDeepLKey;
+        settings.OnlineTranslation && Languages.Find(settings.TargetLanguage)?.DeepL is not null && HasDeepLKey;
+
+    /// <summary>
+    /// Türkçeye özgü parçalar (hazır oyun paketleri, terim sözlüğü, kısa ünlem karşılıkları, Türkçe dublaj) bu ayarlarla
+    /// kullanılabilir mi: yalnız İngilizce oyun Türkçeye çevrilirken. Arayüz, başka dilde bunları gizler ya da açıklar.
+    /// </summary>
+    public bool TurkishExtras => settings.SourceLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(settings.TargetLanguage);
+
+    /// <summary>Paketi olan çeviri dilleri (sunucudaki paketlerin "lang" alanı).</summary>
+    public static readonly IReadOnlySet<string> PackLanguages = new HashSet<string> { "tr", "ar" };
+
+    /// <summary>Oyun paketlerinin dili: İngilizce oyun ve paketi olan bir çeviri dili; yoksa null (paket aranmaz).</summary>
+    public static string? PackLanguageFor(string source, string target) =>
+        source.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.Find(target)?.Code is { } code && PackLanguages.Contains(code) ? code : null;
+
+    public string? PackLanguage => PackLanguageFor(settings.SourceLanguage, settings.TargetLanguage);
+
+    /// <summary>
+    /// Seçili motor seçili çeviri dilinde gerçekten çalışıyor mu; çalışmıyorsa çeviriyi Google yapar. Arayüz bunu söyler.
+    /// </summary>
+    public bool EngineCoversTarget => settings.Engine switch
+    {
+        TranslationEngine.DeepL => Languages.Find(settings.TargetLanguage)?.DeepL is not null,
+        TranslationEngine.Gemini => true,
+        // Yerel model yalnız İngilizce→Türkçedir
+        _ => TurkishExtras,
+    };
 
     /// <summary>Kayıtlı bir DeepL anahtarı var mı (anahtarın kendisi arayüze hiç dönmez).</summary>
     public bool HasDeepLKey => store.Load<string>(StoreKeys.DeepLKey) is { Length: > 0 };
@@ -1381,6 +1888,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (state.Phase == SessionPhase.Disconnected)
         {
             pipeline?.Reset();
+            regionWatcher?.Reset();
             server.Clear();
             dubber?.Stop();
         }
@@ -1389,15 +1897,197 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public void FeedFrame(Frame frame) => HandleFrame(frame);
     public void ClearLastFrame() => post(() => LastFrame = null);
 
+    // --- GTA 6 telefon mesajı kartı ve menüler ---
+
+    /// <summary>Sağ alttaki telefon mesajı kartını (bildirim) kareden kareye izler; anlık görünüp kaybolmalar sayılmaz.</summary>
+    private readonly NotificationTracker notification = new();
+    /// <summary>Şu an ekranda olan bildirim kartının yeri; yoksa null.</summary>
+    private CropRegion? lastNotification;
+    /// <summary>Kartın göründüğü an (kısa görünen kartları ayırmak için).</summary>
+    private long notificationSince;
+    /// <summary>Kısa görünüp kaybolan karttan sonra karenin bir kez daha kaydedileceği an; 0 ise yok.</summary>
+    private long notificationRecheckAt;
+    /// <summary>Kartın oyundaki zemin ve yazı rengi; sohbet balonu aynı renkte çizilir.</summary>
+    private (string Background, string Foreground)? notificationColors;
+    /// <summary>Kartın son okunan satırları (gönderen adının yerini bulmak için).</summary>
+    private Reading? cardLines;
+    private string? lastChatLogged;
+    /// <summary>Sunucuya konan kart resimlerinin sayacı; resimler sekiz yuvada döner.</summary>
+    private int chatImage;
+    /// <summary>Kartın son görüldüğü kare (uygulama işaretinin resmi buradan kesilir).</summary>
+    private Frame? notificationFrame;
+    private GtaMenuWatcher? menuWatcher;
+    private bool menuBlockedLogged;
+
+    /// <summary>
+    /// GTA menüsünün izleyicisi; ilk karede kurulur. Menü açılınca çevirisi TV'ye ve
+    /// bilgisayara gider, kapanınca kalkar. Menü yazıları paketten, yoksa motordan çevrilir.
+    /// </summary>
+    private GtaMenuWatcher Menu => LazyInitializer.EnsureInitialized(ref menuWatcher, () => new GtaMenuWatcher(
+        () => services.MakeReader(settings.SourceLanguage), MakeTranslator,
+        text => PackLanguage is not null && GameKnown ? CommunityPatchManager.Shared.Match(text)?.Text : null,
+        payload =>
+        {
+            server.SendMenu(payload);
+            var json = JsonSerializer.Serialize(payload);
+            post(() => MenuShown?.Invoke(json));
+        },
+        () =>
+        {
+            server.ClearMenu();
+            post(() => MenuShown?.Invoke(null));
+        },
+        publishImage: png => server.PublishImage(png))
+    {
+        Culture = TargetCulture,
+        Log = SubtitleLog.Write,
+    });
+
+    /// <summary>Resmi sunucuya koyar ve adresini döner (adres aynı yuvayı kullansa da "?v=" ile tarayıcı yenisini alır).</summary>
+    private string PublishImage(byte[] png)
+    {
+        var path = $"/chat/{Interlocked.Increment(ref chatImage) % 8}.png";
+        server.Publish(png, path, "image/png");
+        return path + "?v=" + chatImage;
+    }
+
+    /// <summary>Kartın okunan satırları saklanır (bkz. <see cref="SendChat"/>); okuma olduğu gibi döner.</summary>
+    private Reading NoteCard(Reading reading)
+    {
+        Volatile.Write(ref cardLines, reading);
+        return reading;
+    }
+
+    /// <summary>
+    /// Telefon mesajı kartının çevirisini oyundaki kartın yerinde, aynı renklerde bir sohbet balonu olarak TV'ye ve
+    /// bilgisayara gönderir: ilk satır gönderen adıysa ayrı gösterilir, kartın uygulama işareti resim olarak eklenir.
+    /// Metin boşsa ya da kart ekranda değilse balon kalkar.
+    /// </summary>
+    private void SendChat(string text, double? lineHeight)
+    {
+        if (text.Length == 0 || lastNotification is not { } card)
+        {
+            server.SendChat(null, "", null, null, null);
+            post(() => ChatShown?.Invoke(null));
+            return;
+        }
+        var lines = text.Split('\n');
+        var sender = lines.Length > 1 && Gta6Text.IsSenderName(lines[0]) ? lines[0] : null;
+        var message = sender is null ? text : string.Join('\n', lines.Skip(1));
+        var colors = notificationColors;
+        // Kişinin resmi henüz alınmıyor; sunucu ve sayfa yerini hazır tutuyor.
+        string? avatar = null;
+        string? badge = null;
+        if (Volatile.Read(ref notificationFrame) is { } frame)
+        {
+            var senderBox = sender is null ? null : Volatile.Read(ref cardLines)?.Lines.FirstOrDefault(line => line.Text.Trim() == sender)?.Box;
+            // İşaret gönderen adının hizasında aranır; ad bulunamadıysa kartın üst üçte birinde.
+            if (MessageNotification.Badge(frame, card, senderBox?.Bottom ?? 1.0 / 3) is { } mark)
+                badge = PublishImage(FramePng.Encode(frame, mark.X, mark.Y, mark.W, mark.H));
+            if (text.Length > 0 && message != lastChatLogged)
+            {
+                lastChatLogged = message;
+                SubtitleLog.Write($"bildirim balonu: ad {sender ?? "yok"}, ad satırı {(senderBox is null ? "bulunamadı" : "var")}, resim {(avatar is null ? "yok" : "var")}, işaret {(badge is null ? "yok" : "var")}");
+            }
+        }
+        var box = new TextBox(card.Left, card.Top, card.Right, card.Bottom);
+        server.SendChat(sender, message, box, colors?.Background, colors?.Foreground, lineHeight, avatar, badge);
+        var view = new ChatView(sender, message, box, colors?.Background, colors?.Foreground, lineHeight, badge);
+        post(() => ChatShown?.Invoke(view));
+    }
+
+    /// <summary>
+    /// Ek alan okuyucusuna verilecek alanlar. GTA 6'da telefon mesajı kartı sabit bir yerde değil: kart karede aranır, alan
+    /// kartın bulunduğu yer olur; kart yoksa (ya da telefon açıksa) o alan okunmaz. Kartın görünüp kaybolması günlüğe
+    /// yazılır, incelemek için kareler kaydedilir.
+    /// </summary>
+    private IReadOnlyList<WatchedArea> OfferedAreas(Frame frame)
+    {
+        var areas = settings.WatchedAreas();
+        var card = areas.FirstOrDefault(area => area.Id == "phone_message");
+        if (card is null || settings.ActiveProfile?.Id != "gta6") return areas;
+        var now = Environment.TickCount64;
+        // Telefon açıkken kart aranmaz (telefondaki mesajlar kart sanılmasın).
+        if (Volatile.Read(ref phoneArea) is not null) notification.Reset();
+        var found = Volatile.Read(ref phoneArea) is null ? notification.Next(MessageNotification.Find(frame), now, frame) : null;
+        if (found is { } box && (found != lastNotification || notificationColors is null))
+            notificationColors = MessageNotification.Colors(frame, box);
+        if (found is not null) Volatile.Write(ref notificationFrame, frame);
+        // Kart kısa görünüp kayboldu: kare kaydedilir, biraz sonra bir kez daha (kart gerçekten gitti mi).
+        if (found is null && lastNotification is not null && now - notificationSince < 1500)
+        {
+            SavePhoneFrame(frame, "bildirim-kisa");
+            notificationRecheckAt = now + 1500;
+        }
+        if (notificationRecheckAt > 0 && now >= notificationRecheckAt)
+        {
+            notificationRecheckAt = 0;
+            if (found is null) SavePhoneFrame(frame, "bildirim-sonra");
+        }
+        if (found != lastNotification)
+        {
+            if (found is not null && lastNotification is null) notificationSince = now;
+            SubtitleLog.Write(found is { } shown
+                ? FormattableString.Invariant($"bildirim kutusu: x %{shown.Left * 100:0}–{shown.Right * 100:0}, y %{shown.Top * 100:0}–{shown.Bottom * 100:0}")
+                : "bildirim kutusu kalktı");
+            lastNotification = found;
+        }
+        var others = areas.Where(area => area.Id != "phone_message");
+        return found is { } region ? [.. others, card with { Region = region }] : [.. others];
+    }
+
+    /// <summary>Çeviri dilinin kültürü (menüdeki sayı ve büyük harf biçimi için); bilinmiyorsa değişmez kültür.</summary>
+    private CultureInfo TargetCulture()
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(settings.TargetLanguage);
+        }
+        catch (CultureNotFoundException)
+        {
+            return CultureInfo.InvariantCulture;
+        }
+    }
+
+    /// <summary>GTA menüsü aranır mı: PS5'in bildirdiği oyun GTA değilse aranmaz (oyun bilinmiyorsa aranır).</summary>
+    private bool MenuAllowed()
+    {
+        var name = ps5Game?.Name;
+        return string.IsNullOrEmpty(name) || name.Contains("Grand Theft Auto", StringComparison.OrdinalIgnoreCase) || name.Contains("GTA", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Açık menünün içine düşen satırlar atılır (menü ayrıca çevrilir).</summary>
+    private Reading WithoutMenuLines(Reading reading, TextBox area)
+    {
+        if (menuWatcher is not { } menu || reading.Lines.Count == 0) return reading;
+        var kept = reading.Lines.Where(line => line.Box is not { } box || !menu.Covers(box.PlacedIn(area))).ToList();
+        return kept.Count != reading.Lines.Count ? new Reading(kept) { Unsure = reading.Unsure } : reading;
+    }
+
     private async void HandleFrame(Frame frame)
     {
         post(() => LastFrame = frame);
+        // Menü, altyazı duraklatılmışken de izlenir.
+        if (isRunning)
+        {
+            if (MenuAllowed()) Menu.Feed(frame);
+            else if (!menuBlockedLogged)
+            {
+                menuBlockedLogged = true;
+                SubtitleLog.Write($"menü aranmıyor: oynanan oyun GTA değil ({ps5Game?.Name})");
+            }
+        }
         // Duraklatıldıysa kare yalnız ek bölgeler ve serbest alan için saklanır; altyazı okunmaz.
         if (subtitlesPaused) return;
         TryFindSubtitles(frame);
+        GuardPhone(frame);
+        TryReadPhone(frame);
+        TryReadHints(frame);
         // Önceki kare hâlâ işleniyorsa bu kare atlanır; okuma kareleri biriktirmez.
         var current = pipeline;
         if (current is null) return;
+        // Ek bölgeler ayrı ve seyrek okunur (saniyede bir, kendi okuyucusuyla); altyazı okumasını beklemez, onu bekletmez.
+        regionWatcher?.Offer(frame, OfferedAreas(frame));
         var entry = frameGate.TryEnter(Environment.TickCount64);
         if (entry.Kind == FrameGate.EntryKind.Stuck)
         {
@@ -1409,6 +2099,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (entry.Kind != FrameGate.EntryKind.Enter) return;
         try
         {
+            // Altyazı süzgeçleri satırın görüntüsüne bakar (açık zeminde koyu yazı, konuşmacı rengi).
+            Volatile.Write(ref subtitleFrame, frame);
             await current.ProcessAsync(frame, ActiveRegion);
         }
         catch
@@ -1444,6 +2136,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Altyazının okunduğu alan: otomatikse öğrenilen şerit (henüz öğrenilmediyse geniş alt alan), değilse elle çizilen.</summary>
     public CropRegion ActiveRegion => settings.AutoRegion ? autoRegion ?? AutoStart : settings.Region;
 
+    /// <summary>Oynanan oyun biliniyor mu: paket seçilmiş ya da tanınmış, ya da oyun profili seçili.</summary>
+    private bool GameKnown => CommunityPatchManager.Shared.GameKnown || settings.ActiveProfile is not null;
+
     private void TryFindSubtitles(Frame frame)
     {
         var at = Environment.TickCount64;
@@ -1464,6 +2159,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 if (findReader is not { } reader) return;
                 var reading = reader.ReadLines(frame, deep: false).WithoutOcrNoise();
                 var took = Environment.TickCount64 - at;
+                NoteMissedCard(frame, reading, at);
                 foreach (var found in finder.Classify(reading, at))
                 {
                     if (!findLogged.Add(found.Verdict + ":" + TextMatch.Normalize(found.Line.Text))) continue;
@@ -1495,6 +2191,625 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         });
     }
 
+    // GTA 6 telefonu (çekirdeğin GamePhone/PhoneWatcher'ı; Mac ile aynı): kare en çok 1,2 sn'de bir tümüyle okunur, sohbet
+    // iki okumada tutarlıysa her mesajın çevirisi TV'ye ve OBS'e kendi balonunun yerinde gider ("ekranı çevir" ile aynı
+    // olay). Telefon kapanınca çeviriler kalkar. Yalnız İngilizce oyunda, ayar açıkken ve ekran çevirisi sürmüyorken.
+    // GTA 6 profili seçiliyken telefon ayrıca izlenir (PhoneSession, 300 ms'de bir; bkz. StepProfilePhoneAsync).
+    private const int PhoneEveryMs = 1200;
+    private readonly PhoneWatcher phoneWatcher = new();
+    private readonly Dictionary<string, string> phoneCache = [];
+    private ITextReader? phoneReader;
+    private long lastPhone;
+    private int phoneBusy;
+
+    // Tuş ipuçları (GTA 6, HUD seçeneği açıkken, Türkçe paketle): ekranın sağ altındaki ipuçları (cevap seçenekleri
+    // dahil) yarım saniyede bir kendi okuyucusuyla okunur; çevirileri TV'ye ve bilgisayara gider.
+    private ITextReader? hintReader;
+    private int hintBusy;
+    private long lastHintRead;
+    /// <summary>Şu an gösterilen ipuçları.</summary>
+    private IReadOnlyList<ButtonHint> shownHints = [];
+    /// <summary>Gösterilenlerden az ipucu okundu; bir okuma daha aynısını verirse gösterilir.</summary>
+    private IReadOnlyList<ButtonHint>? pendingHints;
+    /// <summary>Üst üste ipucu bulunamayan okuma sayısı.</summary>
+    private int hintMisses;
+    /// <summary>Cevap seçeneklerinin çevirileri (İngilizcesine göre); okumalar arasında yeniden çevrilmez.</summary>
+    private readonly ConcurrentDictionary<string, string> choiceCache = new();
+    private ITextTranslator? choiceTranslator;
+
+    private void TryReadHints(Frame frame)
+    {
+        if (settings.ActiveProfile?.Id != "gta6" || !settings.Gta6.Hud || PackLanguage != "tr") return;
+        var at = Environment.TickCount64;
+        if (at - lastHintRead < 500 || Interlocked.Exchange(ref hintBusy, 1) == 1) return;
+        lastHintRead = at;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                hintReader ??= services.MakeReader("en");
+                if (hintReader is not { } reader) return;
+                var hints = await WithChoicesTranslated(ButtonHints.Find(reader.ReadLines(RegionCropper.Crop(frame, ButtonHints.Area), deep: false))).ConfigureAwait(false);
+                if (hints.Count == 0)
+                {
+                    pendingHints = null;
+                    // İpuçları iki okumada üst üste bulunamazsa kalkar (tek kötü okuma onları silmesin).
+                    if (shownHints.Count > 0 && ++hintMisses >= 2) PublishHints([]);
+                    return;
+                }
+                hintMisses = 0;
+                if (ButtonHints.Same(hints, shownHints)) return;
+                // Azalan ipucu listesi ancak iki okuma aynı gelirse gösterilir.
+                if (hints.Count < shownHints.Count && (pendingHints is not { } pending || !ButtonHints.Same(hints, pending)))
+                {
+                    pendingHints = hints;
+                    return;
+                }
+                PublishHints(hints);
+            }
+            catch (Exception error)
+            {
+                SubtitleLog.Write($"tuş ipuçları okunamadı: {error.GetType().Name}");
+            }
+            finally
+            {
+                Volatile.Write(ref hintBusy, 0);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Cevap seçenekleri (İngilizcesi okunan ipuçları) çevrilir: önce paketten, yoksa motordan; oyundaki gibi büyük harfle
+    /// yazılır. Motor çeviremezse o seçenek gösterilmez.
+    /// </summary>
+    private async Task<IReadOnlyList<ButtonHint>> WithChoicesTranslated(IReadOnlyList<ButtonHint> hints)
+    {
+        if (hints.All(hint => hint.English is null)) return hints;
+        var turkishCase = CultureInfo.GetCultureInfo("tr-TR");
+        var done = new List<ButtonHint>();
+        foreach (var hint in hints)
+        {
+            if (hint.English is not { } english)
+            {
+                done.Add(hint);
+                continue;
+            }
+            if (!choiceCache.TryGetValue(english, out var translated))
+            {
+                // Seçenek oyunda büyük harfle yazılı; paket ve motor için cümle biçimine çevrilir.
+                var sentence = english.Length <= 1 ? english : english[0] + english[1..].ToLowerInvariant();
+                if (GameKnown && CommunityPatchManager.Shared.Match(sentence)?.Text is { } packed)
+                {
+                    translated = packed;
+                }
+                else
+                {
+                    SubtitleLog.Write($"cevap seçeneği motora gitti: {SubtitleLog.Excerpt(english)}");
+                    try
+                    {
+                        translated = (await (choiceTranslator ??= new NumberGuardTranslator(MakeTranslator())).TranslateAsync(sentence).ConfigureAwait(false)).Trim();
+                    }
+                    catch (TranslatorException)
+                    {
+                        continue;
+                    }
+                }
+                choiceCache[english] = translated;
+            }
+            done.Add(hint with { Text = translated.ToUpper(turkishCase) });
+        }
+        return done;
+    }
+
+    private void PublishHints(IReadOnlyList<ButtonHint> hints)
+    {
+        shownHints = hints;
+        pendingHints = null;
+        server.SendHints(hints);
+        post(() => HintsShown?.Invoke(hints));
+        if (hints.Count > 0) SubtitleLog.Write($"tuş ipuçları: {string.Join(", ", hints.Select(h => h.Text))}");
+    }
+
+    private void TryReadPhone(Frame frame)
+    {
+        var at = Environment.TickCount64;
+        if (!settings.Gta6Phone || settings.SourceLanguage != "en" || screenWork is not null || DateTime.UtcNow < screenShownUntil) return;
+        var profile = settings.ActiveProfile?.Id == "gta6";
+        if (at - lastPhone < (profile ? ProfilePhoneEveryMs : PhoneEveryMs) || Interlocked.Exchange(ref phoneBusy, 1) == 1) return;
+        lastPhone = at;
+        if (profile)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await StepProfilePhoneAsync(frame).ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    SubtitleLog.Write($"telefon okunamadı: {error.GetType().Name}: {error.Message}");
+                }
+                finally
+                {
+                    Volatile.Write(ref phoneBusy, 0);
+                }
+            });
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                phoneReader ??= services.MakeReader("en");
+                if (phoneReader is not { } reader) return;
+                var reading = reader.ReadLines(frame, deep: false);
+                // Telefon ekranı açıkken oradaki yazı altyazı sayılmaz (bkz. WithPhone).
+                NotePhoneScreen(GamePhone.ScreenArea(reading));
+                var change = phoneWatcher.Next(reading);
+                if (change.Kind == PhoneWatcher.Kind.Clear)
+                {
+                    Volatile.Write(ref phoneArea, null);
+                    server.ClearScreen();
+                    SubtitleLog.Write("telefon kapandı");
+                }
+                else if (change is { Kind: PhoneWatcher.Kind.Show, Chat: { } chat })
+                {
+                    if (chat.Bubbles.Count > 0) Volatile.Write(ref phoneArea, PhoneArea(chat));
+                    var translator = phoneTranslator ??= new NumberGuardTranslator(MakeTranslator());
+                    var items = new List<ScreenTranslation.Item>();
+                    foreach (var bubble in chat.Bubbles.Where(b => !b.IsPlace))
+                    {
+                        if (!phoneCache.TryGetValue(bubble.Text, out var translated))
+                        {
+                            try { translated = (await translator.TranslateAsync(bubble.Text).ConfigureAwait(false)).Trim(); }
+                            catch (TranslatorException) { translated = bubble.Text; }
+                            phoneCache[bubble.Text] = translated;
+                        }
+                        items.Add(new ScreenTranslation.Item(bubble.Text, translated, bubble.Box, bubble.LineHeight));
+                    }
+                    if (phoneCache.Count > 300) phoneCache.Clear();
+                    server.SendScreen(items, 60000);
+                    SubtitleLog.Write($"telefon: {chat.Contact}, {items.Count} mesaj");
+                }
+            }
+            catch (Exception error)
+            {
+                SubtitleLog.Write($"telefon okunamadı: {error.GetType().Name}: {error.Message}");
+            }
+            finally
+            {
+                Volatile.Write(ref phoneBusy, 0);
+            }
+        });
+    }
+
+    /// <summary>Telefon mesajlarının çevirmeni; motor ya da dil değişince yeniden kurulur.</summary>
+    private ITextTranslator? phoneTranslator;
+
+    // GTA 6 profili seçiliyken telefon: ekranı karede renginden bulunur (PhoneScreen), açık telefon PhoneSession'la
+    // okunur, her parçası (başlık, mesaj, liste satırı) çevrilip telefonun yerinde panel olarak TV'ye ve bilgisayara
+    // gider. Telefondaki yazı altyazı sayılmaz. İncelemek için bazı kareler telefon-kareleri klasörüne kaydedilir.
+    private const int ProfilePhoneEveryMs = 300;
+    private PhoneSession? phoneSession;
+    /// <summary>Çevrilen mesajlar; listelerdeki kesik önizlemeler bunlardan tamamlanır.</summary>
+    private readonly PhoneMemory phoneMemory = new();
+    /// <summary>Karede bulunan (ya da yerinde durduğu için tutulan) telefon ekranı.</summary>
+    private CropRegion? phoneCandidate;
+    /// <summary>Telefonun karede son görüldüğü an.</summary>
+    private long phoneSeenAt;
+    private long phoneGuardAt;
+    /// <summary>Son bulunan telefon; bir an bulunamasa da yerinde duruyorsa tutulur.</summary>
+    private CropRegion? phoneKept;
+    private long phoneFoundAt;
+    private bool phoneKeptLogged;
+    private string? lastPhoneRejection;
+    private long phoneRejectionLoggedAt;
+    private long phoneRejectSavedAt;
+    private long phoneOpenSavedAt;
+    /// <summary>Bu oturumda kaydedilen telefon ve bildirim kareleri (diski doldurmasın diye sınırlı).</summary>
+    private int phoneFramesSaved;
+    private int notificationFramesSaved;
+    private long lastMissedCardSave;
+    /// <summary>Telefon adayının biraz genişletilmiş alanı; içine düşen satırlar altyazı sayılmaz.</summary>
+    private CropRegion? phoneCandidateArea;
+    private string? lastPhoneDrop;
+    /// <summary>Konuşmacı adlarının oyundaki renkleri (iki ölçümde tutarlı çıkanlar); TV'ye gönderilir.</summary>
+    private readonly Dictionary<string, string> speakerColors = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Konuşmacı adının ilk ölçülen rengi; ikinci ölçüm benzerse kesinleşir.</summary>
+    private readonly Dictionary<string, string> speakerColorSeen = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Okuma hattının şu an işlediği kare (altyazı süzgeçleri görüntüye bakar).</summary>
+    private Frame? subtitleFrame;
+    /// <summary>Telefonda son yazı görülen an.</summary>
+    private long phoneTextAt;
+    /// <summary>Telefonda görülen yazılar (harf ve rakamları) ve görüldükleri an; az sonra altyazı şeridinde okunursa atılır.</summary>
+    private readonly Dictionary<string, long> phoneTexts = new(StringComparer.Ordinal);
+    private string? lastPhoneNote;
+    private CropRegion? lastPhoneCandidate;
+    /// <summary>Telefon listelerinin çevrilen bölüm başlıkları; diğer bölüm adları (kişi adları) çevrilmez.</summary>
+    private static readonly HashSet<string> SectionHeaders = ["suggested", "messages", "pinned", "recent", "contacts", "favorites", "favourites"];
+    /// <summary>Telefon çevirilerinin kaynağı (günlük için).</summary>
+    private int phoneFromPack;
+    private int phoneFromEngine;
+    /// <summary>Telefon panelinin renkleri: ekran zemini, gelen ve giden mesaj balonu, yazı.</summary>
+    private const string PhoneScreenColor = "rgb(236, 236, 240)";
+    private const string PhoneIncomingBubble = "rgb(255, 255, 255)";
+    private const string PhoneOutgoingBubble = "rgb(206, 225, 250)";
+    private const string PhoneInk = "rgb(28, 28, 32)";
+    /// <summary>Açık telefonun alanı; altyazı okumasından ve bildirim kartı aramasından çıkarılır. Telefon kapalıysa null.</summary>
+    private WatchedArea? phoneArea;
+    /// <summary>Profilsiz telefonda ekranın üst üste bulunamadığı okuma sayısı.</summary>
+    private int phoneScreenMisses;
+
+    /// <summary>
+    /// Sağ altta mesaj kartına benzeyen yazı var ama kart bulunamadı: kare incelemek için kaydedilir (en çok 15 sn'de bir).
+    /// </summary>
+    private void NoteMissedCard(Frame frame, Reading reading, long now)
+    {
+        if (settings.ActiveProfile?.Id != "gta6" || lastNotification is not null || Volatile.Read(ref phoneArea) is not null || now - lastMissedCardSave < 15000 ||
+            !reading.Lines.Any(line => line.Box is { } box && (box.Left + box.Right) / 2 > 0.8 && (box.Top + box.Bottom) / 2 is > 0.6 and < 0.97 && line.Text.Count(char.IsLower) >= 8))
+            return;
+        lastMissedCardSave = now;
+        SavePhoneFrame(frame, "bildirim-yok");
+    }
+
+    /// <summary>
+    /// Kareyi %LOCALAPPDATA%\GameTranslator\telefon-kareleri klasörüne PNG olarak kaydeder (telefon ve bildirim
+    /// tanımasını incelemek için). Oturumda en çok 120 telefon, 40 bildirim karesi; klasörde en yeni 120 dosya kalır.
+    /// </summary>
+    private void SavePhoneFrame(Frame frame, string why)
+    {
+        if (why.StartsWith("bildirim", StringComparison.Ordinal))
+        {
+            if (notificationFramesSaved >= 40) return;
+            notificationFramesSaved++;
+        }
+        else
+        {
+            if (phoneFramesSaved >= 120) return;
+            phoneFramesSaved++;
+        }
+        var copy = frame;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "telefon-kareleri");
+                Directory.CreateDirectory(folder);
+                foreach (var old in new DirectoryInfo(folder).GetFiles("*.png").OrderByDescending(f => f.CreationTimeUtc).Skip(120)) old.Delete();
+                var name = $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{why}.png";
+                File.WriteAllBytes(Path.Combine(folder, name), FramePng.Encode(copy, 0, 0, copy.Width, copy.Height));
+                SubtitleLog.Write($"telefon karesi kaydedildi: {name}");
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        });
+    }
+
+    /// <summary>Konuşmacı adının oyundaki rengi ölçülür; iki ölçümde benzer çıkarsa kesinleşir ve TV'ye gönderilir.</summary>
+    private void NoteSpeakerColor(Frame frame, TextBox line, string text)
+    {
+        var name = text.TrimStart()[..text.TrimStart().IndexOf(':')].Trim();
+        if (speakerColors.ContainsKey(name)) return;
+        if (SpeakerColor.Measure(frame, line, text.TrimStart()) is not { } color) return;
+        lock (speakerColors)
+        {
+            if (speakerColorSeen.TryGetValue(name, out var seen) && SpeakerColor.Similar(seen, color))
+            {
+                speakerColors[name] = color;
+                SubtitleLog.Write($"konuşmacı rengi: {name} {color}");
+                server.SendSpeakerColors(new Dictionary<string, string>(speakerColors));
+            }
+            else
+            {
+                speakerColorSeen[name] = color;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Konuşmacı adsız satırlardan altyazıya benzemeyenler atılır: açık zeminde koyu yazı (telefon, menü), telefon az önce
+    /// görüldüyse şeridin üstündeki satırlar ve ekranın ortasında olmayanlar. Adlı satırın hemen altındaki satırlar onun
+    /// devamıdır, kalır. Adlı satırlarda konuşmacının rengi ölçülür.
+    /// </summary>
+    private Reading WithoutPhoneLikeLines(Reading read, TextBox area)
+    {
+        if (read.Lines.Count == 0) return read;
+        var frame = Volatile.Read(ref subtitleFrame);
+        var now = Environment.TickCount64;
+        var phoneRecent = now - phoneSeenAt < 5000 || (phoneTextAt > 0 && now - phoneTextAt < 30000);
+        var kept = new List<TextLine>();
+        string? why = null;
+        TextBox? previous = null;
+        foreach (var line in read.Lines.OrderBy(l => l.Box?.Top ?? 0))
+        {
+            // Kalan satırın hemen altındaki satır onun devamıdır.
+            if (line.Box is { } box && previous is { } above && box.Top - above.Bottom < (above.Bottom - above.Top) * 1.6 && box.Top > above.Top)
+            {
+                previous = box;
+                kept.Add(line);
+                continue;
+            }
+            if (!HasSpeakerLabel(line.Text) && line.Box is { } own)
+            {
+                previous = null;
+                var placed = own.PlacedIn(area);
+                var cx = (placed.Left + placed.Right) / 2;
+                var cy = (placed.Top + placed.Bottom) / 2;
+                if (frame is not null && PhoneScreen.DarkOnLight(frame, placed)) why = "zemin";
+                else if (phoneRecent && cy < 0.8) why = "ust";
+                else if (Math.Abs(cx - 0.5) > 0.12) why = "kenar";
+                else
+                {
+                    kept.Add(line);
+                    continue;
+                }
+                var drop = why + ": " + line.Text;
+                if (drop != lastPhoneDrop)
+                {
+                    lastPhoneDrop = drop;
+                    var reason = why == "zemin" ? "açık zeminde koyu yazı" : why == "ust" ? "telefon açıkken üstte" : "ortada değil";
+                    SubtitleLog.Write($"altyazı sayılmadı ({reason}): {SubtitleLog.Excerpt(line.Text)}");
+                }
+                continue;
+            }
+            previous = line.Box;
+            kept.Add(line);
+            if (frame is not null && line.Box is { } labeled && settings.Gta6.SpeakerNames) NoteSpeakerColor(frame, labeled.PlacedIn(area), line.Text);
+        }
+        return kept.Count == read.Lines.Count ? read : new Reading(kept);
+    }
+
+    /// <summary>
+    /// Açık telefonun (ya da telefon adayının) içine düşen konuşmacı adsız satırlar altyazı değildir; satır telefonun
+    /// kenarından biraz taşabilir.
+    /// </summary>
+    private Reading WithoutPhoneCandidate(Reading read, TextBox area)
+    {
+        var phone = Volatile.Read(ref phoneArea)?.Region ?? Volatile.Read(ref phoneCandidateArea);
+        if (phone is { } c && read.Lines.Count != 0)
+        {
+            var slack = (c.Right - c.Left) * 0.12;
+            var kept = read.Lines.Where(line =>
+            {
+                if (HasSpeakerLabel(line.Text) || line.Box is not { } box) return true;
+                var placed = box.PlacedIn(area);
+                var cx = (placed.Left + placed.Right) / 2;
+                var cy = (placed.Top + placed.Bottom) / 2;
+                return !(cx >= c.Left && cx <= c.Right && cy >= c.Top && cy <= c.Bottom && placed.Left >= c.Left - slack && placed.Right <= c.Right + slack);
+            }).ToList();
+            if (kept.Count < read.Lines.Count)
+            {
+                var dropped = string.Join(" / ", read.Lines.Except(kept).Select(l => l.Text));
+                if (dropped != lastPhoneDrop)
+                {
+                    lastPhoneDrop = dropped;
+                    SubtitleLog.Write($"telefondaki satır altyazı sayılmadı: {SubtitleLog.Excerpt(dropped)}");
+                }
+            }
+            return kept.Count == read.Lines.Count ? read : new Reading(kept);
+        }
+        return read;
+    }
+
+    /// <summary>
+    /// Telefon ekranı her karede (en çok 100 ms'de bir) renginden aranır. Bir an bulunamayan telefon yerinde duruyorsa
+    /// (açıkken ya da 3 sn içinde bulunmuşsa) tutulur. Bulunan telefonun çevresi altyazı okumasından çıkarılır.
+    /// </summary>
+    private void GuardPhone(Frame frame)
+    {
+        if (settings.ActiveProfile?.Id != "gta6" || !settings.Gta6Phone) return;
+        var now = Environment.TickCount64;
+        if (now - phoneGuardAt < 100) return;
+        phoneGuardAt = now;
+        var found = PhoneScreen.Find(frame);
+        if (found is null && PhoneScreen.LastRejection is { } rejection && rejection != lastPhoneRejection && now - phoneRejectionLoggedAt > 3000)
+        {
+            phoneRejectionLoggedAt = now;
+            SubtitleLog.Write($"telefon adayı elendi: {rejection}");
+            if (now - phoneRejectSavedAt > 30000)
+            {
+                phoneRejectSavedAt = now;
+                SavePhoneFrame(frame, "elendi");
+            }
+        }
+        lastPhoneRejection = PhoneScreen.LastRejection;
+        if (found is { } seen)
+        {
+            phoneKept = seen;
+            phoneFoundAt = now;
+        }
+        else if (phoneKept is { } kept && (phoneSession?.IsOpen == true || now - phoneFoundAt <= 3000) && PhoneScreen.StillThere(frame, kept))
+        {
+            found = kept;
+            if (!phoneKeptLogged) SubtitleLog.Write("telefon bulunamadı ama yerinde duruyor; tutuluyor");
+            phoneKeptLogged = true;
+        }
+        else
+        {
+            if (phoneKept is not null && phoneSession?.IsOpen == true) SavePhoneFrame(frame, "kayip");
+            phoneKept = null;
+            phoneKeptLogged = false;
+        }
+        if (found is not null && now - phoneFoundAt < 200) phoneKeptLogged = false;
+        Volatile.Write(ref phoneCandidate, found);
+        if (found is { } phone)
+        {
+            phoneSeenAt = now;
+            Volatile.Write(ref phoneCandidateArea, new CropRegion(Math.Max(0, phone.Top - 0.03), Math.Min(1, phone.Bottom + 0.03), Math.Max(0, phone.Left - 0.03), Math.Min(1, phone.Right + 0.03)));
+        }
+        else if (now - phoneSeenAt > 1000)
+        {
+            Volatile.Write(ref phoneCandidateArea, null);
+        }
+    }
+
+    /// <summary>Telefonda görülen yazı not edilir (yalnız harf ve rakamları; 8'den kısaysa sayılmaz).</summary>
+    private void NotePhoneText(string text)
+    {
+        var key = new string([.. text.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        if (key.Length < 8) return;
+        lock (phoneTexts)
+        {
+            if (phoneTexts.Count > 200) phoneTexts.Clear();
+            phoneTexts[key] = Environment.TickCount64;
+            phoneTextAt = Environment.TickCount64;
+        }
+    }
+
+    /// <summary>Satır son 30 sn'de telefonda görülen bir yazının parçası mı (ya da onu içeriyor mu).</summary>
+    private bool IsPhoneText(string line)
+    {
+        var key = new string([.. line.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        if (key.Length < 8) return false;
+        var now = Environment.TickCount64;
+        lock (phoneTexts)
+        {
+            return phoneTexts.Any(pair => now - pair.Value < 30000 &&
+                (pair.Key.Contains(key, StringComparison.Ordinal) || key.Contains(pair.Key, StringComparison.Ordinal)));
+        }
+    }
+
+    /// <summary>
+    /// Profil telefonunun bir adımı: telefon okunur; değiştiyse her parça çevrilip panel olarak TV'ye ve bilgisayara
+    /// gönderilir, kapandıysa panel kalkar. Başlık ve yer adları, ad listeleri çevrilmez; kesik liste önizlemesi çevrilmiş
+    /// mesajdan tamamlanır.
+    /// </summary>
+    private async Task StepProfilePhoneAsync(Frame frame)
+    {
+        phoneReader ??= services.MakeReader("en");
+        if (phoneReader is not { } reader) return;
+        phoneSession ??= new PhoneSession(reader)
+        {
+            Known = key => phoneCache.ContainsKey(key) || (PackLanguage is not null && GameKnown && CommunityPatchManager.Shared.Match(key) is not null),
+        };
+        var (change, view) = phoneSession.Step(frame, Volatile.Read(ref phoneCandidate));
+        if (phoneSession.Note is { } note && note != lastPhoneNote) SubtitleLog.Write(note);
+        lastPhoneNote = phoneSession.Note;
+        if (phoneSession.Candidate is not null && !phoneSession.IsOpen && lastPhoneCandidate is null)
+            SubtitleLog.Write(FormattableString.Invariant($"telefon adayı: x %{phoneSession.Candidate.Left * 100:0}–{phoneSession.Candidate.Right * 100:0}, y %{phoneSession.Candidate.Top * 100:0}–{phoneSession.Candidate.Bottom * 100:0}"));
+        lastPhoneCandidate = phoneSession.Candidate;
+        if (change == PhoneChange.Close)
+        {
+            Volatile.Write(ref phoneArea, null);
+            server.SendPhone(null, []);
+            post(() => PhoneShown?.Invoke(null));
+            server.ClearScreen();
+            SubtitleLog.Write("telefon kapandı");
+            return;
+        }
+        if (phoneSession.IsOpen && Environment.TickCount64 - phoneOpenSavedAt > 15000)
+        {
+            phoneOpenSavedAt = Environment.TickCount64;
+            SavePhoneFrame(frame, "acik");
+        }
+        if (change != PhoneChange.Show || view is null) return;
+        if (Volatile.Read(ref phoneArea) is null) SavePhoneFrame(frame, "acildi");
+        var s = view.Screen;
+        Volatile.Write(ref phoneArea, new WatchedArea("phone", "telefon",
+            new CropRegion(Math.Max(0, s.Top - 0.02), Math.Min(1, s.Bottom + 0.02), Math.Max(0, s.Left - 0.02), Math.Min(1, s.Right + 0.02))));
+        var translator = phoneTranslator ??= new NumberGuardTranslator(MakeTranslator());
+        var panel = new List<SubtitleServer.PhonePanelPiece>();
+        var items = new List<ScreenTranslation.Item>();
+        // Mesajlar önce çevrilip hatırlanır: aynı ekrandaki kesik önizlemeler bunlardan tamamlanır.
+        foreach (var message in view.Pieces.Where(p => p.Kind is PhonePieceKind.Incoming or PhonePieceKind.Outgoing))
+            phoneMemory.Remember(message.Text, await TranslatePhoneAsync(translator, message.Text).ConfigureAwait(false));
+        foreach (var piece in view.Pieces)
+        {
+            NotePhoneText(piece.Text);
+            if (piece.Name is { } name) NotePhoneText(name);
+            var (background, foreground) = piece.Kind == PhonePieceKind.Outgoing ? (PhoneOutgoingBubble, PhoneInk) : (PhoneIncomingBubble, PhoneInk);
+            var translation = piece.Kind switch
+            {
+                PhonePieceKind.Title or PhonePieceKind.Place => piece.Text,
+                _ when piece.Text.Length == 0 => "",
+                _ when PhonePieces.IsNameList(piece.Text) => piece.Text,
+                PhonePieceKind.ListRow when PhoneMemory.IsCut(piece.Text) =>
+                    phoneMemory.Complete(piece.Text) ?? await TranslatePhoneAsync(translator, PhoneMemory.VisibleHead(piece.Text), pack: false).ConfigureAwait(false) + "…",
+                PhonePieceKind.Section => SectionHeaders.Contains(piece.Text.Trim().ToLowerInvariant())
+                    ? await TranslatePhoneAsync(translator, piece.Text).ConfigureAwait(false)
+                    : piece.Text,
+                _ => await TranslatePhoneAsync(translator, piece.Text).ConfigureAwait(false),
+            };
+            panel.Add(new SubtitleServer.PhonePanelPiece(piece.Kind.ToString().ToLowerInvariant(), translation, piece.Name, piece.Box, background, foreground));
+            if (piece.Kind is not (PhonePieceKind.Title or PhonePieceKind.Place))
+                items.Add(new ScreenTranslation.Item(piece.Text, translation, piece.Box, (piece.Box.Bottom - piece.Box.Top) / 2));
+        }
+        if (phoneCache.Count > 300) phoneCache.Clear();
+        // Eski TV uygulaması telefon panelini bilmez: ona çeviriler ekran çevirisi gibi yazıların yerinde gider.
+        if (server.TvAppVersions.Any(version => !SubtitleServer.SupportsProfile(version))) server.SendScreen(items, 60000);
+        string screenBackground = PhoneScreenColor, screenInk = PhoneInk;
+        server.SendPhone(new TextBox(s.Left, s.Top, s.Right, s.Bottom), panel, screenBackground, screenInk, settings.Gta6.PhoneColumn);
+        var pcView = new PhonePanelView(new TextBox(s.Left, s.Top, s.Right, s.Bottom), [.. panel], screenBackground, screenInk, settings.Gta6.PhoneColumn);
+        post(() => PhoneShown?.Invoke(pcView));
+        SubtitleLog.Write(FormattableString.Invariant(
+            $"telefon: {panel.Count} parça (x %{s.Left * 100:0}–{s.Right * 100:0}, y %{s.Top * 100:0}–{s.Bottom * 100:0}; çeviri şimdiye dek paketten {phoneFromPack}, motordan {phoneFromEngine})"));
+    }
+
+    /// <summary>
+    /// Telefon yazısının çevirisi: önce önbellekten, sonra (<paramref name="pack"/> ise) paketten, yoksa motordan. Kesik
+    /// yazının çevirisi de kesik biter.
+    /// </summary>
+    private async Task<string> TranslatePhoneAsync(ITextTranslator translator, string text, bool pack = true)
+    {
+        if (phoneCache.TryGetValue(text, out var cached)) return cached;
+        string translation;
+        if (pack && PackLanguage is not null && GameKnown && CommunityPatchManager.Shared.Match(text)?.Text is { } packed)
+        {
+            translation = packed;
+            phoneFromPack++;
+        }
+        else
+        {
+            phoneFromEngine++;
+            SubtitleLog.Write($"telefon motora gitti{(pack ? "" : " (kesik önizleme)")}: {SubtitleLog.Excerpt(text)}");
+            try
+            {
+                translation = (await translator.TranslateAsync(text).ConfigureAwait(false)).Trim();
+            }
+            catch (TranslatorException)
+            {
+                translation = text;
+            }
+        }
+        translation = RegionWatcher.KeepCut(text, translation);
+        phoneCache[text] = translation;
+        return translation;
+    }
+
+    /// <summary>Profilsiz telefonda sohbet balonlarını kapsayan alan (biraz genişletilmiş); altyazı okumasından çıkarılır.</summary>
+    public static WatchedArea PhoneArea(GamePhone.ChatScreen chat)
+    {
+        var box = chat.Bubbles.Skip(1).Aggregate(chat.Bubbles[0].Box, (a, b) => a.Union(b.Box));
+        return new WatchedArea("phone", "telefon",
+            new CropRegion(Math.Max(0, box.Top - 0.06), Math.Min(1, box.Bottom + 0.03), Math.Max(0, box.Left - 0.03), Math.Min(1, box.Right + 0.03)));
+    }
+
+    /// <summary>Profilsiz telefonda okunan telefon ekranı not edilir; iki okumada üst üste bulunamazsa kapandı sayılır.</summary>
+    private void NotePhoneScreen(TextBox? screen)
+    {
+        if (screen is { } box)
+        {
+            phoneScreenMisses = 0;
+            var opened = Volatile.Read(ref phoneArea) is null;
+            Volatile.Write(ref phoneArea, new WatchedArea("phone", "telefon",
+                new CropRegion(Math.Max(0, box.Top - 0.06), Math.Min(1, box.Bottom + 0.03), Math.Max(0, box.Left - 0.03), Math.Min(1, box.Right + 0.03))));
+            if (opened) SubtitleLog.Write(FormattableString.Invariant($"telefon ekranı açık: altyazıdan çıkarılıyor (y %{box.Top * 100:0}–{box.Bottom * 100:0})"));
+        }
+        else if (Volatile.Read(ref phoneArea) is not null && ++phoneScreenMisses >= 2)
+        {
+            Volatile.Write(ref phoneArea, null);
+            SubtitleLog.Write("telefon ekranı kapandı");
+        }
+    }
+
+    /// <summary>Açık telefonun alanı da altyazı okumasından çıkarılacak alanlara eklenir.</summary>
+    private IReadOnlyList<WatchedArea> WithPhone(IReadOnlyList<WatchedArea> areas) =>
+        Volatile.Read(ref phoneArea) is { } phone ? [.. areas, phone] : areas;
+
     private static string FindName(SubtitleFinder.Verdict verdict) => verdict switch
     {
         SubtitleFinder.Verdict.Subtitle => "ALTYAZI",
@@ -1518,6 +2833,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // 8787 başka bir uygulamada; TV'ye adres her seferinde bildirildiği için herhangi bir boş port olur.
             server.ClientsChanged -= OnClientsChanged;
             server = new SubtitleServer(0);
+            server.Active = isRunning;
+            server.FindFont = fontFinder;
             server.ClientsChanged += OnClientsChanged;
             ServerPort = await server.StartAsync();
         }
@@ -1527,6 +2844,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private void OnClientsChanged(int count) => post(() =>
     {
         TvClients = count;
+        // Yeni bağlanan TV'nin uygulaması eski olabilir.
+        Changed(nameof(TvOutdatedForProfile));
         UpdateTroubleClocks();
     });
 
@@ -1616,6 +2935,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// İkinci ekran kartı açıkken: güvenlik duvarı gelen bağlantıyı engelliyor mu (kural eksik ya da engelleme kuralı var).
+    /// Engelliyorsa tablet sayfayı hiç alamaz ve tarayıcı beyaz ekranda bekler. Okunamazsa false (yersiz uyarı yok).
+    /// </summary>
+    public async Task<bool> FirewallBlocksIncomingAsync() =>
+        services.Firewall is { } firewall && !await HasFirewallRuleAsync(firewall);
+
     /// <summary>Eşleştirme başarısız oldu: kural eksikse düğme önerilir.</summary>
     private async Task OfferFirewallAsync()
     {
@@ -1651,7 +2977,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     // --- Uygulama güncellemesi ---
 
-    /// <summary>GitHub'da daha yeni sürüm varsa numarası.</summary>
+    /// <summary>Yayımlanmış daha yeni sürüm varsa numarası.</summary>
     public string? UpdateVersion { get => updateVersion; private set => Set(ref updateVersion, value); }
     public bool Updating { get => updating; private set => Set(ref updating, value); }
     public double UpdateProgress { get => updateProgress; private set => Set(ref updateProgress, value); }
@@ -1659,12 +2985,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Kurulum dosyasıyla kurulduysa tek tıkla güncellenir; değilse sürüm sayfası açılır.</summary>
     public bool CanUpdateItself => services.Updater?.CanUpdateItself == true;
 
-    /// <summary>Açılışta bir kez; ağ yoksa sessizce geçer.</summary>
+    /// <summary>Açılışta ve uygulama açık kaldıkça arada bir; ağ yoksa ya da liste okunamazsa sessizce geçer.</summary>
     public async Task CheckForUpdateAsync()
     {
-        if (services.Updater is not { } updater) return;
+        if (services.Updater is not { } updater || updating) return;
         try { UpdateVersion = await updater.CheckAsync(); }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException) { }
+        // Güncelleme denetimi hiçbir durumda uygulamayı düşürmemeli (sunucu hatası, bozuk liste, kilitli dosya...)
+        catch (Exception) { }
     }
 
     public async Task InstallUpdateAsync()
@@ -1747,8 +3074,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         Settings = settings with { Dubbing = settings.Dubbing with { Cast = cast } };
     }
 
+    /// <summary>Dublaj açık, kurulu ve çeviri dili Türkçe (sesler Türkçedir; başka dilde dublaj çalışmaz).</summary>
+    public bool DubbingActive => settings.Dubbing.Enabled && DubbingInstalled && Languages.IsTurkish(settings.TargetLanguage);
+
     private Dubber? MakeDubber()
     {
+        if (!Languages.IsTurkish(settings.TargetLanguage)) return null;
         if (dubber is not null) return dubber;
         if (ActiveDubbing is not { } model || services.Audio is not { } audio) return null;
         var made = new Dubber(model, audio, () => server, () => ServerPort, post)

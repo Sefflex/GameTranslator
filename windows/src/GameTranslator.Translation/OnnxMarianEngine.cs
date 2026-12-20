@@ -48,7 +48,8 @@ internal sealed class OnnxMarianEngine : ISentenceEngine
     /// <summary>Her present çıktısının hangi past girdisine döndüğü; kodlayıcı kısımları yalnızca ilk adımda alınır.</summary>
     private readonly bool[] _isSelfAttention;
 
-    public OnnxMarianEngine(string modelDirectory, int maxOutputTokens, int beams = DefaultBeams)
+    /// <param name="threads">İş parçacığı sayısı; verilmezse <see cref="IntraOpThreads"/> (ölçüm ve ayar için).</param>
+    public OnnxMarianEngine(string modelDirectory, int maxOutputTokens, int beams = DefaultBeams, int? threads = null)
     {
         _maxOutputTokens = maxOutputTokens;
         _beams = Math.Max(1, beams);
@@ -59,7 +60,7 @@ internal sealed class OnnxMarianEngine : ISentenceEngine
         {
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
             ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
-            IntraOpNumThreads = IntraOpThreads(Environment.ProcessorCount),
+            IntraOpNumThreads = threads ?? IntraOpThreads(Environment.ProcessorCount),
             InterOpNumThreads = 1,
         };
         // Bellek havuzunu ya da ağırlık ön paketlemeyi kapatmak denendi: yüklemede bellek düşse de

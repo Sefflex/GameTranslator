@@ -42,12 +42,25 @@ if(PYTHON_EXECUTABLE)
 endif()
 find_package(PythonInterp 3 REQUIRED)
 
-# OpenSSL: Google'ın hazır derlenmiş paketi (prefab, com.android.ndk.thirdparty:openssl). chiaki-ng'nin kendi
-# yolu OpenSSL'i kaynaktan make ile derler; Windows'ta çalışmaz.
-find_package(openssl REQUIRED CONFIG)
-get_target_property(GT_OPENSSL_INCLUDE openssl::crypto INTERFACE_INCLUDE_DIRECTORIES)
-get_target_property(GT_CRYPTO_LIB openssl::crypto IMPORTED_LOCATION)
-get_target_property(GT_SSL_LIB openssl::ssl IMPORTED_LOCATION)
+# OpenSSL: scripts/build-openssl-android.sh'in statik derlediği kütüphaneler libgtnative'in içine girer. Google'ın hazır
+# paketi (prefab, com.android.ndk.thirdparty:openssl 1.1.1q) yalnız 4 KB hizalı libcrypto.so/libssl.so verir; Google Play
+# 16 KB bellek sayfasını desteklemeyen paketi yayına almaz. Statik derleme yoksa (ör. Windows'ta; betik make ister) hazır
+# pakete dönülür: o paket geliştirme içindir, mağazaya gönderilemez.
+set(GT_STATIC_OPENSSL "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../third-party/build/android-openssl/${ANDROID_ABI}")
+get_filename_component(GT_STATIC_OPENSSL "${GT_STATIC_OPENSSL}" ABSOLUTE)
+if(EXISTS "${GT_STATIC_OPENSSL}/lib/libcrypto.a" AND EXISTS "${GT_STATIC_OPENSSL}/lib/libssl.a")
+	set(GT_OPENSSL_INCLUDE "${GT_STATIC_OPENSSL}/include")
+	set(GT_CRYPTO_LIB "${GT_STATIC_OPENSSL}/lib/libcrypto.a")
+	set(GT_SSL_LIB "${GT_STATIC_OPENSSL}/lib/libssl.a")
+	set(OPENSSL_USE_STATIC_LIBS TRUE)
+else()
+	message(WARNING "Statik OpenSSL yok (${GT_STATIC_OPENSSL}); hazır paketin 4 KB hizalı .so'ları kullanılıyor. "
+		"Bu derleme Google Play'e gönderilemez: önce scripts/build-openssl-android.sh çalıştırın.")
+	find_package(openssl REQUIRED CONFIG)
+	get_target_property(GT_OPENSSL_INCLUDE openssl::crypto INTERFACE_INCLUDE_DIRECTORIES)
+	get_target_property(GT_CRYPTO_LIB openssl::crypto IMPORTED_LOCATION)
+	get_target_property(GT_SSL_LIB openssl::ssl IMPORTED_LOCATION)
+endif()
 set(OPENSSL_INCLUDE_DIR "${GT_OPENSSL_INCLUDE}" CACHE PATH "" FORCE)
 set(OPENSSL_CRYPTO_LIBRARY "${GT_CRYPTO_LIB}" CACHE FILEPATH "" FORCE)
 set(OPENSSL_SSL_LIBRARY "${GT_SSL_LIB}" CACHE FILEPATH "" FORCE)

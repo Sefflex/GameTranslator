@@ -45,6 +45,12 @@ public sealed class Reading
 
     public IReadOnlyList<TextLine> Lines { get; }
 
+    /// <summary>
+    /// İki okuma (düz ve işlenmiş görüntü) birbirini tutmadı, seçilen kesin değil: dengeleyici bu okumayı göstermeden
+    /// önce daha çok kare bekler.
+    /// </summary>
+    public bool Unsure { get; init; }
+
     /// <summary>Satırları ayrı ayrı bilinmeyen okuyucular için: her satır sonu bir satırdır.</summary>
     public static Reading FromText(string text) =>
         new(text.Replace("\r\n", "\n").Split('\n').Select(line => new TextLine(line.Trim())));
@@ -235,7 +241,22 @@ public static class ButtonPrompts
     {
         "R1", "R2", "R3", "L1", "L2", "L3", "OPTIONS", "TOUCHPAD",
         "✕", "×", "⨯", "✖", "○", "◯", "●", "□", "▢", "◻", "■", "△", "▲", "⨂",
+        // Görüntüden tanınan simgeler (ButtonIcons): yön tuşu, dokunmatik yüzey, harita işareti.
+        "↑", "↓", "←", "→", "✜", "▦", "◆",
+        // Xbox: yüz tuşları, omuz / tetik / çubuk tuşları, View ve Menu.
+        "Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "LS", "RS", "⧉", "☰",
     };
+
+    /// <summary>
+    /// Sözcük bir düğme simgesi ya da adı mı ("✕", "R2", "Ⓑ"); harfe dönüşmüş "O" / "X" de sayılır. Kenardaki simge
+    /// aranırken satır zaten simgeyle başlıyorsa yeniden aranmasın diye kullanılır.
+    /// </summary>
+    public static bool IsIcon(string token)
+    {
+        var t = token.Trim(Brackets);
+        if (t.Length == 1 && t[0] is >= 'Ⓐ' and <= 'Ⓩ') return true;
+        return Buttons.Contains(t) || t is "O" or "X";
+    }
 
     /// <summary>Simge yazı tanımada harfe dönüşebilir; yalnız ipucu kalıbında düğme sayılır.</summary>
     private static readonly HashSet<string> Lookalikes = new(StringComparer.Ordinal) { "X", "O" };
@@ -289,6 +310,9 @@ public static class ButtonPrompts
 
         // "R2 Swing", "△ Pick up", "L1 R1 Spartan Rage"
         if (Buttons.Contains(first)) return words <= 5;
+        // İçinde en az iki düğme simgesi olan, cümle gibi bitmeyen satır yan yana dizilmiş ipuçlarıdır (simge başta
+        // olmasa da).
+        if (tokens.Count(Buttons.Contains) >= 2 && words <= 10 && !SubtitleStabilizer.EndsSentence(line)) return true;
         if (MisreadButtons.Contains(first) && tokens.Count >= 2 && words <= 6 && !SubtitleStabilizer.EndsSentence(line)) return true;
         // "PHOTO MODE L1 + R1": düğme sonda, önünde kısa ve noktalamasız bir eylem adı.
         if (Buttons.Contains(tokens[^1]) && words <= 4 && !SubtitleStabilizer.EndsSentence(line)) return true;

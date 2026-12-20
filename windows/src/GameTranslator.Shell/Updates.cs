@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace GameTranslator.Shell;
 
-/// <summary>Uygulama güncellemesi (gerçekte Velopack, GitHub sürümlerinden).</summary>
+/// <summary>Uygulama güncellemesi (gerçekte Velopack; dosyalar sürümlerin yayımlandığı yerden iner).</summary>
 public interface IUpdater
 {
     /// <summary>Kurulum dosyasıyla kurulduysa kendini günceller; zip'ten açıldıysa yalnız sürüm sayfasını gösteririz.</summary>
@@ -24,6 +24,28 @@ public static class AppVersion
         (assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
     public static bool IsNewer(string candidate, string current) => Compare(candidate, current) > 0;
+
+    /// <summary>Velopack sürüm listesindeki (releases.win.json) en yüksek sürüm; liste boş ya da bozuksa null.</summary>
+    public static string? LatestInFeed(string json)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("Assets", out var assets) || assets.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
+            string? best = null;
+            foreach (var asset in assets.EnumerateArray())
+            {
+                if (asset.ValueKind != System.Text.Json.JsonValueKind.Object || !asset.TryGetProperty("Version", out var value)
+                    || value.ValueKind != System.Text.Json.JsonValueKind.String || value.GetString() is not { Length: > 0 } version) continue;
+                if (best is null || IsNewer(version, best)) best = version;
+            }
+            return best;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     public static int Compare(string a, string b)
     {

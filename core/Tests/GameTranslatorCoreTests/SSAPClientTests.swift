@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// Sahte TV Network çerçevesiyle (NWListener) kurulur: bu denemeler yalnız Mac'te çalışır.
+#if canImport(Network)
 import Network
 import XCTest
 @testable import GameTranslatorCore
@@ -236,3 +238,4 @@ private final class Flag: @unchecked Sendable {
         set { lock.withLock { stored = newValue } }
     }
 }
+#endif

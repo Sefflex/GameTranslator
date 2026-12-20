@@ -1,14 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Samsung TV uygulamasını dist/tv-tizen/ altında toplar: ortak dosyalar tv-webos'tan, Tizen'e özgü olanlar
-# tv-tizen'den gelir. TV'ye kurmak için Samsung sertifikasıyla imzalanmalıdır (docs/tv-samsung.md).
+# Samsung TV uygulamasını dist/tv-tizen/ altında toplar: ortak dosyalar tv/webos'tan, Tizen'e özgü olanlar
+# tv/tizen'den gelir. TV'ye kurmak için Samsung sertifikasıyla imzalanmalıdır (docs/tv-samsung.md).
 # TIZEN_PROFILE verilirse Tizen Studio'nun `tizen` aracıyla imzalı .wgt da üretir.
 set -e
 cd "$(dirname "$0")/.."
 OUT=dist/tv-tizen/app
 rm -rf dist/tv-tizen
 mkdir -p "$OUT"
-cp tv/webos/app.js tv/webos/i18n.js tv/webos/config.js tv/webos/style.css tv/webos/largeIcon.png "$OUT/"
+cp tv/webos/app.js tv/webos/i18n.js tv/webos/config.js tv/webos/style.css tv/webos/largeIcon.png tv/webos/Oswald-Bold.ttf tv/webos/Oswald-LICENSE.txt "$OUT/"
 cp tv/webos/icon.png "$OUT/panel-icon.png"
 cp tv/tizen/platform.js tv/tizen/config.xml tv/tizen/icon.png "$OUT/"
 # Panel başlığındaki küçük simge webOS'taki gibi icon.png adını kullanamaz: Tizen'in simgesi büyüktür.
@@ -18,6 +18,8 @@ sed -e 's/src="icon.png"/src="panel-icon.png"/' \
     tv/webos/index.html > "$OUT/index.html"
 # Masaüstü uygulamalarına gömülen imzasız paket: GameTranslator kurarken TV'ye özel sertifikayla imzalar.
 VERSION=$(sed -n 's/.* version="\([0-9.]*\)" viewmodes.*/\1/p' tv/tizen/config.xml | head -1)
+# Uygulamanın kendi bildirdiği sürüm (panelde görünür) Tizen paketinin sürümüyle aynı olsun; app.js webOS ile ortaktır.
+sed -i.bak "s/var APP_VERSION = '[0-9.]*';/var APP_VERSION = '$VERSION';/" "$OUT/app.js" && rm -f "$OUT/app.js.bak"
 mkdir -p dist/tv-app
 rm -f dist/tv-app/gametranslator-samsung_*.wgt
 PY=$(command -v python3 || command -v python)

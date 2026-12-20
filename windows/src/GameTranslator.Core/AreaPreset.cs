@@ -57,3 +57,37 @@ public static class AreaPresets
     }
 }
 
+/// <summary>
+/// Sürekli okunan ek bölgenin hazır seçimleri: oyunların çoğu bu yazıları ekranın köşelerinde gösterir (CouchSubs /
+/// Nino ile aynı bölgeler).
+/// </summary>
+public enum ExtraAreaPreset
+{
+    /// <summary>Sağ üstteki görev yazısı.</summary>
+    Quest,
+    /// <summary>Sol alttaki bildirim.</summary>
+    Notification,
+    /// <summary>Sağ alttaki telefon mesajı ya da e-posta.</summary>
+    Phone,
+    /// <summary>En alttaki ortalı görev yazısı (GTA 6: altyazının hemen altında, %94–97, ekranın ortasında).</summary>
+    BottomObjective,
+    /// <summary>Sol üstteki ipucu kutusu (GTA 6: "Check the map index to view…", %26–37 yükseklikte, %1–23 genişlikte).</summary>
+    HelpBox,
+    /// <summary>Sağ alttaki telefon mesajı kartı (GTA 6: gönderenin adı ve mesaj, %80–98 yükseklikte, %78–98 genişlikte).</summary>
+    PhoneMessage,
+}
+
+public static class ExtraAreaPresets
+{
+    public static CropRegion Region(this ExtraAreaPreset preset) => preset switch
+    {
+        ExtraAreaPreset.Quest => new CropRegion(0.03, 0.30, 0.66, 0.98),
+        ExtraAreaPreset.Notification => new CropRegion(0.58, 0.88, 0.02, 0.30),
+        // Sağ alttaki tuş çubuğu ("PHOTO STUDIO ✕ SELECT ○ BACK") karışmasın diye alan ortada dardır.
+        ExtraAreaPreset.BottomObjective => new CropRegion(0.925, 0.99, 0.28, 0.72),
+        ExtraAreaPreset.HelpBox => new CropRegion(0.22, 0.46, 0.01, 0.27),
+        // Sağ alttaki tuş çubuğunun başı ("PHOTO STUDIO") kesilmesin diye biraz geniş.
+        ExtraAreaPreset.PhoneMessage => new CropRegion(0.78, 0.99, 0.70, 0.995),
+        _ => new CropRegion(0.50, 0.95, 0.72, 0.98),
+    };
+}

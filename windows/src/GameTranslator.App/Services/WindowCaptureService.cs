@@ -134,7 +134,24 @@ public static class WindowCaptureService
 
     private const uint MONITORINFOF_PRIMARY = 1;
 
-    public sealed record DisplayMonitorInfo(int Index, string Name, int Left, int Top, int Width, int Height, bool IsPrimary);
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hMonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    private const int MDT_EFFECTIVE_DPI = 0;
+
+    /// <param name="Work">Çalışma alanı (görev çubuğu hariç) ve monitörün ölçeği; altyazı katmanı bunu kullanır.</param>
+    public sealed record DisplayMonitorInfo(int Index, string Name, int Left, int Top, int Width, int Height, bool IsPrimary,
+        GameTranslator.Shell.MonitorArea? Work = null);
+
+    /// <summary>Altyazı katmanının yerleşeceği monitör alanları (çalışma alanı, fiziksel piksel).</summary>
+    public static IReadOnlyList<GameTranslator.Shell.MonitorArea> GetMonitorAreas() =>
+        GetDisplayMonitors().Select(m => m.Work ?? new GameTranslator.Shell.MonitorArea(m.Index, m.Left, m.Top, m.Width, m.Height, 1.0, m.IsPrimary)).ToList();
+
+    private static double MonitorScale(IntPtr monitor)
+    {
+        try { return GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out var dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0; }
+        catch { return 1.0; } // Windows 8.1 öncesi: shcore yok
+    }
 
     public static IReadOnlyList<DisplayMonitorInfo> GetDisplayMonitors()
     {
@@ -151,9 +168,12 @@ public static class WindowCaptureService
                     bool isPrimary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
                     int w = mi.rcMonitor.Width;
                     int h = mi.rcMonitor.Height;
-                    string primaryLabel = isPrimary ? " (Ana Ekran)" : "";
-                    string name = $"🖥️ Monitör {index + 1}: {w}x{h}{primaryLabel}";
-                    list.Add(new DisplayMonitorInfo(index, name, mi.rcMonitor.Left, mi.rcMonitor.Top, w, h, isPrimary));
+                    string primaryLabel = isPrimary ? " " + Localizer.Current["(Main Display)"] : "";
+                    string name = $"🖥️ {Localizer.Current.Format("Monitor %@", index + 1)}: {w}x{h}{primaryLabel}";
+                    // Altyazı monitörün tamamına göre yerleşir (görev çubuğunun yeri çıkarılmaz; bkz. DesktopSubtitleOverlay.WorkArea).
+                    var work = new GameTranslator.Shell.MonitorArea(index, mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Width, mi.rcMonitor.Height,
+                        MonitorScale(hMon), isPrimary);
+                    list.Add(new DisplayMonitorInfo(index, name, mi.rcMonitor.Left, mi.rcMonitor.Top, w, h, isPrimary, work));
                     index++;
                 }
                 return true;
@@ -165,7 +185,7 @@ public static class WindowCaptureService
         {
             int sw = GetSystemMetrics(SM_CXSCREEN);
             int sh = GetSystemMetrics(SM_CYSCREEN);
-            list.Add(new DisplayMonitorInfo(0, $"🖥️ Monitör 1: {sw}x{sh} (Ana Ekran)", 0, 0, sw > 0 ? sw : 1920, sh > 0 ? sh : 1080, true));
+            list.Add(new DisplayMonitorInfo(0, $"🖥️ {Localizer.Current.Format("Monitor %@", 1)}: {sw}x{sh} {Localizer.Current["(Main Display)"]}", 0, 0, sw > 0 ? sw : 1920, sh > 0 ? sh : 1080, true));
         }
         return list;
     }
@@ -459,6 +479,54 @@ public static class WindowCaptureService
         }
     }
 
+    private const uint PW_CLIENTONLY = 0x00000001;
+
+    /// <summary>
+    /// Pencerenin yalnız iç alanını (başlık çubuğu ve kenarlık olmadan) yakalar; pencere ekranın dışında ya da başka
+    /// pencerenin arkasında olsa da çalışır (uygulamanın kendi Xbox penceresi için). Simge durumundaysa null.
+    /// Kara kare de döner: akış yüklenirken ekran gerçekten karadır.
+    /// </summary>
+    public static Frame? CaptureClient(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero || IsIconic(hWnd)) return null;
+        try
+        {
+            if (!GetClientRect(hWnd, out var rect) || rect.Width < 100 || rect.Height < 100) return null;
+            int width = rect.Width, height = rect.Height;
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            if (screenDc == IntPtr.Zero) return null;
+            IntPtr memDc = CreateCompatibleDC(screenDc);
+            IntPtr hBitmap = CreateCompatibleBitmap(screenDc, width, height);
+            IntPtr oldBmp = SelectObject(memDc, hBitmap);
+            var bi = new BITMAPINFO
+            {
+                bmiHeader = new BITMAPINFOHEADER
+                {
+                    biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(), biWidth = width, biHeight = -height, biPlanes = 1, biBitCount = 32, biCompression = BI_RGB,
+                }
+            };
+            var pixels = new byte[width * height * 4];
+            bool ok = false;
+            try
+            {
+                ok = PrintWindow(hWnd, memDc, PW_CLIENTONLY | PW_RENDERFULLCONTENT)
+                     && GetDIBits(memDc, hBitmap, 0, (uint)height, pixels, ref bi, DIB_RGB_COLORS) != 0;
+            }
+            finally
+            {
+                SelectObject(memDc, oldBmp);
+                DeleteObject(hBitmap);
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
+            }
+            return ok ? new Frame(pixels, width, height, width * 4) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static bool IsFrameBlack(byte[] pixels, int width, int height)
     {
         if (pixels == null || pixels.Length < 16) return true;
@@ -584,6 +652,69 @@ public static class WindowCaptureService
         }, IntPtr.Zero);
 
         return found;
+    }
+
+    /// <summary>
+    /// Xbox akışını gösteren pencereyi (Xbox uygulaması ya da tarayıcıdaki xbox.com/play sekmesi) bulur; tanıma kuralları
+    /// <see cref="XboxWindow"/> içinde. Birden çok aday varsa en yüksek puanlı, eşitlikte en büyük pencere seçilir.
+    /// Simge durumundaki pencere yakalanamayacağı için sayılmaz. Yoksa <see cref="IntPtr.Zero"/>.
+    /// </summary>
+    public static IntPtr FindXboxWindow(out string windowTitle)
+    {
+        IntPtr found = IntPtr.Zero;
+        string foundTitle = "";
+        long best = 0;
+        var processNames = new Dictionary<uint, string>();
+
+        EnumWindows((hWnd, _) =>
+        {
+            try
+            {
+                if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+                GetWindowThreadProcessId(hWnd, out var pid);
+                if (pid == 0 || pid == Environment.ProcessId) return true;
+                if (!GetClientRect(hWnd, out var rect) || rect.Width < 300 || rect.Height < 200) return true;
+
+                var sb = new StringBuilder(512);
+                GetWindowText(hWnd, sb, 512);
+                var title = sb.ToString().Trim();
+                if (title.Length == 0) return true;
+
+                if (!processNames.TryGetValue(pid, out var process))
+                {
+                    try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); process = p.ProcessName; }
+                    catch { process = ""; }
+                    processNames[pid] = process;
+                }
+
+                var score = XboxWindow.Score(title, process);
+                if (score <= 0) return true;
+                // Puan önce gelir; aynı puanda büyük pencere (oyunun oynandığı) kazanır
+                long rank = score * 100_000_000L + (long)rect.Width * rect.Height;
+                if (rank > best)
+                {
+                    best = rank;
+                    found = hWnd;
+                    foundTitle = title;
+                }
+            }
+            catch { }
+            return true;
+        }, IntPtr.Zero);
+
+        windowTitle = foundTitle;
+        return found;
+    }
+
+    /// <summary>Pencere hâlâ açık ve görünür mü (yakalanabilir mi).</summary>
+    public static bool IsCapturable(IntPtr hWnd) => hWnd != IntPtr.Zero && IsWindowVisible(hWnd) && !IsIconic(hWnd);
+
+    /// <summary>Pencerenin o anki başlığı (tarayıcıda sekme değişince değişir).</summary>
+    public static string GetTitle(IntPtr hWnd)
+    {
+        var sb = new StringBuilder(512);
+        GetWindowText(hWnd, sb, 512);
+        return sb.ToString().Trim();
     }
 
     /// <summary>

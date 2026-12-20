@@ -8,7 +8,10 @@
 
     // Oyun kumandayla oynanır, TV kumandasına dokunulmaz; TV bunu boşta sanıp ekran koruyucuya ve sonra uykuya
     // geçer. TV ekran koruyucuyu açmadan önce abonelere zaman damgalı bir istek yollar; ack:false yanıtı onu erteler
-    // (Kodi'nin webOS sürümünün yaptığı gibi). Servis yoksa ya da izin verilmezse sessizce geçilir.
+    // (Kodi'nin webOS sürümünün yaptığı gibi). Servis yoksa ya da izin verilmezse sessizce geçilir. Bu istek belgeli
+    // değildir; yeni webOS'ta (25, OLED) ekran koruyucu yine açılıyordu. appinfo.json'daki LG'nin belgelediği
+    // screenSaverProperties.preferredType 2 (OLED, webOS 5+) görüntü üstünde yazı gösteren uygulamalar içindir: tam
+    // ekran görüntüde ekran koruyucu açılmaz, yalnız yazı alanı 30 dakikada yavaşça kısılır (CouchSubs #230).
     init: function () {
       var CLIENT = 'com.gametranslator.tv';
       try {
@@ -81,8 +84,14 @@
           var consoles = hdmi.filter(function (d) {
             return d.spdSourceDeviceInfo === 'GAME' || /playstation|ps5/i.test((d.label || '') + ' ' + (d.spdProductDescription || ''));
           });
+          // Konsol tanınmadıysa (PS5'te HDMI cihaz bağlantısı kapalıysa ad gelmez) etkin giriş yalnız tekse seçilir:
+          // Apple TV gibi başka bir cihaz da açıksa tahmin edilmez, kullanıcı 1–4 ile seçer.
+          var others = /apple|roku|fire|chromecast|shield|google|android|sound|bar|receiver|stb|cable|uydu/i;
+          var active = hdmi.filter(function (d) {
+            return d.activate && !others.test((d.label || '') + ' ' + (d.spdProductDescription || '') + ' ' + (d.spdVendorName || ''));
+          });
           var pick = consoles.filter(function (d) { return d.activate; })[0] || consoles[0] ||
-            hdmi.filter(function (d) { return d.activate; })[0];
+            (active.length === 1 ? active[0] : null);
           finish(pick ? pick.port : null, pick ? pick.label : null);
         };
         bridge.call('luna://com.webos.service.eim/getAllInputStatus', '{}');

@@ -75,7 +75,16 @@ public static class TextImage
     /// yazı tanıması harfleri zeminden ayıramıyor ve "CESAREiVJütt'h" gibi okuyordu. Burada yakınında koyu piksel olan
     /// beyaza yakın pikseller siyah yazı, geri kalanı beyaz zemin olur; yazı tanıma en iyi bu biçimi okur.
     /// </summary>
-    public static Frame WhiteTextOnly(Frame image, int radius = 5)
+    public static Frame WhiteTextOnly(Frame image, int radius = 5) => TextOnly(image, radius, colored: false);
+
+    /// <summary>
+    /// <see cref="WhiteTextOnly"/> gibi, ama koyu kenarlı renkli yazıyı (konuşan adı, renkli vurgular) da yazı sayar:
+    /// beyaz olmayan harfler düz okumada zemine karışıp düşebiliyor.
+    /// </summary>
+    public static Frame ColoredTextAsWhite(Frame image, int radius = 5) => TextOnly(image, radius, colored: true);
+
+    /// <summary>Yazı pikselini seçip siyah yazı / beyaz zemin görüntüsü kurar; colored: doygun renkli pikseller de yazıdır.</summary>
+    private static Frame TextOnly(Frame image, int radius, bool colored)
     {
         int width = image.Width, height = image.Height;
         var bright = new bool[width * height];
@@ -89,7 +98,8 @@ public static class TextImage
                 var i = (y * image.Stride) + (x * 4);
                 int b = image.Pixels[i], g = image.Pixels[i + 1], r = image.Pixels[i + 2];
                 int min = Math.Min(r, Math.Min(g, b)), max = Math.Max(r, Math.Max(g, b));
-                bright[(y * width) + x] = min >= 200 && max - min <= 45;
+                // Renkli yazı: yeterince parlak ve doygun (gri değil) piksel.
+                bright[(y * width) + x] = (min >= 200 && max - min <= 45) || (colored && max >= 140 && max - min >= 50);
                 rowSum += (r * 3 + g * 6 + b) / 10 < 110 ? 1 : 0;
                 dark[((y + 1) * (width + 1)) + x + 1] = dark[(y * (width + 1)) + x + 1] + rowSum;
             }
@@ -149,6 +159,27 @@ public static class RegionCropper
         }
         return samples;
     }
+}
+
+/// <summary>
+/// Kumanda simgelerini görüntüden tanıyabilen okuyucu (<see cref="ButtonIcons"/>): açıkken yazı tanımanın atladığı ya da
+/// yanlış okuduğu düğme simgesi satıra eklenir ("Hold ✕ to climb"). Her okumaya biraz süre ekler; ana altyazıda kapalıdır.
+/// </summary>
+public interface IIconReader
+{
+    bool ReadsIcons { get; set; }
+
+    /// <summary>
+    /// Beklenen kumanda tuşları (kaynağa göre çözülmüş seçim; bkz. <see cref="ButtonLayoutVote.Resolve"/>). Otomatik'te
+    /// karelerdeki simgelerin biçiminden karar verilir.
+    /// </summary>
+    ButtonLayout ButtonLayout { get => ButtonLayout.Auto; set { } }
+
+    /// <summary>Otomatik kararın unutulması (yeni oturum, başka oyun).</summary>
+    void ResetLayout() { }
+
+    /// <summary>Son okumada renkli yazılmış sözcük öbekleri (simge tanıma açıkken; <see cref="ColoredWords"/>).</summary>
+    IReadOnlyList<ColoredPhrase> LastColored => [];
 }
 
 /// <summary>Bir görüntüdeki yazıyı okur (Windows'ta Windows.Media.Ocr).</summary>

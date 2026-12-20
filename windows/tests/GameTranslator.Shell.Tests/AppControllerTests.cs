@@ -92,6 +92,8 @@ internal sealed class FakeServices : IAppServices
     public Exception? RegisterError { get; set; }
     public string? LaunchedServer { get; private set; }
     public List<FakeStream> Streams { get; } = [];
+    /// <summary>Xbox ev yayını; verilmezse (null) bu derlemede yok sayılır.</summary>
+    public IXboxService? Xbox { get; set; }
     public List<FakeKeeper> Keepers { get; } = [];
     public List<string> ReaderLanguages { get; } = [];
     /// <summary>Okuyucunun her karede bulduğu satırlar (verilmezse karede yazı yoktur).</summary>
@@ -458,7 +460,8 @@ public class AppControllerRunTests
         Assert.Equal("en", controller.ActiveSourceLanguage);
         controller.Settings = controller.Settings with { SourceLanguage = "ja" };
         Assert.Equal("ja", controller.ActiveSourceLanguage);
-        Assert.Equal(["en", "ja"], services.ReaderLanguages);
+        // 1.9.4: her hat bir de yedek okuyucu kurar (derin okuma arka planda onunla yapılır), dil başına iki okuyucu.
+        Assert.Equal(["en", "en", "ja", "ja"], services.ReaderLanguages);
         controller.Dispose();
     }
 

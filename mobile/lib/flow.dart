@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'main.dart';
 import 'ui.dart';
 
-/// Görüntünün izlediği yol: PS5 → telefon → TV. Her cihaz, Denetim Merkezi'ndeki kutular gibi cam bir karodur.
+/// Görüntünün izlediği yol: PS5 → telefon → TV. Her cihaz, bilgisayarın ana ekranındaki gibi düz bir karttır.
 /// Tanıtımda ve ana ekranda kullanılır.
 class FlowNode {
   const FlowNode({required this.icon, required this.label, this.detail, this.color = Tokens.textSecondary, this.busy = false});
@@ -49,7 +49,6 @@ class _DeviceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Glass(
-      radius: 24,
       padding: const EdgeInsets.fromLTRB(12, 14, 10, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

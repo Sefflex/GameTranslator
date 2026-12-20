@@ -68,6 +68,127 @@ html, body {
 }
 #screen .item.paragraphs { text-align: left; white-space: pre-line; }
 
+/* Tuş ipucu etiketleri: oyunun ipucu yazısı gibi dar, kalın, büyük harf (Oswald, SIL OFL 1.1; Oswald-LICENSE.txt). */
+@font-face {
+  font-family: "GT Hint";
+  src: url("Oswald-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
+/* Etiket katmanı: zeminsiz, ekranı kaplar ama hiçbir şeyi örtmez. */
+#regions .hint-layer {
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* Sürekli okunan ek alanlar: çeviri yazının yerinde küçük bir kutuda; ana altyazıya dokunmaz (CouchSubs / Nino). */
+#regions {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  pointer-events: none;
+}
+#regions.hidden { display: none; }
+#regions .region {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 2px 9px;
+  border-radius: 6px;
+  /* İngilizce yazı seçilmesin diye örtücü; oyunun kendi kutuları gibi koyu gri, altyazı zemininden bir ton açık. */
+  background: rgb(28, 28, 32);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  white-space: pre-line;
+  word-wrap: break-word;
+  overflow: hidden;
+}
+
+/* Kumanda tuşları: yüz tuşları kendi renginde dairede, omuz tuşları yuvarlak köşeli kutuda; yazı boyuna göre ölçeklenir. */
+.btn {
+  display: inline-block;
+  box-sizing: border-box;
+  vertical-align: -0.15em;
+  margin: 0 0.12em;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow: none;
+}
+.btn-face {
+  width: 1.15em;
+  height: 1.15em;
+  padding-top: 0.12em;
+  border: 0.08em solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 0.95em;
+}
+.btn-face { position: relative; }
+.btn-circle::after, .btn-square::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.5em;
+  height: 0.5em;
+  margin: -0.25em 0 0 -0.25em;
+  box-sizing: border-box;
+  border: 0.1em solid currentColor;
+}
+.btn-circle::after { border-radius: 50%; }
+.btn-square::after { border-radius: 0.06em; }
+.btn-cross { color: #7fb8f0; }
+.btn-circle { color: #ff6f78; }
+.btn-triangle { color: #3fdcb4; }
+.btn-square { color: #f08ce4; }
+.btn-plain { color: #fff; }
+/* Xbox: koyu dairede tuşun kendi renginde harf; View (⧉) ve Menu (☰) işaretleri CSS ile çizilir. */
+.btn-xbox { background: #1b1b1b; }
+.btn-xbox-a { color: #8dc63f; }
+.btn-xbox-b { color: #ff4b4b; }
+.btn-xbox-x { color: #3d9bff; }
+.btn-xbox-y { color: #ffb900; }
+.btn-view, .btn-menu { color: #e6e6e6; }
+.btn-view::before, .btn-view::after {
+  content: '';
+  position: absolute;
+  width: 0.36em;
+  height: 0.28em;
+  box-sizing: border-box;
+  border: 0.07em solid currentColor;
+  border-radius: 0.04em;
+}
+.btn-view::before { left: 0.22em; top: 0.26em; }
+.btn-view::after { left: 0.38em; top: 0.42em; background: #1b1b1b; }
+.btn-menu::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.46em;
+  height: 0.07em;
+  margin: -0.035em 0 0 -0.23em;
+  background: currentColor;
+  box-shadow: 0 -0.15em 0 currentColor, 0 0.15em 0 currentColor;
+}
+.btn-shoulder, .btn-wide {
+  min-width: 1.6em;
+  padding: 0.12em 0.25em 0.1em;
+  border: 0.08em solid rgba(255, 255, 255, 0.9);
+  border-radius: 0.35em;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.72em;
+}
+
 /* Hızlı konuşmada önceki satır kısa süre yeni satırın üstünde, daha soluk durur. */
 #subtitle-prev { margin-bottom: 10px; opacity: 0.7; }
 #subtitle-prev.hidden { display: none; }
@@ -178,3 +299,91 @@ html, body {
 }
 #demo-badge.hidden { display: none; }
 #demo-badge b { display: block; color: #F5B83D; font-size: 26px; margin-bottom: 4px; }
+
+/* Görev kartının başlığı: aynı ailenin dik kalın hali (SIL OFL 1.1). */
+@font-face {
+  font-family: 'GT Title';
+  src: url('fonts/BarlowCondensed-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+/* GTA 6 duraklatma menüsü: sekmenin Türkçesi İngilizcenin yerinde (kendi zemininde), haritanın kartının Türkçesi altında. */
+#menu .menu-tab {
+  position: absolute;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 0 0.2em;
+  white-space: nowrap;
+  text-align: center;
+  font-family: 'GT Title', 'Arial Narrow', Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+#menu .menu-card {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgba(14, 16, 30, 0.85);
+  color: #fff;
+}
+#menu .menu-card-title {
+  font-family: 'GT Title', 'Arial Narrow', Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+#menu .menu-card-text {
+  line-height: 1.3;
+  color: #f2f2f5;
+  word-wrap: break-word;
+}
+/* Kartın büyük harfli satırı ("GÜVENLİK"), üst başlığı ve sağa dayalı değeri. */
+#menu .menu-card-caps {
+  font-family: 'GT Title', 'Arial Narrow', Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  color: #f2f2f5;
+}
+#menu .menu-card-value {
+  margin-left: auto;
+  padding-left: 0.8em;
+  text-align: right;
+  white-space: nowrap;
+}
+/* Kartın altındaki tuşun Türkçesi: oyununki gibi kutusuz, beyaz, koyu kenarlı. */
+#menu .menu-prompt {
+  position: absolute;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-family: 'GT Title', 'Arial Narrow', Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: #fff;
+  text-shadow: -0.055em -0.055em 0 #000, 0.055em -0.055em 0 #000, -0.055em 0.055em 0 #000, 0.055em 0.055em 0 #000,
+               0 -0.07em 0 #000, 0 0.07em 0 #000, -0.07em 0 0 #000, 0.07em 0 0 #000, 0 0.08em 0.15em rgba(0, 0, 0, 0.6);
+}
+
+/* GTA 6 duraklatma menüsünün katmanı (app.js menuView): ek alanların üstünde, altyazının altında. */
+#menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8;
+  pointer-events: none;
+  overflow: hidden;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#menu.hidden { display: none; }
+
+/* GTA 6 duraklatma menüsünün ana listesi (Map, Game, Store …): Türkçesi sola yaslı, satırın kendi zemininde. */
+#menu .menu-list {
+  position: absolute;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 400;
+}

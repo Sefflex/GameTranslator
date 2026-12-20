@@ -78,6 +78,17 @@ public class PpOcrTests
         Assert.Equal("", PpOcr.Decode(new float[2 * alphabet.Count], 2, alphabet.Count, alphabet));
     }
 
+    /// <summary>Genel model noktalamayı tam genişlikte veriyordu: "Peter: Right Field Rick！".</summary>
+    [Fact]
+    public void FullwidthPunctuationBecomesNormal()
+    {
+        var alphabet = PpOcr.Alphabet("R\ni\nc\nk\n！\n：\n，\n。\n？");
+        int[] best = [1, 2, 3, 4, 6, 10, 7, 0, 8, 9, 5];
+        var logits = new float[best.Length * alphabet.Count];
+        for (var step = 0; step < best.Length; step++) logits[(step * alphabet.Count) + best[step]] = 5f;
+        Assert.Equal("Rick: ,.?!", PpOcr.Decode(logits, best.Length, alphabet.Count, alphabet));
+    }
+
     [Theory]
     [InlineData(627, 27, 1115)]
     [InlineData(48, 48, 48)]

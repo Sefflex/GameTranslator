@@ -46,6 +46,7 @@ public static partial class SpeakerMerge
         return shared >= 2 && shared * 2 >= Math.Min(a.Length, shared + b.Count);
     }
 
-    [GeneratedRegex(@"^(?<name>\p{Lu}[\p{L}.’'-]+(?: \p{Lu}[\p{L}.’'-]+){0,2}):(?=\s|$)")]
+    // Dört sözcüğe kadar ad; araya "&" girebilir ("JASON & LUCIA:").
+    [GeneratedRegex(@"^(?<name>\p{Lu}[\p{L}.’'-]+(?: (?:&|\p{Lu}[\p{L}.’'-]+)){0,3}):(?=\s|$)")]
     private static partial Regex Label();
 }

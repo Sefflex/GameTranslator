@@ -7,11 +7,18 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'bridge.dart';
 import 'guide_page.dart';
+import 'l10n.dart';
+import 'language_section.dart';
 import 'main.dart';
+import 'pc_screen_page.dart';
 import 'psn.dart';
+import 'tv_install.dart';
 import 'ui.dart';
 
-/// Kurulum: 1) PSN girişi (hesap kimliği), 2) PS5'i bul ve "Cihaz Eşleştir" koduyla eşleştir.
+part 'xbox_setup.dart';
+
+/// Kurulum. Önce konsol seçilir (PlayStation varsayılan, Xbox Beta). PlayStation: 1) PSN girişi (hesap kimliği),
+/// 2) PS5'i bul ve "Cihaz Eşleştir" koduyla eşleştir. Xbox: 1) Microsoft girişi, 2) Xbox seçimi (xbox_setup.dart).
 class SetupPage extends StatefulWidget {
   const SetupPage({super.key, required this.setup, required this.onChanged});
 
@@ -83,11 +90,11 @@ class _SetupPageState extends State<SetupPage> {
     final digits = pinController.text.replaceAll(RegExp(r'\D'), '');
     final pin = int.tryParse(digits);
     if (host.isEmpty) {
-      setState(() => error = 'Önce PS5\'i seç ya da IP adresini yaz.');
+      setState(() => error = t('setup.pair.err.host'));
       return;
     }
     if (pin == null || digits.length != 8) {
-      setState(() => error = 'PS5 ekranındaki 8 haneli kodu gir.');
+      setState(() => error = t('setup.pair.err.pin'));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -99,20 +106,29 @@ class _SetupPageState extends State<SetupPage> {
     if (!mounted) return;
     setState(() {
       pairing = false;
-      error = result.ok ? null : (result.detail ?? 'Eşleştirme başarısız.');
+      error = result.ok ? null : (result.detail == null ? t('setup.pair.err.failed') : nt(result.detail));
     });
     if (result.ok) await widget.onChanged();
   }
 
-  /// Rehber, o an yapılan adımın bölümü açık gelir: PS5 hazırlığı ya da eşleştirme.
+  /// Rehber, o an yapılan adımın bölümü açık gelir: PS5 hazırlığı ya da eşleştirme; Xbox seçiliyse Xbox bölümü.
   void showGuide() {
-    Navigator.of(context).push(appleRoute<void>((_) => GuideChapterPage(index: widget.setup.hasAccount ? 2 : 1)));
+    final index = widget.setup.isXbox ? xboxGuideChapter : (widget.setup.hasAccount ? 2 : 1);
+    Navigator.of(context).push(appleRoute<void>((_) => GuideChapterPage(index: index)));
+  }
+
+  /// Konsol türü değişir; kayıtlar yeniden okununca o konsolun adımları görünür (kurulumu tamamsa ana ekran açılır).
+  Future<void> chooseConsole({required bool xbox}) async {
+    if (xbox == widget.setup.isXbox) return;
+    await Bridge.setConsoleKind(xbox: xbox);
+    await widget.onChanged();
   }
 
   @override
   Widget build(BuildContext context) {
     final hasAccount = widget.setup.hasAccount;
-    final host = hostController.text.trim();
+    final isXbox = widget.setup.isXbox;
+    final host =hostController.text.trim();
     // Elle yazılmış adres bulunan konsollardan biri değilse alan açık kalır; yoksa yazılan adres gizlenirdi.
     final typedHost = host.isNotEmpty && consoles.every((console) => console.host != host);
     final showHostField = manualHost || typedHost || (searched && !searching && consoles.isEmpty);
@@ -135,7 +151,7 @@ class _SetupPageState extends State<SetupPage> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: Tooltip(
-                    message: 'Rehber',
+                    message: t('setup.guide'),
                     child: Material(
                       color: Tokens.surface,
                       shape: const CircleBorder(side: BorderSide(color: Tokens.border)),
@@ -150,73 +166,78 @@ class _SetupPageState extends State<SetupPage> {
               ],
             ),
             const SizedBox(height: 18),
-            const Text('Kurulum', textAlign: TextAlign.center, style: Txt.largeTitle),
+            Text(t('setup.title'), textAlign: TextAlign.center, style: Txt.largeTitle),
             const SizedBox(height: 4),
             Text(
-              hasAccount ? 'PS5 ile bağlantıyı tamamla.' : 'Önce PlayStation hesabını bağla.',
+              isXbox
+                  ? (widget.setup.xboxSignedIn ? t('setup.lead.xbox.choose') : t('setup.lead.xbox.signin'))
+                  : (hasAccount ? t('setup.lead.ps.pair') : t('setup.lead.ps.signin')),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Tokens.textSecondary, fontSize: 16),
             ),
+            const SizedBox(height: 20),
+            // Uygulama dili, çeviri dili ve oyunun dili: ilk ekranda görünür ve değiştirilebilir.
+            const SetupLanguageSection(),
+            const SizedBox(height: 16),
+            _ConsoleChoice(xbox: isXbox, onChanged: (xbox) => chooseConsole(xbox: xbox)),
             const SizedBox(height: 22),
+            if (isXbox) _XboxSetup(setup: widget.setup, onChanged: widget.onChanged),
+            if (!isXbox) ...[
             _Stepper(step: hasAccount ? 2 : 1),
             const SizedBox(height: 22),
             _StepCard(
               icon: CupertinoIcons.person_fill,
-              title: 'PSN ile giriş yap',
-              subtitle: 'PlayStation Network hesabını bağla.',
+              title: t('setup.psn.title'),
+              subtitle: t('setup.psn.subtitle'),
               state: hasAccount ? _StepState.done : _StepState.active,
               doneChild: Row(
                 children: [
-                  const Expanded(
-                    child: Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: 'PSN hesabı bağlandı.', compact: true),
+                  Expanded(
+                    child: Notice(icon: CupertinoIcons.checkmark_circle_fill, color: Tokens.success, text: t('setup.psn.done'), compact: true),
                   ),
                   const SizedBox(width: 4),
-                  TextButton(onPressed: signIn, child: const Text('Değiştir')),
+                  TextButton(onPressed: signIn, child: Text(t('setup.change'))),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'PS5\'teki ikinci kullanıcının (yan hesabın) PSN hesabıyla giriş yap. Böylece oyunu kendi hesabınla '
-                    'oynarken kumandan TV\'den kopmaz.',
-                    style: TextStyle(color: Tokens.textSecondary, height: 1.45),
+                  Text(
+                    t('setup.psn.body'),
+                    style: const TextStyle(color: Tokens.textSecondary, height: 1.45),
                   ),
                   const SizedBox(height: 14),
-                  const Notice(
+                  Notice(
                     icon: CupertinoIcons.lock_fill,
-                    text: 'Giriş Sony\'nin kendi sayfasında yapılır. Şifren bu uygulamaya ya da başka bir yere kaydedilmez.',
+                    text: t('setup.psn.privacy'),
                   ),
                   const SizedBox(height: 16),
-                  GlowButton(onPressed: signIn, icon: CupertinoIcons.arrow_right_circle_fill, label: 'PSN ile giriş yap'),
+                  GlowButton(onPressed: signIn, icon: CupertinoIcons.arrow_right_circle_fill, label: t('setup.psn.title')),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             _StepCard(
               icon: CupertinoIcons.gamecontroller_fill,
-              title: 'PS5 ile eşleştir',
-              subtitle: 'Telefonu PS5\'inle eşleştir.',
+              title: t('setup.pair.title'),
+              subtitle: t('setup.pair.subtitle'),
               state: hasAccount ? _StepState.active : _StepState.waiting,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _Instruction(number: 'a', text: 'PS5\'te ikinci kullanıcıya geç.'),
-                  const _Instruction(
-                    number: 'b',
-                    text: 'Ayarlar › Sistem › Uzaktan Oynatma\'da "Uzaktan Oynatmayı Etkinleştir"i aç.',
-                  ),
-                  const _Instruction(number: 'c', text: '"Cihaz Eşleştir"e gir. Ekranda 8 haneli bir kod görünür.'),
+                  _Instruction(number: 'a', text: t('setup.pair.a')),
+                  _Instruction(number: 'b', text: t('setup.pair.b')),
+                  _Instruction(number: 'c', text: t('setup.pair.c')),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Expanded(child: Text('Bulunan konsol', style: TextStyle(fontWeight: FontWeight.w600))),
+                      Expanded(child: Text(t('setup.pair.found'), style: const TextStyle(fontWeight: FontWeight.w600))),
                       TextButton.icon(
                         onPressed: searching ? null : search,
                         icon: searching
                             ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(CupertinoIcons.arrow_clockwise, size: 18),
-                        label: Text(searching ? 'Aranıyor…' : 'Yenile'),
+                        label: Text(searching ? t('setup.searching') : t('setup.refresh')),
                       ),
                     ],
                   ),
@@ -227,13 +248,12 @@ class _SetupPageState extends State<SetupPage> {
                       onTap: () => setState(() => hostController.text = console.host),
                     ),
                   if (searched && !searching && consoles.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Notice(
                         icon: CupertinoIcons.wifi_exclamationmark,
                         color: Tokens.warning,
-                        text: 'PS5 bulunamadı. Telefon ve PS5 aynı Wi-Fi ağında olmalı. PS5\'in IP adresini aşağıya elle de '
-                            'yazabilirsin (PS5\'te Ayarlar › Ağ › Bağlantı Durumu).',
+                        text: t('setup.pair.notfound'),
                       ),
                     ),
                   if (showHostField)
@@ -241,7 +261,7 @@ class _SetupPageState extends State<SetupPage> {
                       controller: hostController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(labelText: 'PS5 IP adresi', hintText: '192.168.1.20'),
+                      decoration: InputDecoration(labelText: t('setup.pair.ip'), hintText: '192.168.1.20'),
                     )
                   else
                     Align(
@@ -249,11 +269,11 @@ class _SetupPageState extends State<SetupPage> {
                       child: TextButton(
                         style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
                         onPressed: () => setState(() => manualHost = true),
-                        child: const Text('IP adresini elle yaz'),
+                        child: Text(t('setup.pair.manual')),
                       ),
                     ),
                   const SizedBox(height: 14),
-                  const Text('Eşleştirme kodu', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text(t('setup.pair.code'), style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
                   _PinBoxes(controller: pinController, focusNode: pinFocus, onChanged: () => setState(() {}), onSubmitted: pair),
                   if (error != null) ...[
@@ -261,13 +281,100 @@ class _SetupPageState extends State<SetupPage> {
                     Notice(icon: CupertinoIcons.exclamationmark_circle_fill, color: Tokens.danger, text: error!),
                   ],
                   const SizedBox(height: 18),
-                  GlowButton(onPressed: pairing ? null : pair, busy: pairing, label: pairing ? 'Eşleştiriliyor…' : 'Eşleştir'),
+                  GlowButton(onPressed: pairing ? null : pair, busy: pairing, label: pairing ? t('setup.pair.busy') : t('setup.pair.button')),
                 ],
               ),
             ),
+            ],
+            // Telefon yalnızca ekran olacaksa (çeviriyi bilgisayar yapıyor) konsol kurulumu gerekmez.
+            GroupHeader(t('setup.screenonly.header')),
+            Group(
+              inset: 60,
+              children: [
+                Cell(
+                  icon: CupertinoIcons.desktopcomputer,
+                  iconColor: Tokens.indigo,
+                  title: t('setup.screenonly.title'),
+                  subtitle: t('setup.screenonly.subtitle'),
+                  chevron: true,
+                  onTap: () => Navigator.of(context).push(appleRoute<void>((_) => const PcScreenPage())),
+                ),
+              ],
+            ),
+            GroupFooter(t('setup.screenonly.footer')),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Kurulumun başındaki konsol seçimi: PlayStation 5 (varsayılan) ya da Xbox (Beta).
+class _ConsoleChoice extends StatelessWidget {
+  const _ConsoleChoice({required this.xbox, required this.onChanged});
+
+  final bool xbox;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option({required bool value, required String title, required String detail, bool beta = false}) {
+      final selected = xbox == value;
+      return Expanded(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            color: selected ? Tokens.accentSoft : Tokens.inset,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? Tokens.accentText : Tokens.border, width: selected ? 1.8 : 1),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onChanged(value),
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        if (beta) ...[const SizedBox(width: 8), const Pill(text: 'Beta', color: Tokens.warning)],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(detail, style: const TextStyle(color: Tokens.textSecondary, fontSize: 12.5, height: 1.3)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(t('setup.console.label'), style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              option(value: false, title: 'PlayStation 5', detail: t('setup.console.ps.detail')),
+              const SizedBox(width: 10),
+              option(value: true, title: 'Xbox', detail: t('setup.console.xbox.detail'), beta: true),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -300,7 +407,7 @@ class _Stepper extends StatelessWidget {
 
     Widget label(int number) => Expanded(
           child: Text(
-            'Adım $number / 2',
+            t('setup.step', [number]),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: number == step ? Tokens.accentText : Tokens.textSecondary,
@@ -356,6 +463,7 @@ class _StepCard extends StatelessWidget {
     required this.state,
     required this.child,
     this.doneChild,
+    this.waitingText,
   });
 
   final IconData icon;
@@ -366,6 +474,9 @@ class _StepCard extends StatelessWidget {
 
   /// Adım tamamlandığında içeriğin yerine görünen kısa özet.
   final Widget? doneChild;
+
+  /// Sıra bu adıma gelmemişken alt başlığın yerine yazılan.
+  final String? waitingText;
 
   @override
   Widget build(BuildContext context) {
@@ -378,8 +489,8 @@ class _StepCard extends StatelessWidget {
       opacity: waiting ? 0.5 : 1,
       child: Container(
         decoration: BoxDecoration(
-          gradient: Tokens.glassFill,
-          borderRadius: BorderRadius.circular(24),
+          color: Tokens.surface,
+          borderRadius: BorderRadius.circular(Tokens.radiusCard),
           border: Border.all(color: active ? Tokens.accentText.withValues(alpha: 0.8) : Tokens.border, width: active ? 1.4 : 1),
         ),
         padding: const EdgeInsets.all(18),
@@ -406,7 +517,7 @@ class _StepCard extends StatelessWidget {
                     children: [
                       Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
                       Text(
-                        waiting ? 'Önce PSN girişini tamamla.' : subtitle,
+                        waiting ? (waitingText ?? t('setup.psn.wait')) : subtitle,
                         style: const TextStyle(color: Tokens.textSecondary, fontSize: 13.5, height: 1.3),
                       ),
                     ],
@@ -514,7 +625,7 @@ class _ConsoleTile extends StatelessWidget {
                           TextSpan(text: console.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                           TextSpan(text: '  ·  ${console.host}  ·  ', style: const TextStyle(color: Tokens.textSecondary)),
                           TextSpan(
-                            text: console.awake ? 'açık' : 'dinlenmede',
+                            text: console.awake ? t('setup.console.awake') : t('setup.console.rest'),
                             style: TextStyle(color: console.awake ? Tokens.success : Tokens.warning, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -642,7 +753,7 @@ class _PsnLoginPageState extends State<PsnLoginPage> {
     if (exchanging) return;
     final code = PsnAccount.codeFromRedirect(redirect);
     if (code == null || code.isEmpty) {
-      setState(() => error = PsnAccount.errorFromRedirect(redirect) ?? 'Giriş tamamlanmadı.');
+      setState(() => error = PsnAccount.errorFromRedirect(redirect) ?? t('setup.login.failed'));
       return;
     }
     setState(() {
@@ -668,22 +779,22 @@ class _PsnLoginPageState extends State<PsnLoginPage> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hesap kimliğini elle gir'),
+        title: Text(t('setup.login.manual.title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Giriş sayfası açılmıyorsa, Chiaki gibi araçlardan aldığın PSN hesap kimliğini buraya yapıştırabilirsin.',
-              style: TextStyle(color: Tokens.textSecondary, fontSize: 13.5, height: 1.4),
+            Text(
+              t('setup.login.manual.body'),
+              style: const TextStyle(color: Tokens.textSecondary, fontSize: 13.5, height: 1.4),
             ),
             const SizedBox(height: 14),
-            TextField(controller: input, autocorrect: false, decoration: const InputDecoration(hintText: 'Base64 hesap kimliği')),
+            TextField(controller: input, autocorrect: false, decoration: InputDecoration(hintText: t('setup.login.manual.hint'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(context, input.text.trim()), child: const Text('Tamam')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('setup.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, input.text.trim()), child: Text(t('setup.ok'))),
         ],
       ),
     );
@@ -693,7 +804,7 @@ class _PsnLoginPageState extends State<PsnLoginPage> {
       if (bytes.length != 8) throw const FormatException();
       Navigator.of(context).pop(Uint8List.fromList(bytes));
     } on FormatException {
-      setState(() => error = 'Hesap kimliği 8 baytlık base64 olmalı.');
+      setState(() => error = t('setup.login.manual.err'));
     }
   }
 
@@ -702,14 +813,14 @@ class _PsnLoginPageState extends State<PsnLoginPage> {
     return GlassScaffold(
       appBar: GlassScaffold.navBar(
         context,
-        'PSN Girişi',
+        t('setup.login.title'),
         actions: [
           PopupMenuButton<String>(
             color: Tokens.sheet,
             onSelected: (value) => value == 'manual' ? enterManually() : controller.loadRequest(PsnAccount.authorizeUrl),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'reload', child: Text('Sayfayı yeniden yükle')),
-              PopupMenuItem(value: 'manual', child: Text('Hesap kimliğini elle gir')),
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'reload', child: Text(t('setup.login.reload'))),
+              PopupMenuItem(value: 'manual', child: Text(t('setup.login.manual.title'))),
             ],
           ),
         ],
@@ -729,13 +840,13 @@ class _PsnLoginPageState extends State<PsnLoginPage> {
             ),
           Expanded(
             child: exchanging
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Hesap bağlanıyor…', style: TextStyle(color: Tokens.textSecondary)),
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 16),
+                        Text(t('setup.login.linking'), style: const TextStyle(color: Tokens.textSecondary)),
                       ],
                     ),
                   )

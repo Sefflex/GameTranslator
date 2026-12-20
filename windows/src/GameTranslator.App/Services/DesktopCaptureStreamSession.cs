@@ -71,6 +71,11 @@ public sealed class DesktopCaptureStreamSession : IStreamSession
                             }
                         }
                     }
+                    // 1b. Xbox: akışı gösteren pencere kendiliğinden bulunur; kapanır ya da değişirse yeniden aranır
+                    else if (string.Equals(targetWindowTitle, XboxWindow.Target, StringComparison.OrdinalIgnoreCase))
+                    {
+                        frame = CaptureXbox();
+                    }
                     // 2. Özel bir pencere seçilmişse (SADECE o pencere yakalanır, asla tüm ekrana taşmaz)
                     else if (!string.IsNullOrWhiteSpace(targetWindowTitle))
                     {
@@ -116,6 +121,37 @@ public sealed class DesktopCaptureStreamSession : IStreamSession
         {
             TimeEndPeriod(1);
         }
+    }
+
+    /// <summary>Yakalanan pencerenin başlığı değişti (yalnız Xbox kaynağında); pencere yoksa null. Oyun adı buradan okunur.</summary>
+    public event Action<string?>? SourceTitleChanged;
+
+    private IntPtr xboxWindow;
+    private string? xboxTitle;
+    private long xboxCheckedAt;
+    private bool xboxReported;
+
+    /// <summary>
+    /// Xbox penceresini yakalar. Pencere 2 saniyede bir yeniden aranır (oyuncu Xbox uygulamasından tarayıcıya geçebilir,
+    /// sekme başlığı oyuna göre değişir); pencere yoksa kare gelmez ve durum "bağlanıyor"da kalır.
+    /// </summary>
+    private Frame? CaptureXbox()
+    {
+        var now = Environment.TickCount64;
+        if (!WindowCaptureService.IsCapturable(xboxWindow) || now - xboxCheckedAt > 2000)
+        {
+            xboxCheckedAt = now;
+            var found = WindowCaptureService.FindXboxWindow(out var title);
+            xboxWindow = found;
+            var current = found == IntPtr.Zero ? null : title;
+            if (!xboxReported || current != xboxTitle)
+            {
+                xboxReported = true;
+                xboxTitle = current;
+                try { SourceTitleChanged?.Invoke(current); } catch { }
+            }
+        }
+        return xboxWindow == IntPtr.Zero ? null : WindowCaptureService.Capture(xboxWindow);
     }
 
     public void Stop()

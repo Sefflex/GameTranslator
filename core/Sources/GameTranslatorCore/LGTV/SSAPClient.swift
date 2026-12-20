@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum TVBrand: String, Codable, Sendable {
     case lg, samsung
@@ -175,6 +178,7 @@ public final class SSAPClient: NSObject, TVControlling, URLSessionDelegate, @unc
     /// TV'nin 3001 portundaki sertifikası kendinden imzalıdır; yalnız bu TV'nin adresi için kabul edilir.
     public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
         -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        #if canImport(Darwin)
         let host = challenge.protectionSpace.host
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               endpoints.contains(where: { $0.host == host }),
@@ -182,6 +186,10 @@ public final class SSAPClient: NSObject, TVControlling, URLSessionDelegate, @unc
             return (.performDefaultHandling, nil)
         }
         return (.useCredential, URLCredential(trust: trust))
+        #else
+        // Sertifika güveni (Security çerçevesi) yalnız Apple platformlarında var.
+        return (.performDefaultHandling, nil)
+        #endif
     }
 }
 

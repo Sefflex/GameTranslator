@@ -107,13 +107,34 @@ public sealed class SubtitleStabilizer(double similarity = 0.85, int stableFrame
     private long retryAt;
     /// <summary>Bekleyen (henüz gönderilmemiş) çöp gibi okunan aday; gönderilmeden kalkarsa günlüğe yazılır.</summary>
     private string garbledPending = "";
+    /// <summary>
+    /// Kesin olmayan okuma (<see cref="Reading.Unsure"/>: iki okuma birbirini tutmadı) noktalamayla bitse de ilk karede
+    /// gitmez; en az bu kadar kare aynı okunmalı.
+    /// </summary>
+    public const int UnsureFrames = 3;
+    /// <summary>Oyun paketinde aranacak en kısa satır; kısa satırlar pakette rastlantıyla eşleşebilir.</summary>
+    private const int KnownMinLength = 12;
 
     /// <summary>Son <see cref="Feed"/> çağrısında bırakılan satır (günlük için); her çağrıda sıfırlanır.</summary>
     public StabilizerNote? Note { get; private set; }
 
+    /// <summary>
+    /// Satır oyunun çeviri paketinde var mı (null: paket yok). Paketteki satır kesin doğru okunmuştur: ilk karede
+    /// gider, kesin olmayan okumada da beklemez.
+    /// </summary>
+    public Func<string, bool>? Known { get; set; }
+
+    /// <summary>Satır pakette mi; paket araması hata verirse yok sayılır (dengeleyici durmasın).</summary>
+    private bool InPack(string text)
+    {
+        try { return text.Trim().Length >= KnownMinLength && (Known?.Invoke(text) ?? false); }
+        catch { return false; }
+    }
+
     /// <param name="signature">Karenin bölge izi (<see cref="RegionCropper.Signature"/>); verilmezse boş okuma hep kalkma sayılır.</param>
     /// <param name="box">Okunan yazının bölgedeki yeri (bölgenin kenarlarına oranla).</param>
-    public StabilizerAction Feed(string rawText, byte[]? signature = null, TextBox? box = null)
+    /// <param name="unsure">Okuma kesin değil (<see cref="Reading.Unsure"/>); pakette yoksa <see cref="UnsureFrames"/> kare bekler.</param>
+    public StabilizerAction Feed(string rawText, byte[]? signature = null, TextBox? box = null, bool unsure = false)
     {
         var time = now();
         var text = TextMatch.Normalize(rawText);
@@ -141,6 +162,12 @@ public sealed class SubtitleStabilizer(double similarity = 0.85, int stableFrame
         if (TextMatch.IsSimilar(text, candidate, similarity))
         {
             candidateCount++;
+            // İlk aday anlam işaretini kaçırdıysa temiz hızlı yol da düzeltilen metni göndermeli.
+            if (cleanFastPathOnly && TextMatch.AddsMeaning(rawText, candidateRaw))
+            {
+                candidate = text;
+                candidateRaw = rawText.Trim();
+            }
         }
         else
         {
@@ -155,9 +182,14 @@ public sealed class SubtitleStabilizer(double similarity = 0.85, int stableFrame
         // (altyazılar geçişte üst üste solarken karışan okuma) beklemeden gitmez; geçiş süresinden uzun kararlıysa gider.
         // cleanFastPathOnly (Linux, Tesseract): noktalamayla bitse bile çöp parçalı okuma ilk karede gitmez.
         var garbled = OcrNoise.LooksGarbled(rawText);
+        // Kesin olmayan okuma pakette değilse noktalamaya bakılmadan UnsureFrames kare bekler; pakette olan satır ilk
+        // karede gider.
         var ready = garbled
             ? candidateCount >= stableFrames && time - candidateSince >= GarbledStableMs
-            : candidateCount >= stableFrames || (EndsSentence(rawText) && (!cleanFastPathOnly || LooksClean(rawText)));
+            : unsure && !InPack(rawText)
+                ? candidateCount >= Math.Max(stableFrames, UnsureFrames)
+                : candidateCount >= stableFrames || (EndsSentence(rawText) && (!cleanFastPathOnly || LooksClean(rawText)))
+                  || (candidateCount == 1 && InPack(rawText));
         // Gönderilenin gürültülü yeniden okuması yeni satır değildir; TV'de aynı cümle iki kez görünmesin.
         if (IsSame(text, sent))
         {

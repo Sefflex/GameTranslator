@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Network)
 import Network
+#endif
 
 public struct CommandResult: Equatable, Sendable {
     public let status: Int32
@@ -21,7 +26,7 @@ public protocol CommandRunning: Sendable {
 /// TV uygulamasını kurarken çıkan sorunlar (LG, Samsung ve Android TV ortak).
 public enum DevModeError: Error, Equatable {
     case unreachable, keyServerOff, wrongPassphrase, keyRefused, installFailed
-    /// Samsung: TV Tizen 5.0'dan (2019) eski.
+    /// Samsung: TV Tizen 3.0'dan (2017) eski.
     case tooOld
     /// Samsung hesabıyla giriş tamamlanmadı.
     case signInFailed
@@ -104,6 +109,7 @@ public struct DevModeInstaller: Sendable {
 
     /// TCP portu bağlantı kabul ediyor mu? Samsung (26101) ve Android TV (5555) geliştirici modları için de kullanılır.
     public static func isPortOpen(host: String, port: UInt16, timeout: Duration = .seconds(2)) async -> Bool {
+        #if canImport(Network)
         guard !host.isEmpty, let endpointPort = NWEndpoint.Port(rawValue: port) else { return false }
         return await withCheckedContinuation { continuation in
             let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: .tcp)
@@ -124,6 +130,10 @@ public struct DevModeInstaller: Sendable {
                 once.fire(false)
             }
         }
+        #else
+        // Network çerçevesi yalnız Apple platformlarında var; burada denetim yapılmaz.
+        return false
+        #endif
     }
 
     static func keyURL(host: String) -> URL { URL(string: "http://\(host):9991/webos_rsa")! }
@@ -268,7 +278,11 @@ public struct DevModeInstaller: Sendable {
     private static func text(_ value: Any?) -> String? {
         switch value {
         case let string as String: string
+        #if canImport(Darwin)
         case let number as NSNumber where !(number === kCFBooleanTrue || number === kCFBooleanFalse): number.stringValue
+        #else
+        case let number as NSNumber where !(number is Bool): number.stringValue
+        #endif
         default: nil
         }
     }
@@ -339,6 +353,7 @@ private final class Once: @unchecked Sendable {
     }
 }
 
+#if os(macOS)
 /// Komutları `Process` ile çalıştırır.
 public struct ProcessRunner: CommandRunning {
     public init() {}
@@ -359,3 +374,4 @@ public struct ProcessRunner: CommandRunning {
         }.value
     }
 }
+#endif

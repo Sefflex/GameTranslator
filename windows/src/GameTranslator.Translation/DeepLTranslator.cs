@@ -40,17 +40,32 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
     /// <summary>Çevrilmeyecek adlar ve terimler (ücretsiz çeviriyle aynı sözlük); DeepL'e etiketle korunarak gider.</summary>
     private readonly GlossaryStore _glossary;
     private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
+    private readonly string _sourceCode, _targetCode;
+    /// <summary>Terim sözlüğü İngilizce→Türkçe içindir; başka hedef dilde kullanılmaz.</summary>
+    private readonly bool _useGlossary;
+
+    /// <summary>DeepL bu dile çevirebiliyor mu (<see cref="Languages"/> listesindeki DeepL kodu).</summary>
+    public static bool Supports(string? target) => Languages.Find(target)?.DeepL is not null;
+
+    /// <summary>DeepL'in kaynak dil kodu: iki harfli, büyük ("EN", "JA").</summary>
+    internal static string SourceCode(string? source) =>
+        string.IsNullOrWhiteSpace(source) ? "EN" : source.Trim().Split('-', '_')[0].ToUpperInvariant();
 
     /// <param name="cache">Kalıcı önbellek; verilmezse yalnız bellekte tutulur.</param>
     /// <param name="glossary">Verilmezse kullanıcının sözlük klasörü (ücretsiz çeviriyle aynı).</param>
+    /// <param name="source">Oyunun dili.</param>
+    /// <param name="target">Çeviri dili; DeepL desteklemiyorsa (<see cref="Supports"/>) hata verir.</param>
     public DeepLTranslator(string key, ITextTranslator? fallback, HttpClient? http = null, TranslationCache? cache = null,
-        GlossaryStore? glossary = null)
+        GlossaryStore? glossary = null, string source = "en", string target = "tr")
     {
         _key = key.Trim();
         _fallback = fallback;
         _http = http ?? SharedClient.Value;
         _cache = cache ?? new TranslationCache();
         _glossary = glossary ?? new GlossaryStore(GlossaryStore.UserDirectory);
+        _sourceCode = SourceCode(source);
+        _targetCode = Languages.Find(target)?.DeepL ?? throw new ArgumentException($"DeepL does not translate into '{target}'", nameof(target));
+        _useGlossary = _sourceCode == "EN" && Languages.IsTurkish(target);
     }
 
     /// <summary>Son DeepL hatası; çeviri düzgün gidiyorsa null.</summary>
@@ -75,7 +90,7 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
         // Bağlam, bu satırdan önce gösterilenlerdir; satırın kendisi bağlama girmez.
         var context = Context();
         Shown(text);
-        var glossary = _glossary.Current;
+        var glossary = _useGlossary ? _glossary.Current : Glossary.Empty;
         if (_cache.TryGet(DeepLMarkup.CacheKey(text, glossary), out var cached)) return cached;
         if (DateTimeOffset.UtcNow < _pausedUntil) return await FallbackAsync(text, cancellationToken).ConfigureAwait(false);
 
@@ -151,8 +166,8 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
 
     private async Task<string[]> RequestAsync(List<string> sentences, string? context, bool tagged, CancellationToken cancellationToken)
     {
-        // Oyun konuşması: "siz" değil "sen" (DeepL Türkçede desteklemiyorsa yok sayar).
-        var body = new TranslateRequest(sentences, "EN", "TR", context, "prefer_less", true,
+        // Oyun konuşması: resmî değil samimi hitap ("prefer_less": dil desteklemiyorsa DeepL yok sayar).
+        var body = new TranslateRequest(sentences, _sourceCode, _targetCode, context, "prefer_less", true,
             tagged ? "xml" : null, tagged ? [DeepLMarkup.Tag] : null);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUri(_key), "translate"))
         {

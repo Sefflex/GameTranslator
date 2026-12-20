@@ -5,6 +5,8 @@
 import GameTranslatorCore
 import Foundation
 
+// TV araması Darwin soketleriyle yapılır; araç yalnız Mac'te çalışır.
+#if canImport(Darwin)
 setvbuf(stdout, nil, _IOLBF, 0)
 let server = CommandLine.arguments.dropFirst().first ?? "http://127.0.0.1:8787"
 let keyFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gametranslator-tv-key")
@@ -27,3 +29,6 @@ let keeper = TVKeeper(connect: { client }, appId: "com.gametranslator.tv", param
 keeper.start()
 print("Öne getirme açık. TV'yi kumandayla başka girişe geçirin; 5 sn içinde uygulama geri gelmeli. Çıkmak için Ctrl+C.")
 while true { try await Task.sleep(for: .seconds(60)) }
+#else
+print("tv-smoke yalnız macOS'ta çalışır.")
+#endif

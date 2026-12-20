@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// getifaddrs ve in_addr yalnız Apple platformlarında (Darwin) bu biçimde var.
+#if canImport(Darwin)
 import Darwin
 import Foundation
 
@@ -45,3 +47,4 @@ enum LocalNetwork {
         return result
     }
 }
+#endif

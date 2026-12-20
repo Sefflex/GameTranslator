@@ -2,6 +2,7 @@
 package com.gametranslator.gametranslator_mobile
 
 import android.text.Html
+import com.gametranslator.gametranslator_mobile.core.Languages
 import com.gametranslator.gametranslator_mobile.core.TextTranslator
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.common.model.DownloadConditions
@@ -21,7 +22,9 @@ import java.util.concurrent.TimeUnit
  * Bir uç yanıt vermezse ya da hız sınırına takılırsa sıradaki yedek uç denenir; hiçbiri çevirmezse null döner
  * (çağıran cihaz üstü çeviriye geçer, İngilizce metin çeviri gibi gösterilmez).
  */
-class GoogleGtxTranslator(private val source: String, private val target: String) : TextTranslator {
+class GoogleGtxTranslator(private val source: String, target: String) : TextTranslator {
+    private val target = Languages.googleCode(target)
+
     override fun translate(text: String): String? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ""
@@ -77,7 +80,10 @@ class GoogleGtxTranslator(private val source: String, private val target: String
     }
 }
 
-/** DeepL API (kullanıcının kendi anahtarıyla). ":fx" ile biten anahtar ücretsiz uca gider. */
+/**
+ * DeepL API (kullanıcının kendi anahtarıyla). ":fx" ile biten anahtar ücretsiz uca gider. [target] DeepL'in kendi
+ * hedef kodudur ([Languages.deepLTarget]: "TR", "EN-US", "PT-BR", "ZH-HANS"…).
+ */
 class DeepLTranslator(private val key: String, private val source: String, private val target: String) : TextTranslator {
     override fun translate(text: String): String? {
         val host = if (key.trim().endsWith(":fx")) "api-free.deepl.com" else "api.deepl.com"

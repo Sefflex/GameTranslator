@@ -130,7 +130,27 @@ internal static class PpOcr
             if (best != 0 && best != previous && best < alphabet.Count) text.Append(alphabet[best]);
             previous = best;
         }
-        return text.ToString().Trim();
+        return Halfwidth(text).ToString().Trim();
+    }
+
+    /// <summary>
+    /// Genel (Çince eğitilmiş) model Latin yazıda noktalamayı çoğu zaman tam genişlikte verir ("Rick！", "Peter："); bunlar
+    /// normal karşılıklarına çevrilir, yoksa ekranda ve paket aramasında farklı karakter olarak kalıyorlardı.
+    /// </summary>
+    internal static System.Text.StringBuilder Halfwidth(System.Text.StringBuilder text)
+    {
+        for (var index = 0; index < text.Length; index++)
+        {
+            text[index] = text[index] switch
+            {
+                >= '！' and <= '～' and var wide => (char)(wide - 0xFEE0),
+                '　' => ' ',
+                '。' => '.',
+                '、' => ',',
+                var other => other,
+            };
+        }
+        return text;
     }
 
     /// <summary>Modelin sözlüğünden sınıf tablosu: 0 boş sınıf, sonra sözlük, en sonda boşluk karakteri.</summary>

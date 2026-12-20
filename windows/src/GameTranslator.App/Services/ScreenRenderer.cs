@@ -14,7 +14,7 @@ using GameTranslator.Shell;
 namespace GameTranslator.App.Services;
 
 /// <summary>
-/// Geliştirme aracı: <c>GameTranslator.exe --render-screens klasör</c> bütün ekranları açık ve koyu temada PNG'ye
+/// Geliştirme aracı: <c>GameTranslator.exe --render-screens klasör</c> bütün ekranları iki arayüz dilinde (tr, en), açık ve koyu temada PNG'ye
 /// döker ve kapanır. Ekranların görünümü Windows makinesi olmadan (sürekli tümleştirmede) böyle denetlenir.
 /// </summary>
 public static class ScreenRenderer
@@ -31,23 +31,91 @@ public static class ScreenRenderer
             File.AppendAllText(log, $"[dispatcher] {e.Exception}\n\n");
             e.Handled = true;
         };
-        foreach (var dark in new[] { false, true })
+        // Her ekran iki arayüz dilinde çizilir (dosya adı sonu -tr / -en): İngilizce metnin sığmadığı yer böyle görülür.
+        var before = Localizer.Current.Language;
+        foreach (var language in new[] { "tr", "en" })
         {
-            ThemeManager.Apply(app.Resources, dark);
-            var suffix = dark ? "koyu" : "acik";
-            for (var step = 1; step <= 4; step++)
+            Localizer.Use(language);
+            foreach (var dark in new[] { false, true })
             {
-                var controller = Demo(OnboardingStep.Welcome);
-                var n = step;
-                Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 640, 720, Path.Combine(folder, $"adim-{step}-{suffix}.png"));
+                ThemeManager.Apply(app.Resources, dark);
+                var suffix = dark ? "koyu" : "acik";
+                for (var step = 1; step <= 4; step++)
+                {
+                    var controller = Demo(OnboardingStep.Welcome);
+                    var n = step;
+                    // Sihirbaz pencerenin gerçek boyutunda (1120×820) ve izin verilen en küçük boyutta (960×640) çizilir
+                    Save(() => { var v = new OnboardingView(controller); v.ShowStep(n); return v; }, 1120, 820, Path.Combine(folder, $"adim-{step}-{suffix}-{language}.png"));
+                    Save(() => { var v = new OnboardingView(Demo(OnboardingStep.Welcome)); v.ShowStep(n); return v; }, 960, 640, Path.Combine(folder, $"adim-{step}-kucuk-{suffix}-{language}.png"));
+                }
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowActive(new GameTranslator.Core.PoolActivity(79, 329)); return v; }, 1120, 820, Path.Combine(folder, $"ana-{suffix}-{language}.png"));
+                // Ana ekranın tamamı (altındaki destek kartıyla)
+                Save(() => new MainView(Demo(OnboardingStep.Done)), 1120, 1000, Path.Combine(folder, $"ana-uzun-{suffix}-{language}.png"));
+                // Ana ekran, yeni sürüm bandıyla
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowUpdatePreview("1.8.0"); return v; }, 640, 720, Path.Combine(folder, $"guncelleme-{suffix}-{language}.png"));
+                // Ana ekran, yeni oyun paketi bandıyla
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowPackPreview(); return v; }, 1120, 820, Path.Combine(folder, $"paket-bandi-{suffix}-{language}.png"));
+                // GTA 6 profili seçili Okuma Alanı sekmesi (Capiche düğmeleri)
+                Save(() =>
+                {
+                    var controller = Demo(OnboardingStep.Done);
+                    controller.Settings = controller.Settings.WithGameProfile("gta6");
+                    var v = new MainView(controller);
+                    v.ShowTab("alan");
+                    return v;
+                }, 1180, 1500, Path.Combine(folder, $"gta6-capiche-{suffix}-{language}.png"));
+                // Sürüm duyurusu penceresinin içeriği (pencere açılmadan)
+                Save(() => { var w = new NoticeWindow(); var content = (FrameworkElement)w.Content; w.Content = null; return content; }, 500, 760, Path.Combine(folder, $"duyuru-{suffix}-{language}.png"));
+                // İlk ekrandaki dil düğmesinin açtığı kutu
+                Save(() => Controls.LanguageButton.BuildPanel(new UserSettings { TargetLanguage = "ja" }, _ => { }, _ => { }), 460, 520, Path.Combine(folder, $"dil-kutusu-{suffix}-{language}.png"));
+                // Ayar sekmeleri: Okuma Alanı, Modeller, Rehber (baştan), Diller, Geçmiş, Akıcı ekran (NVIDIA ve AMD)
+                foreach (var tab in new[] { "alan", "modeller", "rehber", "diller", "gecmis", "akici", "akici-amd" })
+                {
+                    var name = tab;
+                    Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowTab(name); return v; }, 1180, name == "rehber" ? 1500 : 1100, Path.Combine(folder, $"sekme-{tab}-{suffix}-{language}.png"));
+                }
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayPcTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-pc-{suffix}-{language}.png"));
+                // OBS sekmesi: TV ile aynı (denetimler kilitli) ve ayrı görünüm (sarı, büyük, sabit)
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowDisplayObsTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-obs-{suffix}-{language}.png"));
+                Save(() => { var c = Demo(OnboardingStep.Done); c.Settings = c.Settings with { ObsStyle = new GameTranslator.Core.SubtitleStyle(FontSize: 64, Placement: GameTranslator.Core.SubtitlePlacement.Fixed, TextColor: GameTranslator.Core.SubtitleTextColor.Green) }; var v = new MainView(c); v.ShowDisplayObsTab(); return v; }, 1180, 1100, Path.Combine(folder, $"gorunum-obs-ayri-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxSourceTab(); return v; }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-{suffix}-{language}.png"));
+                // İkinci ekran kartı (Bağlantı sekmesi) ve rehberdeki "TV'm desteklenmiyor" bölümü
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowConnectionTab(); return v; }, 1180, 1000, Path.Combine(folder, $"ikinci-ekran-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowSecondScreenGuide(); return v; }, 1180, 2100, Path.Combine(folder, $"ikinci-ekran-rehber-{suffix}-{language}.png"));
+                // Sihirbazın konsol adımı, Xbox seçili: giriş yapılmamış ve giriş yapılmış hâli
+                Save(() => { var c = Demo(OnboardingStep.Welcome); c.Settings = c.Settings with { VideoSource = GameTranslator.Shell.VideoSourceType.Xbox }; var v = new OnboardingView(c); v.ShowStep(2); return v; }, 960, 640, Path.Combine(folder, $"adim-2-xbox-{suffix}-{language}.png"));
+                Save(() => { var c = Demo(OnboardingStep.Welcome); c.Settings = c.Settings with { VideoSource = GameTranslator.Shell.VideoSourceType.Xbox }; c.CompleteXboxLoginAsync().GetAwaiter().GetResult(); var v = new OnboardingView(c); v.ShowStep(2); return v; }, 960, 640, Path.Combine(folder, $"adim-2-xbox-giris-{suffix}-{language}.png"));
+                // Giriş yapılmış hâli: konsol listesi
+                Save(() =>
+                {
+                    var controller = Demo(OnboardingStep.Done);
+                    controller.CompleteXboxLoginAsync().GetAwaiter().GetResult();
+                    var v = new MainView(controller);
+                    v.ShowXboxSourceTab();
+                    return v;
+                }, 1180, 900, Path.Combine(folder, $"xbox-kaynak-giris-{suffix}-{language}.png"));
+                Save(() => { var v = new MainView(Demo(OnboardingStep.Done)); v.ShowXboxGuide(); return v; }, 1180, 1500, Path.Combine(folder, $"xbox-rehber-{suffix}-{language}.png"));
+                // TV uygulaması kurulum kartı (geliştirici modu kapalı): yeni tasarımda nasıl durduğu
+                Save(() =>
+                {
+                    var c = Demo(OnboardingStep.Done);
+                    var card = new Views.Steps.TvAppCard { DataContext = c, Width = 560 };
+                    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    typeof(Views.Steps.TvAppCard).GetField("controller", flags)!.SetValue(card, c);
+                    var show = typeof(Views.Steps.TvAppCard).GetMethod("Show", flags)!;
+                    show.Invoke(card, [new TvAppState(TvAppKind.DevModeOff)]);
+                    // Kart yüklenince kendi durumunu yeniden okur (örnekte bilinmiyor, gizlenir); örnek durum ondan sonra verilir
+                    card.Loaded += (_, _) => show.Invoke(card, [new TvAppState(TvAppKind.DevModeOff)]);
+                    return card;
+                }, 600, 420, Path.Combine(folder, $"tv-kart-{suffix}-{language}.png"));
+                // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
+                Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}-{language}.png"));
+                Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}-{language}.png"));
+                Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}-{language}.png"));
             }
-            Save(() => new MainView(Demo(OnboardingStep.Done)), 640, 720, Path.Combine(folder, $"ana-{suffix}.png"));
-            // Uygulamanın gerçek penceresi: XAML'ı (simge dahil) açılıştaki gibi yüklenir.
-            Save(() => Detach(new ShellWindow(Demo(OnboardingStep.Done))), 640, 720, Path.Combine(folder, $"pencere-{suffix}.png"));
-            Save(() => Detach(new SettingsWindow(Demo(OnboardingStep.Done))), 600, 720, Path.Combine(folder, $"ayarlar-{suffix}.png"));
-            Save(() => Detach(new AboutWindow()), 460, 640, Path.Combine(folder, $"hakkinda-{suffix}.png"));
-            Save(() => Detach(new GamePickerWindow()), 440, 560, Path.Combine(folder, $"oyun-sec-{suffix}.png"));
         }
+        Localizer.Use(before);
         app.Shutdown();
     }
 
@@ -83,7 +151,7 @@ public static class ScreenRenderer
     {
         // Görüntüye pencere zemini de girsin (içerik saydam zemin üzerinde çizilir).
         var root = new System.Windows.Controls.Border { Child = view };
-        root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "backgroundBrush");
+        root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "windowBrush");
         root.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "textPrimaryBrush");
         var window = new Window
         {
@@ -109,8 +177,23 @@ public static class ScreenRenderer
         window.Close();
     }
 
+    /// <summary>Xbox kartı çizilebilsin diye: giriş kodu ve iki konsol döndüren, hiçbir yere bağlanmayan servis.</summary>
+    private sealed class DemoXbox : IXboxService
+    {
+#pragma warning disable CS0067
+        public event Action<string>? TokenUpdated;
+#pragma warning restore CS0067
+        public void Clear() { }
+        public Task<XboxLoginChallenge> BeginLoginAsync() => Task.FromResult(new XboxLoginChallenge("ABCD1234", new Uri("https://www.microsoft.com/link"), 900));
+        public Task<string> CompleteLoginAsync() => Task.FromResult("{}");
+        public Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token) => Task.FromResult<IReadOnlyList<XboxConsole>>(
+            [new("1", "Salon Xbox", "Xbox Series X", true), new("2", "Oda Xbox", "Xbox One", false)]);
+        public IStreamSession MakeStream(XboxConsole console, string token) => throw new NotSupportedException();
+    }
+
     private sealed class DemoServices : IAppServices
     {
+        public IXboxService? Xbox { get; } = new DemoXbox();
         public ITranslationModel Translation { get; } = new DemoTranslation();
         public Task<IReadOnlyList<ConsoleInfo>> DiscoverConsolesAsync() => Task.FromResult<IReadOnlyList<ConsoleInfo>>([new("192.168.1.20", "PS5-123", true)]);
         public Task<byte[]> AccountIdFromRedirectAsync(Uri redirect) => Task.FromResult(new byte[8]);

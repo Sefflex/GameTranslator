@@ -19,6 +19,82 @@ public class ExtraRegionTests
         return (AppControllerTests.Make(services, store), services);
     }
 
+    /// <summary>Profilin sürekli okunan alanına düşen satır altyazı sayılmaz (GTA 6: görev yazısı altyazı şeridinin altında).</summary>
+    [Fact]
+    public void SubtitleReadingSkipsLinesInsideExtraAreas()
+    {
+        var watched = new UserSettings().WithGameProfile("gta6").WatchedAreas();
+        // Okunan alan altyazı şeridi %76–100; satırlar bu alana göre (0–1) verilir.
+        var area = new TextBox(0.1, 0.76, 0.9, 1.0);
+        var subtitle = new TextLine("Lucia: Get in, we're late.", new TextBox(0.2, 0.30, 0.8, 0.40));   // ekranda ~%84
+        var objective = new TextLine("Follow Brian", new TextBox(0.45, 0.80, 0.55, 0.88));           // ekranda ~%96, ortada
+        var kept = AppController.WithoutWatchedAreas(new Reading([subtitle, objective]), area, watched);
+        Assert.Equal(["Lucia: Get in, we're late."], kept.Lines.Select(line => line.Text));
+        Assert.Same(kept, AppController.WithoutWatchedAreas(kept, area, []));
+    }
+
+    /// <summary>
+    /// 1.9.4: sürekli okunan alanlar oyun profilinden gelir. GTA 6 profili üç alanı (görev, ipucu kutusu, telefon mesajı)
+    /// okur; GTA 6 seçeneklerinde HUD kapanınca görev ve ipucu, mesaj kartı kapanınca telefon mesajı okunmaz.
+    /// </summary>
+    [Fact]
+    public void Gta6ProfileWatchesItsThreeAreas()
+    {
+        var settings = new UserSettings().WithGameProfile("gta6");
+        Assert.Equal(["objective", "help", "phone_message"], settings.WatchedAreas().Select(area => area.Id));
+        Assert.Equal(["phone_message"], (settings with { Gta6 = new Gta6Options(Hud: false) }).WatchedAreas().Select(area => area.Id));
+        Assert.Equal(["objective", "help"], (settings with { Gta6 = new Gta6Options(MessageCard: false) }).WatchedAreas().Select(area => area.Id));
+    }
+
+    /// <summary>Eski tek tık GTA 6 ayarı yuvaları hâlâ doldurur, ama sürekli okuma artık profile bağlıdır.</summary>
+    [Fact]
+    public void Gta6ReadingFillsTheSlots()
+    {
+        var settings = new UserSettings { AutoRegion = false }.WithGta6Reading();
+        Assert.True(settings.AutoRegion);
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.BottomObjective));
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.HelpBox));
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.PhoneMessage));
+        Assert.Empty(settings.WatchedAreas());
+    }
+
+    /// <summary>Hazır alan boş ilk yuvaya girer; üç yuva doluysa ayar değişmez; kapatınca yuva boşalır.</summary>
+    [Fact]
+    public void PresetAreasFillFreeSlotsUpToThree()
+    {
+        var settings = new UserSettings()
+            .WithExtraPreset(ExtraAreaPreset.HelpBox, true)
+            .WithExtraPreset(ExtraAreaPreset.PhoneMessage, true)
+            .WithExtraPreset(ExtraAreaPreset.Quest, true);
+        Assert.True(settings.HasExtraPreset(ExtraAreaPreset.Quest));
+        var full = settings.WithExtraPreset(ExtraAreaPreset.Notification, true);
+        Assert.False(full.HasExtraPreset(ExtraAreaPreset.Notification));
+        Assert.Equal(settings, full);
+        var freed = settings.WithExtraPreset(ExtraAreaPreset.PhoneMessage, false).WithExtraPreset(ExtraAreaPreset.Notification, true);
+        Assert.True(freed.HasExtraPreset(ExtraAreaPreset.Notification));
+        Assert.False(freed.HasExtraPreset(ExtraAreaPreset.PhoneMessage));
+    }
+
+    [Fact]
+    public void LiveRegionsAreOffByDefault()
+    {
+        var settings = new UserSettings();
+        Assert.Empty(settings.WatchedAreas());
+        for (var slot = 1; slot <= UserSettings.ExtraRegionCount; slot++) Assert.False(settings.ExtraLive(slot));
+    }
+
+    /// <summary>1.9.4: elle açılan "sürekli oku" yuvaları okunmaz; yalnız seçili profilin alanları okunur.</summary>
+    [Fact]
+    public void OnlyProfileAreasAreWatched()
+    {
+        var settings = new UserSettings().WithExtraRegion(1, ExtraAreaPreset.Quest.Region()).WithExtraLive(1, true);
+        Assert.Empty(settings.WatchedAreas());
+        var objective = settings.WithGameProfile("gta6").WatchedAreas()[0];
+        Assert.Equal("objective", objective.Id);
+        Assert.Equal("GTA 6 gorev", objective.Name);
+        Assert.Empty(settings.WithGameProfile("gta6").WithGameProfile(null).WatchedAreas());
+    }
+
     [Fact]
     public void ExtraRegionsAreOffByDefault()
     {

@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
 import 'home_page.dart';
 import 'intro_page.dart';
+import 'l10n.dart';
+import 'languages.dart';
 import 'setup_page.dart';
 import 'ui.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -18,37 +20,50 @@ void main() {
     systemNavigationBarContrastEnforced: false,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
+  await loadLanguages();
   runApp(const GameTranslatorApp());
+}
+
+/// Arayüz dili (ayardaki seçim ya da telefonun dili) ve çeviri dilleri listesi ilk kareden önce okunur; ilk ekran
+/// doğru dilde açılır. Köprü yoksa (testler) telefonun diliyle sürer.
+Future<void> loadLanguages() async {
+  try {
+    L10n.apply((await Bridge.settings()).uiLanguage);
+    await Languages.load();
+  } catch (_) {}
 }
 
 /// Apple'ın tasarım dili (iOS, koyu görünüm, Liquid Glass): sistem renkleri, cam yüzeyler, büyük başlıklar.
 /// Renk değerleri iOS'un koyu görünümdeki sistem renkleridir.
 class Tokens {
-  /// Zeminin taban rengi; ışık lekeleri [GlassBackground] ile bunun üstüne çizilir.
-  static const background = Color(0xFF05070D);
+  // Bilgisayar uygulamasının koyu teması (windows/.../Theme/ThemeManager.cs) ile aynı renkler: düz siyah zemin,
+  // düz koyu gri kartlar, sakin mavi vurgu. Telefon ve bilgisayar aynı uygulama gibi görünsün.
 
-  /// Cam yüzey: zemini gösteren yarı saydam beyaz. Kartlarda düz renk yerine [glassFill] kullanılır.
-  static const surface = Color(0x1AFFFFFF);
-  static const surfaceHigh = Color(0x29FFFFFF);
+  /// Zemin: düz siyah (bilgisayardaki "background").
+  static const background = Color(0xFF000000);
 
-  /// Camın kenarı ve satır ayraçları (iOS'ta "separator").
-  static const border = Color(0x2EFFFFFF);
-  static const separator = Color(0x24FFFFFF);
+  /// Kart yüzeyi ("card") ve ikincil yüzey ("cardStrong": ikincil düğme, rozet, seçili satır).
+  static const surface = Color(0xFF1C1C1E);
+  static const surfaceHigh = Color(0xFF2C2C2E);
 
-  /// Camın içine gömülü alanlar (metin kutuları, kaydırmalı seçiciler).
-  static const inset = Color(0x33000000);
+  /// Kart kenarı ("border") ve satır ayraçları ("hairline").
+  static const border = Color(0xFF2C2C2E);
+  static const separator = Color(0xFF2C2C2E);
+
+  /// İçe gömük alanlar ("well": metin kutuları, önizleme, kaydırmalı seçiciler).
+  static const inset = Color(0xFF111112);
 
   /// Açılır pencereler ve menüler: altındaki yazıyla karışmasın diye neredeyse opak koyu cam.
   static const sheet = Color(0xF21C1C1E);
 
   /// iOS "label" ve "secondaryLabel".
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0x99EBEBF5);
+  static const textPrimary = Color(0xFFF5F5F7);
+  static const textSecondary = Color(0xFFA1A1A6);
 
-  /// iOS sistem renkleri (koyu görünüm).
-  static const accent = Color(0xFF0A84FF);
-  static const accentText = Color(0xFF0A84FF);
-  static const accentSoft = Color(0x400A84FF);
+  /// Vurgu ve sistem renkleri (bilgisayardakiyle aynı).
+  static const accent = Color(0xFF0071E3);
+  static const accentText = Color(0xFF2997FF);
+  static const accentSoft = Color(0x330071E3);
   static const glow = Color(0xFF64D2FF);
   static const success = Color(0xFF30D158);
   static const warning = Color(0xFFFF9F0A);
@@ -58,12 +73,12 @@ class Tokens {
   static const teal = Color(0xFF40C8E0);
   static const gray = Color(0xFF8E8E93);
 
-  /// Cam kartların dolgusu: sol üstte ışık alan, sağ alta doğru saydamlaşan beyaz.
-  static const glassFill = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x2BFFFFFF), Color(0x12FFFFFF)],
-  );
+  /// Parçalı seçicide seçili parçanın zemini (gömük zeminin üstünde ikincil yüzeyden biraz açık; okunur kalsın).
+  static const segmentThumb = Color(0xFF3A3A3C);
+
+  /// Köşe yuvarlaklıkları: kartlar ve denetimler (bilgisayardaki radius.card / radius.control, telefon ölçüsüne göre).
+  static const double radiusCard = 16;
+  static const double radiusControl = 12;
 }
 
 /// iOS yazı ölçeği (Dynamic Type "Large"). Yazı tipi Inter'dir: SF Pro'ya en yakın açık lisanslı yazı tipi.
@@ -78,6 +93,9 @@ class Txt {
   static const subhead = TextStyle(fontSize: 15, fontWeight: FontWeight.w400, letterSpacing: -0.2, height: 1.35);
   static const footnote = TextStyle(fontSize: 13, fontWeight: FontWeight.w400, letterSpacing: -0.05, height: 1.38);
   static const caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.35);
+
+  /// Bölüm başlığı: bilgisayardaki SectionText (12, yarı kalın, gri; metinler tabloda zaten büyük harf).
+  static const section = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.3, height: 1.3, color: Tokens.textSecondary);
 }
 
 class GameTranslatorApp extends StatelessWidget {
@@ -195,7 +213,8 @@ class _AppleScroll extends MaterialScrollBehavior {
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
-/// İlk açılışta tanıtım, sonra kurulum (PSN girişi ve PS5 eşleştirmesi), hepsi tamamsa ana ekran.
+/// İlk açılışta tanıtım, sonra kurulum (PSN girişi ve PS5 eşleştirmesi; Xbox seçildiyse Microsoft girişi ve Xbox
+/// seçimi), hepsi tamamsa ana ekran.
 class RootPage extends StatefulWidget {
   const RootPage({super.key});
 
@@ -214,7 +233,11 @@ class _RootPageState extends State<RootPage> {
   void initState() {
     super.initState();
     // Uygulamaya dönüldüğünde kayıtlar yeniden okunur (eşleştirme arka planda değişmiş olabilir).
-    lifecycle = AppLifecycleListener(onResume: reload);
+    lifecycle = AppLifecycleListener(onResume: () {
+      // "Otomatik" seçiliyken telefonun dili arka planda değişmiş olabilir.
+      L10n.refreshSystem();
+      reload();
+    });
     reload();
     Future<void>.delayed(SplashView.minimum, () {
       if (mounted) setState(() => splashDone = true);

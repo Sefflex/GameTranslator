@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>NSCameraUsageDescription</key>
+	<string>GameTranslator reads the picture from your capture card to translate the game's subtitles.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>AGPL-3.0. Uses chiaki-ng (AGPL-3.0).</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -29,8 +31,8 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/Sefflex/GameTranslate/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/Sefflex/GameTranslator/releases/download/updates/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>GRsdOlnDQSm2yPnUTF/VoD/0202u2J0GPmJ8CCzVdfc=</string>
+	<string>DNirrGdrv4TKJbTVRaZ2pbZAihELgIOuifDeolvDBas=</string>
 </dict>
 </plist>

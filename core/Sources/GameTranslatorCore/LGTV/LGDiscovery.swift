@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+#if canImport(Darwin)
 import Darwin
+#endif
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Yerel ağdaki LG webOS TV'leri SSDP ile bulur.
 public enum LGDiscovery {
     static let searchTarget = "urn:lge-com:service:webos-second-screen:1"
 
+    #if canImport(Darwin)
     public static func search(timeout: Duration = .seconds(3)) async -> [LGTV] {
         let hosts = await Task.detached { collectHosts(searchTarget: searchTarget, timeout: timeout) }.value
         var tvs: [LGTV] = []
@@ -15,6 +21,7 @@ public enum LGDiscovery {
         }
         return tvs
     }
+    #endif
 
     /// SSDP yanıtından TV'nin adresini çıkarır; LG'nin ikinci ekran servisi değilse nil.
     static func host(fromSSDPResponse response: String, searchTarget: String = searchTarget) -> String? {
@@ -33,6 +40,7 @@ public enum LGDiscovery {
         return url.host
     }
 
+    #if canImport(Darwin)
     static func collectHosts(searchTarget: String, timeout: Duration) -> [String] {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { return [] }
@@ -86,4 +94,5 @@ public enum LGDiscovery {
         guard let start = xml.range(of: "<friendlyName>"), let end = xml.range(of: "</friendlyName>", range: start.upperBound..<xml.endIndex) else { return nil }
         return String(xml[start.upperBound..<end.lowerBound])
     }
+#endif
 }

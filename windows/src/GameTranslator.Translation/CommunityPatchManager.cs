@@ -67,9 +67,68 @@ public sealed class CommunityPatchManager
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private readonly object _gate = new();
     private readonly List<GamePatch> _patches = [];
-    private readonly GamePackLibrary _packLibrary;
+    private GamePackLibrary _packLibrary;
+
+    /// <summary>Paketlerin dili (çeviri dili): Türkçe uygulamayla gelen paketler + indirilenler; başka diller yalnız indirilenler.</summary>
+    public string PackLanguage { get; private set; } = PackUpdater.Language;
+
+    /// <summary>Paket dili değişti (o dilin paketleri indirilmeli).</summary>
+    public event Action? PackLanguageChanged;
+
+    private static GamePackLibrary CreateLibrary(string language) =>
+        string.Equals(language, PackUpdater.Language, StringComparison.OrdinalIgnoreCase)
+            ? new GamePackLibrary(GamePackLibrary.EmbeddedPacks, GamePackLibrary.UserDirectory, () => PackUpdater.LegacyIds(PackUpdater.DefaultStateFile))
+            : new GamePackLibrary(null, GamePackLibrary.UserDirectoryFor(language), () => PackUpdater.LegacyIds(PackUpdater.StateFileFor(language)));
+
+    /// <summary>Elle seçilen paketin yeni dildeki karşılığı ("gta-6" ↔ "gta-6-ar").</summary>
+    private static string? MapPackId(string? id, string language, IEnumerable<string> ids)
+    {
+        if (id is null) return null;
+        var all = ids.ToHashSet(StringComparer.Ordinal);
+        if (all.Contains(id)) return id;
+        var baseId = id.EndsWith("-ar", StringComparison.Ordinal) ? id[..^3] : id;
+        var mapped = string.Equals(language, PackUpdater.Language, StringComparison.OrdinalIgnoreCase) ? baseId : baseId + "-" + language;
+        return all.Contains(mapped) ? mapped : id;
+    }
+
+    /// <summary>
+    /// Paket dilini değiştirir (ayarlardaki çeviri dili). Kütüphane o dilinkiyle değişir, arka planda açılır; elle seçilen
+    /// oyun yeni dildeki paketine geçer. Değiştiyse <see cref="PackLanguageChanged"/>.
+    /// </summary>
+    public void SetPackLanguage(string language)
+    {
+        language = language.ToLowerInvariant();
+        if (language == PackLanguage) return;
+        GamePackLibrary library;
+        lock (_gate)
+        {
+            PackLanguage = language;
+            PacksReady = false;
+            library = CreateLibrary(language);
+            _packLibrary = library;
+            _patches.Clear();
+        }
+        Reload();
+        Task.Run(() =>
+        {
+            try
+            {
+                library.WarmUp();
+                if (!ReferenceEquals(library, _packLibrary)) return;
+                var mapped = MapPackId(_selectedGameId, language, library.Packs.Select(p => p.Id));
+                if (mapped != _selectedGameId) { _selectedGameId = mapped; try { if (mapped is not null) File.WriteAllText(SelectionFile, mapped); } catch { } }
+                library.Pinned = _selectedGameId;
+                PacksReady = true;
+                library.Detected = library.FindByGameName(RunningGame?.Name);
+                UpdateSummaryCache();
+                PatchesUpdated?.Invoke();
+            }
+            catch { }
+        });
+        PackLanguageChanged?.Invoke();
+    }
     private string? _selectedGameId;
-    private string _cachedSummary = "✅ Topluluk oyun yamaları hazır (0ms)";
+    private string _cachedSummary = Localizer.Current["✅ Community game patches are ready (0ms)"];
     public bool IsEnabled { get; set; } = true;
 
     public event Action? PatchesUpdated;
@@ -87,6 +146,7 @@ public sealed class CommunityPatchManager
         set
         {
             value = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (value is not null) SetCustomGame(null, notify: false);
             if (_selectedGameId == value) return;
             _selectedGameId = value;
             _packLibrary.Pinned = value;
@@ -99,6 +159,51 @@ public sealed class CommunityPatchManager
             PatchesUpdated?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Paketi olmayan bir oyunu oynadığını kullanıcı söyledi ("Grand Theft Auto VI"); null ise yok. PS5'e sorulamayan
+    /// kaynaklarda (capture kart, ekran, Xbox) havuz satırları bu adla gider, ad yapay zekâya bağlam olarak da gider.
+    /// Diske yazılır; bir paket seçilince silinir.
+    /// </summary>
+    public string? CustomGameName { get; private set; }
+
+    /// <summary>Paketi olmayan oyunu seçer (null: kaldırır); elle paket seçimi kalkar, otomatik tanıma sürer.</summary>
+    public void SetCustomGame(string? name) => SetCustomGame(name, notify: true);
+
+    private void SetCustomGame(string? name, bool notify)
+    {
+        name = RunningGame.NormalizedName(name);
+        if (name == CustomGameName) return;
+        CustomGameName = name;
+        try
+        {
+            if (name is null) File.Delete(CustomGameFile);
+            else File.WriteAllText(CustomGameFile, name);
+        }
+        catch { }
+        if (name is not null && _selectedGameId is not null)
+        {
+            _selectedGameId = null;
+            _packLibrary.Pinned = null;
+            try { File.Delete(SelectionFile); } catch { }
+        }
+        if (notify) PatchesUpdated?.Invoke();
+    }
+
+    /// <summary>%LOCALAPPDATA%\GameTranslator\custom-game.txt</summary>
+    private static string CustomGameFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "custom-game.txt");
+
+    /// <summary>Elle seçilen paketin oyun adı; seçim yoksa ya da paketler yüklenmediyse null.</summary>
+    public string? SelectedGameTitle => _selectedGameId is { } id && PacksReady ? Games.FirstOrDefault(g => g.Id == id).Title : null;
+
+    /// <summary>
+    /// Havuz satırlarına yazılacak oyun, PS5'in bildirmediği durumda (capture kart, ekran, Xbox): elle yazılan ad,
+    /// elle seçilen paket, Xbox pencere başlığı ya da ilk satırlardan tanınan paket. Kimlik yoktur (PS5 doğrulaması yok).
+    /// </summary>
+    public RunningGame? GameForPool =>
+        (CustomGameName ?? SelectedGameTitle ?? RunningGame?.Name ?? (PacksReady ? _packLibrary.ScopeTitle : null)) is { } name
+            ? new RunningGame("", RunningGame.NormalizedName(name)) : null;
 
     /// <summary>Paketler arka planda yüklendi mi (arayüz listeyi ancak o zaman ister; yoksa yükleme beklenirdi).</summary>
     public bool PacksReady { get; private set; }
@@ -123,13 +228,16 @@ public sealed class CommunityPatchManager
     /// Oynanan oyunun adı (elle seçilen, PS5'in bildirdiği ya da paketten anlaşılan); bilinmiyorsa null. Yapay zekâya
     /// bağlam olarak gider; paketi olmayan oyunda da PS5'in bildirdiği ad gider.
     /// </summary>
-    public string? PlayedGameTitle => (PacksReady ? _packLibrary.ScopeTitle : null) ?? RunningGame?.Name;
+    public string? PlayedGameTitle => (PacksReady ? _packLibrary.ScopeTitle : null) ?? RunningGame?.Name ?? CustomGameName;
 
     /// <summary>PS5'te çalışan oyun (keşif yanıtından); bilinmiyorsa null.</summary>
     public RunningGame? RunningGame { get; private set; }
 
     /// <summary>PS5'te çalışan oyunun paketi varsa onun kimliği (elle seçim yoksa paket ilk satırdan kullanılır).</summary>
     public string? DetectedGameId => _packLibrary.Detected;
+
+    /// <summary>Altyazıların eşleştiği paketin kimliği (son tam eşleşme); oyun bildirilmese de oynanan oyunu gösterir.</summary>
+    public string? MatchedGameId => _packLibrary.SearchScope;
 
     /// <summary>Oyun belli (elle seçildi ya da PS5 bildirdi ve paketi var): paket oyunun tanınmasını beklemeden kullanılır.</summary>
     public bool GameKnown => _selectedGameId is not null || _packLibrary.Detected is not null;
@@ -144,18 +252,32 @@ public sealed class CommunityPatchManager
         return true;
     }
 
+    /// <summary>
+    /// Oyunun adı pencere başlığından okundu (Xbox kaynağı; konsola sorulamaz). Paketi varsa elle seçim yokken o paket
+    /// kullanılır, ad yapay zekâya bağlam olarak gider. Kimlik boş kalır: ortak havuza bu adla bir şey gönderilmez.
+    /// Değiştiyse true.
+    /// </summary>
+    public bool SetWindowGame(string? name)
+    {
+        var game = string.IsNullOrWhiteSpace(name) ? null : new RunningGame("", name.Trim());
+        return SetRunningGame(game);
+    }
+
     /// <summary>Seçili oyun bir paket mi (yama değil).</summary>
     private bool SelectedIsPack => _selectedGameId is { } id && _packLibrary.Packs.Any(p => p.Id == id);
 
     public CommunityPatchManager()
     {
         PatchesDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "patches");
-        _packLibrary = new GamePackLibrary(GamePackLibrary.EmbeddedPacks, GamePackLibrary.UserDirectory, GetPatchSearchDirectories);
+        // Önceki paket sunucusundan kalan paketler en düşük öncelikte: aynı satır bizim paketimizde varsa onunki.
+        _packLibrary = CreateLibrary(PackLanguage);
         try
         {
             Directory.CreateDirectory(PatchesDirectory);
             if (File.Exists(SelectionFile) && File.ReadAllText(SelectionFile).Trim() is { Length: > 0 } saved)
                 _packLibrary.Pinned = _selectedGameId = saved;
+            else if (File.Exists(CustomGameFile))
+                CustomGameName = RunningGame.NormalizedName(File.ReadAllText(CustomGameFile));
         }
         catch { }
 
@@ -191,7 +313,7 @@ public sealed class CommunityPatchManager
     {
         if (!IsEnabled)
         {
-            return "⏸️ Topluluk oyun yamaları devre dışı. Yapay zeka çevirisi aktif.";
+            return Localizer.Current["⏸️ Community game patches are off. AI translation is active."];
         }
         lock (_gate)
         {
@@ -207,7 +329,7 @@ public sealed class CommunityPatchManager
             var patchCount = _patches.Count;
             if (patchCount == 0 && builtInCount == 0)
             {
-                _cachedSummary = "💡 Henüz yüklü oyun yaması bulunamadı. Yapay zeka motoru devrede.";
+                _cachedSummary = Localizer.Current["💡 No game patch is installed yet. The AI engine is in use."];
                 return;
             }
 
@@ -218,9 +340,9 @@ public sealed class CommunityPatchManager
 
             var totalLines = _packLibrary.Packs.Sum(p => p.Entries) + _patches.Sum(p => p.Count);
             var namesText = string.Join(", ", gameNames.Take(7));
-            if (gameNames.Count > 7) namesText += " vb.";
+            if (gameNames.Count > 7) namesText += " " + Localizer.Current["etc."];
 
-            _cachedSummary = $"✅ Desteklenen Oyunlar: {namesText} (Toplam {totalLines:N0} replik hazır - 0ms)";
+            _cachedSummary = Localizer.Current.Format("✅ Supported games: %1$@ (%2$@ lines ready in total - 0ms)", namesText, totalLines.ToString("N0"));
         }
     }
 
@@ -241,7 +363,7 @@ public sealed class CommunityPatchManager
         {
             var count = _packLibrary.Packs.Count + _patches.Count;
             var totalLines = _packLibrary.Packs.Sum(p => p.Entries) + _patches.Sum(p => p.Count);
-            return (true, $"✅ {count} adet oyun paketi tarandı ({totalLines:N0} hazır replik aktif).");
+            return (true, Localizer.Current.Format("✅ %1$@ game packs scanned (%2$@ ready lines active).", count, totalLines.ToString("N0")));
         }
     }
 
@@ -348,11 +470,11 @@ public sealed class CommunityPatchManager
             }
 
             Reload();
-            return (true, updated > 0 ? $"{updated} yama başarıyla güncellendi!" : "Yamalar zaten en güncel sürümde.");
+            return (true, updated > 0 ? Localizer.Current.Format("%@ patches updated!", updated) : Localizer.Current["The patches are already up to date."]);
         }
         catch (Exception ex)
         {
-            return (false, $"Güncelleme başarısız: {ex.Message}");
+            return (false, Localizer.Current.Format("Update failed: %@", ex.Message));
         }
     }
 
@@ -363,20 +485,20 @@ public sealed class CommunityPatchManager
     {
         try
         {
-            if (!File.Exists(filePath)) return (false, 0, "Dosya bulunamadı.");
+            if (!File.Exists(filePath)) return (false, 0, Localizer.Current["File not found."]);
             var patch = LoadFromFile(filePath);
-            if (patch == null || patch.Count == 0) return (false, 0, "Yama dosyasında geçerli replik bulunamadı.");
+            if (patch == null || patch.Count == 0) return (false, 0, Localizer.Current["No valid lines were found in the patch file."]);
 
             // Kalıcı klasöre kopyala
             var destPath = Path.Combine(PatchesDirectory, Path.GetFileName(filePath));
             File.Copy(filePath, destPath, true);
 
             Reload();
-            return (true, patch.Count, $"'{patch.GameName}' için {patch.Count} replik başarıyla yüklendi!");
+            return (true, patch.Count, Localizer.Current.Format("%2$@ lines loaded for '%1$@'!", patch.GameName, patch.Count));
         }
         catch (Exception ex)
         {
-            return (false, 0, $"Yükleme hatası: {ex.Message}");
+            return (false, 0, Localizer.Current.Format("Load error: %@", ex.Message));
         }
     }
 

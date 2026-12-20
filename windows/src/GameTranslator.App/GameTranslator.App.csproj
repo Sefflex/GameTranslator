@@ -11,24 +11,45 @@
     <ApplicationIcon>Assets\GameTranslator.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <Version>1.5.3</Version>
-    <AssemblyVersion>1.5.3.0</AssemblyVersion>
-    <FileVersion>1.5.3.0</FileVersion>
+    <Version>1.9.5</Version>
+    <AssemblyVersion>1.9.5.0</AssemblyVersion>
+    <FileVersion>1.9.5.0</FileVersion>
     <!-- Velopack kurulum ve güncelleme kancaları WPF başlamadan çalışmalı (Program.Main). -->
     <StartupObject>GameTranslator.App.Program</StartupObject>
   </PropertyGroup>
 
   <!-- Paket sunucusu (CouchSubs'ın, izinle): yeni ve düzeltilmiş paketler buradan iner (PackUpdater). Boş verilirse kapalı. -->
   <PropertyGroup>
-    <GameTranslatorPacksUrl Condition="'$(GameTranslatorPacksUrl)' == ''">https://couchsubs-packs.enmera.workers.dev</GameTranslatorPacksUrl>
+    <GameTranslatorPacksUrl Condition="'$(GameTranslatorPacksUrl)' == ''">https://gametranslator-packs.gametranslator-pool.workers.dev</GameTranslatorPacksUrl>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="GameTranslatorPacksUrl" Value="$(GameTranslatorPacksUrl)" />
   </ItemGroup>
 
+  <!-- Uygulama güncellemesi: bu adresin altındaki releases.win.json ve .nupkg dosyaları (Services/Updater.cs). GitHub'da
+       sabit bir "kanal": "updates" etiketli sürüm (ön sürüm işaretli, "en son" sayılmaz). Dosyalarını
+       scripts/publish-github-release.py yükler. Kanal "en son sürüm" adresine bağlanmaz: yalnız TV ya da telefon için
+       açılan bir sürüm Windows dosyası taşımaz, güncelleme bozulurdu. Eski kanal (GitLab paket deposu) geçiş sürümü
+       dağıtılana dek açık kalır: docs/github-gecis.md. Boş verilirse güncelleme kapalı. -->
+  <PropertyGroup>
+    <GameTranslatorUpdateUrl Condition="'$(GameTranslatorUpdateUrl)' == ''">https://github.com/Sefflex/GameTranslator/releases/download/updates</GameTranslatorUpdateUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="GameTranslatorUpdateUrl" Value="$(GameTranslatorUpdateUrl)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <!-- Xbox ev yayını yardımcı programı (windows/xbox-bridge; önce orada "npm ci" ve "npm run build", node.exe dist'e kopyalanır).
+       dist yoksa uygulama Xbox ev yayını olmadan derlenir. -->
+  <ItemGroup>
+    <Content Include="..\..\xbox-bridge\dist\bridge.cjs;..\..\xbox-bridge\dist\player.html;..\..\xbox-bridge\dist\player.js" Link="xbox-bridge\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\xbox-bridge\dist\node.exe" Condition="Exists('..\..\xbox-bridge\dist\node.exe')" Link="xbox-bridge\node.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\xbox-bridge\dist\licenses\*" Link="xbox-bridge\licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,6 +60,8 @@
     <Resource Include="Assets\GameTranslator.ico" />
     <!-- Inter (SIL Open Font License 1.1; Assets\Fonts\Inter-LICENSE): mobil uygulamayla aynı yazı tipi. -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <!-- Destek kartının animasyonu (CC0; Assets\Support\CREDITS.md). -->
+    <Resource Include="Assets\Support\*.png" />
   </ItemGroup>
 
   <!-- TV uygulaması paketleri: dist/tv-app ve tv/packages altındaki paketleri tv-app/ klasörüne kopyalar -->
@@ -66,4 +89,9 @@
     <ProjectReference Include="..\GameTranslator.TvInstall\GameTranslator.TvInstall.csproj" />
   </ItemGroup>
 
+  <!-- Yerel çevirinin CTranslate2 çalışma zamanı (scripts/prepare-ct2-runtime.py hazırlar): uygulama klasörüne "ct2"
+       olarak kopyalanır. Hazırlanmamışsa uygulama ONNX motoruyla çalışır. -->
+  <ItemGroup Condition="Exists('..\..\build\ct2\python.exe')">
+    <None Include="..\..\build\ct2\**\*" Exclude="..\..\build\ct2\**\__pycache__\**" LinkBase="ct2" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -213,10 +213,10 @@ struct DoneLabel: View {
 
 /// İkincil açıklama metni.
 struct HintText: View {
-    let text: LocalizedStringKey
+    let text: String
 
     var body: some View {
-        Text(text)
+        Text(verbatim: text)
             .font(.csCallout)
             .foregroundStyle(Color.csSecondary)
             .lineSpacing(2)

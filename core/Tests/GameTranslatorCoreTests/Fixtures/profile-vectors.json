@@ -1,0 +1,4229 @@
+{
+  "profiles": [
+    {
+      "id": "gta6",
+      "name": "Grand Theft Auto VI",
+      "detect": {
+        "names": [
+          "grand theft auto vi",
+          "gta vi",
+          "gta 6"
+        ],
+        "windowTitles": [
+          "grand theft auto vi",
+          "gta vi",
+          "gta 6"
+        ],
+        "packs": [
+          "gta-6"
+        ]
+      },
+      "areas": [
+        {
+          "id": "objective",
+          "kind": "objective",
+          "region": {
+            "top": 0.925,
+            "bottom": 0.99,
+            "left": 0.28,
+            "right": 0.72
+          }
+        },
+        {
+          "id": "help",
+          "kind": "help",
+          "region": {
+            "top": 0.22,
+            "bottom": 0.53,
+            "left": 0.01,
+            "right": 0.27
+          }
+        },
+        {
+          "id": "phone_message",
+          "kind": "phone_message",
+          "region": {
+            "top": 0.78,
+            "bottom": 0.99,
+            "left": 0.7,
+            "right": 0.995
+          }
+        }
+      ],
+      "timing": {
+        "stableMs": 80,
+        "clearMs": 350
+      },
+      "subtitle": {
+        "auto": false,
+        "region": {
+          "top": 0.75,
+          "bottom": 0.94,
+          "left": 0.19,
+          "right": 0.83
+        }
+      },
+      "speakerRoles": {
+        "Local": "Yerli",
+        "Locals": "Yerliler",
+        "Pedestrian": "Yaya",
+        "Passerby": "Yoldan geçen",
+        "Bystander": "Bir yabancı",
+        "Stranger": "Yabancı",
+        "Man": "Adam",
+        "Woman": "Kadın",
+        "Guy": "Adam",
+        "Girl": "Kız",
+        "Kid": "Çocuk",
+        "Old Man": "Yaşlı adam",
+        "Old Woman": "Yaşlı kadın",
+        "Homeless Man": "Evsiz adam",
+        "Homeless Woman": "Evsiz kadın",
+        "Driver": "Şoför",
+        "Passenger": "Yolcu",
+        "Biker": "Motorcu",
+        "Cop": "Polis",
+        "Cops": "Polisler",
+        "Police": "Polis",
+        "Police Officer": "Polis memuru",
+        "Officer": "Memur",
+        "Trooper": "Eyalet polisi",
+        "Deputy": "Şerif yardımcısı",
+        "Sheriff": "Şerif",
+        "Dispatch": "Telsiz",
+        "Dispatcher": "Telsiz",
+        "SWAT": "Özel tim",
+        "Food Vendor": "Seyyar satıcı",
+        "Vendor": "Satıcı",
+        "Street Vendor": "Sokak satıcısı",
+        "Clerk": "Tezgâhtar",
+        "Store Clerk": "Tezgâhtar",
+        "Cashier": "Kasiyer",
+        "Customer": "Müşteri",
+        "Shopkeeper": "Dükkân sahibi",
+        "Bartender": "Barmen",
+        "Waiter": "Garson",
+        "Waitress": "Garson",
+        "Mechanic": "Tamirci",
+        "Security": "Güvenlik",
+        "Security Guard": "Güvenlik görevlisi",
+        "Guard": "Muhafız",
+        "Bouncer": "Kapı görevlisi",
+        "Bank Teller": "Banka memuru",
+        "Teller": "Gişe memuru",
+        "Manager": "Müdür",
+        "Doctor": "Doktor",
+        "Nurse": "Hemşire",
+        "Paramedic": "Sağlık görevlisi",
+        "Thug": "Serseri",
+        "Gang Member": "Çete üyesi",
+        "Gangster": "Gangster",
+        "Dealer": "Torbacı",
+        "Hitman": "Tetikçi",
+        "Inmate": "Mahkûm",
+        "Prisoner": "Mahkûm",
+        "Hostage": "Rehine",
+        "Witness": "Tanık",
+        "Reporter": "Muhabir",
+        "News Anchor": "Haber spikeri",
+        "Anchor": "Spiker",
+        "Announcer": "Spiker",
+        "Radio": "Radyo",
+        "Radio Host": "Radyo sunucusu",
+        "Caller": "Arayan",
+        "Voice": "Ses",
+        "Crowd": "Kalabalık",
+        "Everyone": "Herkes",
+        "Both": "İkisi",
+        "Group": "Grup",
+        "Fan": "Hayran",
+        "Tourist": "Turist",
+        "Fisherman": "Balıkçı",
+        "Hunter": "Avcı",
+        "Ranger": "Korucu",
+        "Pilot": "Pilot",
+        "Captain": "Kaptan",
+        "Soldier": "Asker",
+        "In Spanish": "İspanyolca",
+        "In Creole": "Kreolce",
+        "In Haitian Creole": "Haiti Kreolcesi",
+        "In Portuguese": "Portekizce",
+        "In French": "Fransızca",
+        "In Russian": "Rusça",
+        "In Chinese": "Çince",
+        "In Vietnamese": "Vietnamca",
+        "In Korean": "Korece",
+        "In Japanese": "Japonca",
+        "In Arabic": "Arapça",
+        "In Italian": "İtalyanca",
+        "In German": "Almanca"
+      }
+    }
+  ],
+  "parse": [
+    {
+      "json": "{\"ID\":\"x\",\"Name\":\"X\",\"Detect\":{\"Names\":[\"x game\"],\"WindowTitles\":[]},\"Areas\":[{\"Id\":\"a\",\"Kind\":\"help\",\"Region\":{\"Top\":0.1}}],\"Timing\":{\"StableMs\":5,\"ClearMs\":6}}",
+      "id": "x",
+      "name": "X",
+      "names": [
+        "x game"
+      ],
+      "windowTitles": [],
+      "packs": null,
+      "areas": [
+        {
+          "id": "a",
+          "kind": "help",
+          "region": {
+            "top": 0.1,
+            "bottom": 0.97,
+            "left": 0.14,
+            "right": 0.86
+          }
+        }
+      ],
+      "stableMs": 5,
+      "clearMs": 6,
+      "subtitle": null,
+      "speakerRoles": null
+    },
+    {
+      "json": "{\"id\":\"y\",\"name\":\"Y\",\"detect\":{\"names\":[],\"windowTitles\":[\"y\"],\"packs\":[\"y-1\"]},\"areas\":[],\"timing\":{\"stableMs\":1,\"clearMs\":2},\"subtitle\":{\"auto\":true},\"speakerRoles\":{\"Cop\":\"Polis\"}}",
+      "id": "y",
+      "name": "Y",
+      "names": [],
+      "windowTitles": [
+        "y"
+      ],
+      "packs": [
+        "y-1"
+      ],
+      "areas": [],
+      "stableMs": 1,
+      "clearMs": 2,
+      "subtitle": {
+        "auto": true,
+        "region": null
+      },
+      "speakerRoles": {
+        "Cop": "Polis"
+      }
+    }
+  ],
+  "match": [
+    {
+      "name": "Grand Theft Auto VI",
+      "title": null,
+      "id": "gta6"
+    },
+    {
+      "name": null,
+      "title": "GTA VI - PS5 Remote Play",
+      "id": "gta6"
+    },
+    {
+      "name": "gta vice city",
+      "title": null,
+      "id": null
+    },
+    {
+      "name": null,
+      "title": "GTA 6",
+      "id": "gta6"
+    },
+    {
+      "name": "GTA 60",
+      "title": null,
+      "id": null
+    },
+    {
+      "name": "Grand Theft Auto V",
+      "title": "gta v",
+      "id": null
+    },
+    {
+      "name": null,
+      "title": null,
+      "id": null
+    },
+    {
+      "name": "Play GTA-6 now",
+      "title": null,
+      "id": null
+    },
+    {
+      "name": "İGTA 6",
+      "title": null,
+      "id": null
+    },
+    {
+      "name": "x gta vi",
+      "title": "y",
+      "id": "gta6"
+    },
+    {
+      "name": "gta6",
+      "title": null,
+      "id": null
+    },
+    {
+      "name": "GTA\u00A0VI",
+      "title": null,
+      "id": null
+    }
+  ],
+  "matchPack": [
+    {
+      "pack": "gta-6",
+      "id": "gta6"
+    },
+    {
+      "pack": "GTA-6",
+      "id": "gta6"
+    },
+    {
+      "pack": "gta-5",
+      "id": null
+    },
+    {
+      "pack": "",
+      "id": null
+    }
+  ],
+  "find": [
+    {
+      "key": "gta6",
+      "id": "gta6"
+    },
+    {
+      "key": "GTA6",
+      "id": "gta6"
+    },
+    {
+      "key": "Gta6",
+      "id": "gta6"
+    },
+    {
+      "key": "gta 6",
+      "id": null
+    },
+    {
+      "key": "",
+      "id": null
+    }
+  ],
+  "speakerRole": [
+    {
+      "label": "Cop",
+      "role": "Polis"
+    },
+    {
+      "label": "COP",
+      "role": "POLİS"
+    },
+    {
+      "label": "cop",
+      "role": "Polis"
+    },
+    {
+      "label": " Police Officer ",
+      "role": "Polis memuru"
+    },
+    {
+      "label": "POLICE OFFICER",
+      "role": "POLİS MEMURU"
+    },
+    {
+      "label": "Old Woman",
+      "role": "Yaşlı kadın"
+    },
+    {
+      "label": "OLD WOMAN",
+      "role": "YAŞLI KADIN"
+    },
+    {
+      "label": "In Spanish",
+      "role": "İspanyolca"
+    },
+    {
+      "label": "IN SPANISH",
+      "role": "İSPANYOLCA"
+    },
+    {
+      "label": "Lucia",
+      "role": null
+    },
+    {
+      "label": "SWAT",
+      "role": "ÖZEL TİM"
+    },
+    {
+      "label": "swat",
+      "role": "Özel tim"
+    },
+    {
+      "label": "Swat",
+      "role": "Özel tim"
+    },
+    {
+      "label": "Dispatch",
+      "role": "Telsiz"
+    },
+    {
+      "label": "DISPATCH:",
+      "role": null
+    },
+    {
+      "label": "Kid",
+      "role": "Çocuk"
+    },
+    {
+      "label": "KID",
+      "role": "ÇOCUK"
+    },
+    {
+      "label": "Bystander",
+      "role": "Bir yabancı"
+    },
+    {
+      "label": "BYSTANDER",
+      "role": "BİR YABANCI"
+    },
+    {
+      "label": "Homeless Man",
+      "role": "Evsiz adam"
+    },
+    {
+      "label": "HOMELESS MAN",
+      "role": "EVSİZ ADAM"
+    },
+    {
+      "label": "Clerk",
+      "role": "Tezgâhtar"
+    },
+    {
+      "label": "CLERK",
+      "role": "TEZGÂHTAR"
+    },
+    {
+      "label": "I",
+      "role": null
+    },
+    {
+      "label": "Inmate",
+      "role": "Mahkûm"
+    },
+    {
+      "label": "INMATE",
+      "role": "MAHKÛM"
+    }
+  ],
+  "commands": [
+    {
+      "text": "SET DESTINATION ✕",
+      "command": "Hedef belirle",
+      "commands": [
+        {
+          "turkish": "Hedef belirle",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "SET DESTINATIONX",
+      "command": "Hedef belirle",
+      "commands": []
+    },
+    {
+      "text": "BACK O",
+      "command": "Geri",
+      "commands": [
+        {
+          "turkish": "Geri",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "BACKX",
+      "command": "Geri",
+      "commands": []
+    },
+    {
+      "text": "PAY NOW PAY LATER",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Şimdi öde",
+          "start": 0
+        },
+        {
+          "turkish": "Sonra öde",
+          "start": 8
+        }
+      ]
+    },
+    {
+      "text": "SET DESTINATION X BACK O",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Hedef belirle",
+          "start": 0
+        },
+        {
+          "turkish": "Geri",
+          "start": 18
+        }
+      ]
+    },
+    {
+      "text": "VIEW COMMENTS SEND",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Yorumları gör",
+          "start": 0
+        },
+        {
+          "turkish": "Gönder",
+          "start": 14
+        }
+      ]
+    },
+    {
+      "text": "SEND",
+      "command": "Gönder",
+      "commands": [
+        {
+          "turkish": "Gönder",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "Send",
+      "command": null,
+      "commands": []
+    },
+    {
+      "text": "LEGEND R3",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Açıklama",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "ZOOM IN",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Yakınlaştır",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "OPEN",
+      "command": "Aç",
+      "commands": [
+        {
+          "turkish": "Aç",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "ADD MARKER ADD MARKER",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "İşaret ekle",
+          "start": 0
+        },
+        {
+          "turkish": "İşaret ekle",
+          "start": 11
+        }
+      ]
+    },
+    {
+      "text": "SET WAYPOINT",
+      "command": "Yol noktası koy",
+      "commands": [
+        {
+          "turkish": "Yol noktası koy",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "text": "R2 SELECT",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Seç",
+          "start": 3
+        }
+      ]
+    },
+    {
+      "text": "GET IN GET OUT",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Bin",
+          "start": 0
+        },
+        {
+          "turkish": "İn",
+          "start": 7
+        }
+      ]
+    },
+    {
+      "text": "2D VIEW",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Görüntüle",
+          "start": 3
+        }
+      ]
+    },
+    {
+      "text": "NOTHING HERE",
+      "command": null,
+      "commands": []
+    },
+    {
+      "text": "SELECTED",
+      "command": null,
+      "commands": []
+    },
+    {
+      "text": "BACKS",
+      "command": "Geri",
+      "commands": []
+    },
+    {
+      "text": "TAKE OFF X PUT DOWN",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Çıkar",
+          "start": 0
+        },
+        {
+          "turkish": "Bırak",
+          "start": 11
+        }
+      ]
+    },
+    {
+      "text": "PICK\tUP",
+      "command": null,
+      "commands": [
+        {
+          "turkish": "Al",
+          "start": 0
+        }
+      ]
+    }
+  ],
+  "lookup": [
+    {
+      "words": "SEND",
+      "turkish": "Gönder"
+    },
+    {
+      "words": "send",
+      "turkish": null
+    },
+    {
+      "words": " BACK ",
+      "turkish": "Geri"
+    },
+    {
+      "words": "VIEW COMMENTS",
+      "turkish": "Yorumları gör"
+    },
+    {
+      "words": "LEGEND",
+      "turkish": "Açıklama"
+    },
+    {
+      "words": "SET WAYPOINT",
+      "turkish": "Yol noktası koy"
+    },
+    {
+      "words": "",
+      "turkish": null
+    },
+    {
+      "words": "ZOOM",
+      "turkish": "Yakınlaştır"
+    },
+    {
+      "words": "zoom",
+      "turkish": null
+    }
+  ],
+  "hintsFind": [
+    {
+      "reading": [
+        {
+          "text": "SET DESTINATION ✕",
+          "box": [
+            0.4,
+            0.8,
+            0.9,
+            0.85
+          ]
+        },
+        {
+          "text": "BACK O",
+          "box": [
+            0.6,
+            0.88,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "HEDEF BELİRLE",
+          "box": [
+            0.796,
+            0.8900000000000001,
+            0.966,
+            0.9175
+          ],
+          "above": false,
+          "english": null
+        },
+        {
+          "text": "GERİ",
+          "box": [
+            0.864,
+            0.934,
+            0.966,
+            0.9615
+          ],
+          "above": false,
+          "english": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "PAY NOW X PAY LATER O",
+          "box": [
+            0.3,
+            0.7,
+            0.95,
+            0.75
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "ŞİMDİ ÖDE",
+          "box": [
+            0.762,
+            0.835,
+            0.983,
+            0.8625
+          ],
+          "above": true,
+          "english": null
+        },
+        {
+          "text": "SONRA ÖDE",
+          "box": [
+            0.8672380952380953,
+            0.835,
+            0.983,
+            0.8625
+          ],
+          "above": true,
+          "english": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "BACK O",
+          "box": [
+            0.2,
+            0.7,
+            0.6,
+            0.75
+          ]
+        },
+        {
+          "text": "Back O",
+          "box": [
+            0.5,
+            0.8,
+            0.9,
+            0.85
+          ]
+        },
+        {
+          "text": "BACK",
+          "box": null
+        }
+      ],
+      "hints": []
+    },
+    {
+      "reading": [
+        {
+          "text": "WHERE ARE YOU GOING? X",
+          "box": [
+            0.4,
+            0.5,
+            0.95,
+            0.55
+          ]
+        },
+        {
+          "text": "1 I DON'T KNOW",
+          "box": [
+            0.4,
+            0.6,
+            0.95,
+            0.65
+          ]
+        },
+        {
+          "text": "O BACK",
+          "box": [
+            0.4,
+            0.7,
+            0.95,
+            0.75
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "WHERE ARE YOU GOING?",
+          "box": [
+            0.796,
+            0.7250000000000001,
+            0.983,
+            0.7525000000000001
+          ],
+          "above": false,
+          "english": "WHERE ARE YOU GOING?"
+        },
+        {
+          "text": "1 I DON'T KNOW",
+          "box": [
+            0.796,
+            0.78,
+            0.983,
+            0.8075000000000001
+          ],
+          "above": false,
+          "english": "1 I DON'T KNOW"
+        },
+        {
+          "text": "BACK",
+          "box": [
+            0.796,
+            0.835,
+            0.983,
+            0.8625
+          ],
+          "above": false,
+          "english": "BACK"
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "I DON'T KNOW",
+          "box": [
+            0.4,
+            0.6,
+            0.95,
+            0.65
+          ]
+        },
+        {
+          "text": "O BACK",
+          "box": [
+            0.4,
+            0.7,
+            0.95,
+            0.75
+          ]
+        }
+      ],
+      "hints": []
+    },
+    {
+      "reading": [
+        {
+          "text": "TAKE IT EASY",
+          "box": [
+            0.4,
+            0.6,
+            0.95,
+            0.65
+          ]
+        },
+        {
+          "text": "YOU SURE? X",
+          "box": [
+            0.4,
+            0.5,
+            0.95,
+            0.55
+          ]
+        },
+        {
+          "text": "A B",
+          "box": [
+            0.4,
+            0.4,
+            0.95,
+            0.45
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "YOU SURE?",
+          "box": [
+            0.796,
+            0.7250000000000001,
+            0.983,
+            0.7525000000000001
+          ],
+          "above": false,
+          "english": "YOU SURE?"
+        },
+        {
+          "text": "TAKE IT EASY",
+          "box": [
+            0.796,
+            0.78,
+            0.983,
+            0.8075000000000001
+          ],
+          "above": false,
+          "english": "TAKE IT EASY"
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "VIEW COMMENTS R3 SEND X",
+          "box": [
+            0.1,
+            0.9,
+            0.99,
+            0.95
+          ]
+        },
+        {
+          "text": "SET WAYPOINT",
+          "box": [
+            0.5,
+            0.2,
+            0.9,
+            0.25
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "YOL NOKTASI KOY",
+          "box": [
+            0.8300000000000001,
+            0.56,
+            0.966,
+            0.5875
+          ],
+          "above": false,
+          "english": null
+        },
+        {
+          "text": "YORUMLARI GÖR",
+          "box": [
+            0.6940000000000001,
+            0.9450000000000001,
+            0.9965999999999999,
+            0.9724999999999999
+          ],
+          "above": true,
+          "english": null
+        },
+        {
+          "text": "GÖNDER",
+          "box": [
+            0.9176608695652173,
+            0.9450000000000001,
+            0.9965999999999999,
+            0.9724999999999999
+          ],
+          "above": true,
+          "english": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "PICK UP İ",
+          "box": [
+            0.5,
+            0.3,
+            0.9,
+            0.35
+          ]
+        },
+        {
+          "text": "DRINK",
+          "box": [
+            0.5,
+            0.3,
+            0.9,
+            0.35
+          ]
+        },
+        {
+          "text": "EXIT ✕",
+          "box": [
+            0.5,
+            0.29,
+            0.9,
+            0.34
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "ÇIKIŞ",
+          "box": [
+            0.8300000000000001,
+            0.6095,
+            0.966,
+            0.637
+          ],
+          "above": false,
+          "english": null
+        },
+        {
+          "text": "AL",
+          "box": [
+            0.8300000000000001,
+            0.615,
+            0.966,
+            0.6425000000000001
+          ],
+          "above": false,
+          "english": null
+        },
+        {
+          "text": "İÇ",
+          "box": [
+            0.8300000000000001,
+            0.615,
+            0.966,
+            0.6425000000000001
+          ],
+          "above": false,
+          "english": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Mostly lowercase BACK",
+          "box": [
+            0.5,
+            0.3,
+            0.9,
+            0.35
+          ]
+        },
+        {
+          "text": "ŞİMDİ GERİ",
+          "box": [
+            0.5,
+            0.4,
+            0.9,
+            0.45
+          ]
+        }
+      ],
+      "hints": []
+    },
+    {
+      "reading": [],
+      "hints": []
+    }
+  ],
+  "hintsSame": [
+    {
+      "a": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "b": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.81,
+            0.91,
+            0.91,
+            0.9400000000000001
+          ]
+        }
+      ],
+      "same": true
+    },
+    {
+      "a": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "b": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.8,
+            0.92,
+            0.9,
+            0.9500000000000001
+          ]
+        }
+      ],
+      "same": false
+    },
+    {
+      "a": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "b": [
+        {
+          "text": "SEÇ",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "same": false
+    },
+    {
+      "a": [
+        {
+          "text": "GERİ",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        }
+      ],
+      "b": [],
+      "same": false
+    },
+    {
+      "a": [],
+      "b": [],
+      "same": true
+    },
+    {
+      "a": [
+        {
+          "text": "A",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        },
+        {
+          "text": "B",
+          "box": [
+            0.7,
+            0.8,
+            0.7999999999999999,
+            0.8300000000000001
+          ]
+        }
+      ],
+      "b": [
+        {
+          "text": "A",
+          "box": [
+            0.8,
+            0.9,
+            0.9,
+            0.93
+          ]
+        },
+        {
+          "text": "B",
+          "box": [
+            0.7199,
+            0.8,
+            0.8199,
+            0.8300000000000001
+          ]
+        }
+      ],
+      "same": true
+    }
+  ],
+  "sceneScore": [
+    {
+      "text": "PAWN SHOP",
+      "x": 0.8,
+      "score": 5,
+      "scene": true
+    },
+    {
+      "text": "PAWN SHOP",
+      "x": 0.5,
+      "score": 3,
+      "scene": true
+    },
+    {
+      "text": "ABC 123",
+      "x": 0.5,
+      "score": 5,
+      "scene": true
+    },
+    {
+      "text": "12-XYZ",
+      "x": null,
+      "score": 5,
+      "scene": true
+    },
+    {
+      "text": "Lucia: We go now",
+      "x": 0.9,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "Where are you going tonight",
+      "x": 0.9,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "WHERE ARE YOU GOING TONIGHT",
+      "x": 0.9,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "Open",
+      "x": 0.2,
+      "score": 3,
+      "scene": true
+    },
+    {
+      "text": "Open.",
+      "x": 0.2,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "Vice City Motors",
+      "x": 0.3,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "ABCD 1234X",
+      "x": 0.5,
+      "score": 5,
+      "scene": true
+    },
+    {
+      "text": "abc 123",
+      "x": 0.9,
+      "score": 3,
+      "scene": true
+    },
+    {
+      "text": "Hey",
+      "x": null,
+      "score": 1,
+      "scene": false
+    },
+    {
+      "text": "GO!",
+      "x": 0.5,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "  KEY WEST  ",
+      "x": 0.62,
+      "score": 3,
+      "scene": true
+    },
+    {
+      "text": "KEY WEST",
+      "x": 0.38,
+      "score": 3,
+      "scene": true
+    },
+    {
+      "text": "Jason & Lucia: hi",
+      "x": 0.1,
+      "score": 2,
+      "scene": false
+    },
+    {
+      "text": "ÇARŞI",
+      "x": 0.9,
+      "score": 5,
+      "scene": true
+    },
+    {
+      "text": "DJ:",
+      "x": 0.1,
+      "score": 5,
+      "scene": true
+    }
+  ],
+  "sceneWithout": [
+    {
+      "reading": [
+        {
+          "text": "PAWN SHOP",
+          "box": [
+            0,
+            0,
+            0.2,
+            0.2
+          ]
+        },
+        {
+          "text": "Lucia: Let's go, we're late.",
+          "box": [
+            0.2,
+            0.5,
+            0.8,
+            0.6
+          ]
+        }
+      ],
+      "area": [
+        0.19,
+        0.75,
+        0.83,
+        0.94
+      ],
+      "result": [
+        {
+          "text": "Lucia: Let's go, we're late.",
+          "box": [
+            0.2,
+            0.5,
+            0.8,
+            0.6
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Okay then.",
+          "box": [
+            0.4,
+            0.5,
+            0.6,
+            0.6
+          ]
+        }
+      ],
+      "area": [
+        0.19,
+        0.75,
+        0.83,
+        0.94
+      ],
+      "result": [
+        {
+          "text": "Okay then.",
+          "box": [
+            0.4,
+            0.5,
+            0.6,
+            0.6
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "ABC 123",
+          "box": null
+        },
+        {
+          "text": "I said no",
+          "box": null
+        }
+      ],
+      "area": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "result": [
+        {
+          "text": "I said no",
+          "box": null
+        }
+      ]
+    }
+  ],
+  "directions": [
+    {
+      "text": "Turn left",
+      "result": true
+    },
+    {
+      "text": "In 500 ft keep right",
+      "result": false
+    },
+    {
+      "text": "Make a U-turn",
+      "result": true
+    },
+    {
+      "text": "make a uturn then turn right",
+      "result": false
+    },
+    {
+      "text": "In 0.3 mi turn left then keep right",
+      "result": false
+    },
+    {
+      "text": "Turn left at the bank",
+      "result": false
+    },
+    {
+      "text": "Keep right, then exit left",
+      "result": false
+    },
+    {
+      "text": "In 200 m",
+      "result": true
+    },
+    {
+      "text": "200m",
+      "result": true
+    },
+    {
+      "text": "Exit right onto the highway",
+      "result": false
+    },
+    {
+      "text": "Bear left",
+      "result": true
+    },
+    {
+      "text": "I turn left all the time",
+      "result": false
+    },
+    {
+      "text": "In 2 km, U-turn",
+      "result": false
+    },
+    {
+      "text": "Turn leftover",
+      "result": false
+    },
+    {
+      "text": "TURN LEFT THEN KEEP RIGHT",
+      "result": false
+    },
+    {
+      "text": "TURN LEFT IN 200 FT",
+      "result": true
+    },
+    {
+      "text": "Turn left İn 200 ft",
+      "result": true
+    },
+    {
+      "text": "KEEP RIGHT",
+      "result": true
+    },
+    {
+      "text": "IN 500 FT TURN LEFT",
+      "result": false
+    }
+  ],
+  "cardNoise": [
+    {
+      "text": "12:45",
+      "result": true
+    },
+    {
+      "text": "MESSAGES",
+      "result": true
+    },
+    {
+      "text": "Lucia",
+      "result": false
+    },
+    {
+      "text": "☆",
+      "result": true
+    },
+    {
+      "text": "",
+      "result": true
+    },
+    {
+      "text": "ÇOK İYİ",
+      "result": true
+    },
+    {
+      "text": "on my way",
+      "result": false
+    },
+    {
+      "text": "LOL ok",
+      "result": false
+    }
+  ],
+  "leadingIcon": [
+    {
+      "text": "e Jason",
+      "result": "Jason"
+    },
+    {
+      "text": "@ Lucia",
+      "result": "Lucia"
+    },
+    {
+      "text": "$ 500",
+      "result": "$ 500"
+    },
+    {
+      "text": "e jason",
+      "result": "e jason"
+    },
+    {
+      "text": "ee Jason",
+      "result": "ee Jason"
+    },
+    {
+      "text": "@@ Lucia",
+      "result": "Lucia"
+    },
+    {
+      "text": "Jason",
+      "result": "Jason"
+    },
+    {
+      "text": "a Ölü",
+      "result": "Ölü"
+    },
+    {
+      "text": "@1 Cal",
+      "result": "@1 Cal"
+    },
+    {
+      "text": "- Boss Man",
+      "result": "Boss Man"
+    },
+    {
+      "text": "é Jason",
+      "result": "Jason"
+    }
+  ],
+  "callCard": [
+    {
+      "reading": [
+        {
+          "text": "Lucia",
+          "box": null
+        },
+        {
+          "text": "0:42",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "Calling...",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "Call ended",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "Lucia 10:42",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "A very long name with many letters 0:42",
+          "box": null
+        }
+      ],
+      "result": false
+    },
+    {
+      "reading": [
+        {
+          "text": "1",
+          "box": null
+        },
+        {
+          "text": "2",
+          "box": null
+        },
+        {
+          "text": "3",
+          "box": null
+        }
+      ],
+      "result": false
+    },
+    {
+      "reading": [],
+      "result": false
+    },
+    {
+      "reading": [
+        {
+          "text": "Meet me at 100:42",
+          "box": null
+        }
+      ],
+      "result": false
+    },
+    {
+      "reading": [
+        {
+          "text": "MISSED CALL",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "INCOMING CALL",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "incoming call",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "Incoming Call",
+          "box": null
+        }
+      ],
+      "result": true
+    },
+    {
+      "reading": [
+        {
+          "text": "CALLİNG",
+          "box": null
+        }
+      ],
+      "result": false
+    },
+    {
+      "reading": [
+        {
+          "text": "Call Ended",
+          "box": null
+        }
+      ],
+      "result": true
+    }
+  ],
+  "senderName": [
+    {
+      "text": "Lucia",
+      "result": true
+    },
+    {
+      "text": "Jason & Lucia",
+      "result": true
+    },
+    {
+      "text": "LUCIA",
+      "result": false
+    },
+    {
+      "text": "Lucia.",
+      "result": false
+    },
+    {
+      "text": "Cal Hampton Jr",
+      "result": true
+    },
+    {
+      "text": "Big Mike From Vice City",
+      "result": false
+    },
+    {
+      "text": "L",
+      "result": false
+    },
+    {
+      "text": "Ö",
+      "result": false
+    },
+    {
+      "text": "Ömer",
+      "result": true
+    },
+    {
+      "text": "Boss $",
+      "result": false
+    },
+    {
+      "text": "Mom",
+      "result": true
+    },
+    {
+      "text": "mom",
+      "result": false
+    },
+    {
+      "text": "Dr Hale",
+      "result": true
+    },
+    {
+      "text": "A Really Long Sender Name Here",
+      "result": false
+    },
+    {
+      "text": "  Lucia  ",
+      "result": true
+    },
+    {
+      "text": "Ab",
+      "result": true
+    }
+  ],
+  "tipBlock": [
+    {
+      "reading": [
+        {
+          "text": "HELP",
+          "box": [
+            0.1,
+            0.05,
+            0.3,
+            0.1
+          ]
+        },
+        {
+          "text": "Press the button to open",
+          "box": [
+            0.1,
+            0.2,
+            0.9,
+            0.26
+          ]
+        },
+        {
+          "text": "the map and set a waypoint.",
+          "box": [
+            0.1,
+            0.27,
+            0.9,
+            0.33
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "HELP",
+          "box": [
+            0.1,
+            0.05,
+            0.3,
+            0.1
+          ]
+        },
+        {
+          "text": "Press the button to open",
+          "box": [
+            0.1,
+            0.2,
+            0.9,
+            0.26
+          ]
+        },
+        {
+          "text": "the map and set a waypoint.",
+          "box": [
+            0.1,
+            0.27,
+            0.9,
+            0.33
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Tip",
+          "box": [
+            0.1,
+            0.05,
+            0.3,
+            0.1
+          ]
+        },
+        {
+          "text": "Hold",
+          "box": [
+            0.1,
+            0.2,
+            0.3,
+            0.26
+          ]
+        },
+        {
+          "text": "to sprint faster now",
+          "box": [
+            0.32,
+            0.205,
+            0.9,
+            0.265
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Tip",
+          "box": [
+            0.1,
+            0.05,
+            0.3,
+            0.1
+          ]
+        },
+        {
+          "text": "Hold to sprint faster now",
+          "box": [
+            0.1,
+            0.2,
+            0.9,
+            0.265
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "You can call",
+          "box": null
+        },
+        {
+          "text": "Lucia anytime from the phone",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "You can call",
+          "box": null
+        },
+        {
+          "text": "Lucia anytime from the phone",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "ok",
+          "box": null
+        },
+        {
+          "text": "go",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "Header words here",
+          "box": [
+            0.1,
+            0,
+            0.9,
+            0.06
+          ]
+        },
+        {
+          "text": "Body line one has words",
+          "box": [
+            0.1,
+            0.5,
+            0.9,
+            0.56
+          ]
+        },
+        {
+          "text": "and more words to read",
+          "box": [
+            0.1,
+            0.57,
+            0.9,
+            0.63
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Body line one has words",
+          "box": [
+            0.1,
+            0.5,
+            0.9,
+            0.56
+          ]
+        },
+        {
+          "text": "and more words to read",
+          "box": [
+            0.1,
+            0.57,
+            0.9,
+            0.63
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Short",
+          "box": [
+            0.1,
+            0.1,
+            0.9,
+            0.16
+          ]
+        },
+        {
+          "text": "Tiny",
+          "box": [
+            0.1,
+            0.5,
+            0.9,
+            0.56
+          ]
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "One two three four",
+          "box": [
+            0.1,
+            0.1,
+            0.9,
+            0.16
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "One two three four",
+          "box": [
+            0.1,
+            0.1,
+            0.9,
+            0.16
+          ]
+        }
+      ]
+    }
+  ],
+  "speakerLine": [
+    {
+      "reading": [
+        {
+          "text": "MARKOS",
+          "box": [
+            0.4,
+            0.8,
+            0.6,
+            0.84
+          ]
+        },
+        {
+          "text": "We have no option but to try!",
+          "box": [
+            0.2,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "MARKOS: We have no option but to try!",
+          "box": [
+            0.2,
+            0.8,
+            0.8,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Sojiro",
+          "box": [
+            0.1,
+            0.8,
+            0.2,
+            0.84
+          ]
+        },
+        {
+          "text": "I'll be back.",
+          "box": [
+            0.1,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Sojiro: I'll be back.",
+          "box": [
+            0.1,
+            0.8,
+            0.8,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Sojiro",
+          "box": [
+            0.1,
+            0.8,
+            0.2,
+            0.84
+          ]
+        },
+        {
+          "text": "will be taking care of me.",
+          "box": [
+            0.1,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Sojiro",
+          "box": [
+            0.1,
+            0.8,
+            0.2,
+            0.84
+          ]
+        },
+        {
+          "text": "will be taking care of me.",
+          "box": [
+            0.1,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Yeah",
+          "box": [
+            0.45,
+            0.8,
+            0.55,
+            0.84
+          ]
+        },
+        {
+          "text": "I know.",
+          "box": [
+            0.45,
+            0.85,
+            0.55,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Yeah",
+          "box": [
+            0.45,
+            0.8,
+            0.55,
+            0.84
+          ]
+        },
+        {
+          "text": "I know.",
+          "box": [
+            0.45,
+            0.85,
+            0.55,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Barret.",
+          "box": [
+            0.1,
+            0.8,
+            0.2,
+            0.84
+          ]
+        },
+        {
+          "text": "Get going.",
+          "box": [
+            0.1,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Barret: Get going.",
+          "box": [
+            0.1,
+            0.8,
+            0.8,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "YOUNG ALEXIOS",
+          "box": null
+        },
+        {
+          "text": "Mother!",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "YOUNG ALEXIOS: Mother!",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "MARKOS",
+          "box": null
+        },
+        {
+          "text": "GEAR VISUAL",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "MARKOS",
+          "box": null
+        },
+        {
+          "text": "GEAR VISUAL",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Tifa's Dad",
+          "box": [
+            0.1,
+            0.8,
+            0.2,
+            0.84
+          ]
+        },
+        {
+          "text": "...Tifa?",
+          "box": [
+            0.1,
+            0.85,
+            0.8,
+            0.9
+          ]
+        }
+      ],
+      "result": [
+        {
+          "text": "Tifa's Dad: ...Tifa?",
+          "box": [
+            0.1,
+            0.8,
+            0.8,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "LUCIA.",
+          "box": null
+        },
+        {
+          "text": "Go now",
+          "box": null
+        },
+        {
+          "text": "third line",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "LUCIA: Go now",
+          "box": null
+        },
+        {
+          "text": "third line",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Only one line",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Only one line",
+          "box": null
+        }
+      ]
+    }
+  ],
+  "headings": [
+    {
+      "reading": [
+        {
+          "text": "Engraving Challenges",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "SORT BY: CATEGORY",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "LEVEL 2",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "19m",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "Thank you",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Thank you",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Hold the gate",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Hold the gate",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Gear Visual Customization",
+          "box": null
+        },
+        {
+          "text": "ACHAIA",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "Gear Visual Customization",
+          "box": null
+        },
+        {
+          "text": "I need this.",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Gear Visual Customization",
+          "box": null
+        },
+        {
+          "text": "I need this.",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "The Lord of the Rings",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "Wait, Lucia",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Wait, Lucia",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "One Two Three Four Five Six",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "One Two Three Four Five Six",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "x3",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [
+        {
+          "text": "Hello--",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "Hello--",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "...",
+          "box": null
+        }
+      ],
+      "result": [
+        {
+          "text": "...",
+          "box": null
+        }
+      ]
+    },
+    {
+      "reading": [
+        {
+          "text": "Çarşı Pazar",
+          "box": null
+        }
+      ],
+      "result": []
+    },
+    {
+      "reading": [],
+      "result": []
+    }
+  ],
+  "knownLine": [
+    {
+      "text": "We need to talk about Jason",
+      "pack": [
+        "We need to talk about Jason"
+      ],
+      "action": "translate",
+      "sent": "We need to talk about Jason"
+    },
+    {
+      "text": "We need to talk about Jason",
+      "pack": [],
+      "action": "none",
+      "sent": null
+    },
+    {
+      "text": "Short line",
+      "pack": [
+        "Short line"
+      ],
+      "action": "none",
+      "sent": null
+    },
+    {
+      "text": "We need to talk.",
+      "pack": [],
+      "action": "translate",
+      "sent": "We need to talk."
+    },
+    {
+      "text": "  Exactly twelv  ",
+      "pack": [
+        "  Exactly twelv  "
+      ],
+      "action": "translate",
+      "sent": "Exactly twelv"
+    },
+    {
+      "text": "Exactly 12 c",
+      "pack": [
+        "Exactly 12 c"
+      ],
+      "action": "translate",
+      "sent": "Exactly 12 c"
+    },
+    {
+      "text": "Lucia: Where is the money",
+      "pack": [
+        "Lucia: Where is the money"
+      ],
+      "action": "translate",
+      "sent": "Lucia: Where is the money"
+    },
+    {
+      "text": "Different line here",
+      "pack": [
+        "Something else"
+      ],
+      "action": "none",
+      "sent": null
+    }
+  ],
+  "speakerColor": [
+    {
+      "frame": {
+        "width": 200,
+        "height": 60,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            20,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            26,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            32,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            38,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            44,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            50,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            56,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            62,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            68,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            74,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            80,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            86,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            92,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            98,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            104,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            110,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            116,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            122,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            128,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            134,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            140,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            146,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            152,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            158,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            164,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            170,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ],
+          [
+            176,
+            20,
+            3,
+            20,
+            250,
+            250,
+            250
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "Lucia: Where are you going?",
+      "color": "rgb(255, 120, 200)"
+    },
+    {
+      "frame": {
+        "width": 200,
+        "height": 60,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            20,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            26,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            32,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            38,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            44,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            50,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            56,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            62,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            68,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            74,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            80,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            86,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            92,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            98,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            104,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            110,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            116,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            122,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            128,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            134,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            140,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            146,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            152,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            158,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            164,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            170,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ],
+          [
+            176,
+            20,
+            3,
+            20,
+            240,
+            240,
+            240
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "Jason: Hey.",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 200,
+        "height": 60,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            20,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            26,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            32,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            38,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            44,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            50,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            56,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            62,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            68,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            74,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            80,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            86,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            92,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            98,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            104,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            110,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            116,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            122,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            128,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            134,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            140,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            146,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            152,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            158,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            164,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            170,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            176,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "No colon here",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 200,
+        "height": 60,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            20,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            26,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            32,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            38,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            44,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            50,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            56,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            62,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            68,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            74,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            80,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            86,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            92,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            98,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            104,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            110,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            116,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            122,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            128,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            134,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            140,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            146,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            152,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            158,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            164,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            170,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ],
+          [
+            176,
+            20,
+            3,
+            20,
+            255,
+            120,
+            200
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "A: b",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 200,
+        "height": 60,
+        "background": [
+          255,
+          120,
+          200
+        ],
+        "rects": []
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "Lucia: Hi there",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 160,
+        "height": 50,
+        "background": [
+          10,
+          10,
+          30
+        ],
+        "rects": [
+          [
+            0,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            5,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            10,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            15,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            20,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            25,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            30,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            35,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            40,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            45,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            50,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            55,
+            10,
+            2,
+            35,
+            80,
+            180,
+            255
+          ],
+          [
+            60,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            66,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            72,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            78,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            84,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            90,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            96,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            102,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            108,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            114,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            120,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            126,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            132,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            138,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            144,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            150,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ],
+          [
+            156,
+            10,
+            3,
+            35,
+            255,
+            255,
+            255
+          ]
+        ]
+      },
+      "line": [
+        -0.05,
+        0.1,
+        1.1,
+        0.95
+      ],
+      "text": "Cal: Yeah yeah",
+      "color": "rgb(80, 180, 255)"
+    },
+    {
+      "frame": {
+        "width": 100,
+        "height": 20,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            0,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            12,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            18,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            24,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            30,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            36,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            42,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            48,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            54,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            60,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            66,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            72,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            78,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            84,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            90,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ],
+          [
+            96,
+            0,
+            3,
+            20,
+            255,
+            0,
+            0
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.1,
+        0.15,
+        0.9
+      ],
+      "text": "Ab: cd",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 300,
+        "height": 60,
+        "background": [
+          0,
+          0,
+          0
+        ],
+        "rects": [
+          [
+            30,
+            20,
+            2,
+            20,
+            255,
+            0,
+            0
+          ]
+        ]
+      },
+      "line": [
+        0.1,
+        0.3,
+        0.9,
+        0.7
+      ],
+      "text": "Lucia: Hi there friend",
+      "color": null
+    },
+    {
+      "frame": {
+        "width": 120,
+        "height": 80,
+        "background": [
+          5,
+          5,
+          5
+        ],
+        "rects": [
+          [
+            10,
+            20,
+            100,
+            2,
+            30,
+            220,
+            90
+          ],
+          [
+            10,
+            26,
+            100,
+            2,
+            40,
+            210,
+            100
+          ],
+          [
+            10,
+            32,
+            100,
+            2,
+            35,
+            215,
+            95
+          ]
+        ]
+      },
+      "line": [
+        0,
+        0.2,
+        1,
+        0.5
+      ],
+      "text": "Mike: ok",
+      "color": "rgb(35, 215, 95)"
+    }
+  ],
+  "speakerColorSimilar": [
+    {
+      "a": "rgb(255, 120, 200)",
+      "b": "rgb(230, 150, 180)",
+      "similar": true
+    },
+    {
+      "a": "rgb(255, 120, 200)",
+      "b": "rgb(200, 120, 200)",
+      "similar": false
+    },
+    {
+      "a": "rgb(0, 0, 0)",
+      "b": "rgb(40, 40, 40)",
+      "similar": true
+    },
+    {
+      "a": "rgb(0, 0, 0)",
+      "b": "rgb(41, 0, 0)",
+      "similar": false
+    },
+    {
+      "a": "rgb(1,2,3)",
+      "b": "rgb( 1 , 2 , 3 )",
+      "similar": true
+    },
+    {
+      "a": "rgb(1, 2)",
+      "b": "rgb(1, 2)",
+      "similar": false
+    }
+  ]
+}

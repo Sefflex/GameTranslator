@@ -41,7 +41,8 @@ public static class OcrConfusions
         ("Ili", "m"), ("lli", "m"),
     ];
 
-    public static string Repair(string line, Func<string, bool>? isWord)
+    /// <param name="fromTurkishLetters">Oyun dili İngilizce: Türkçe harfli parçalar İngilizceye çevrilir (Türkçe okuyucunun bozduğu sözcükler).</param>
+    public static string Repair(string line, Func<string, bool>? isWord, bool fromTurkishLetters = false)
     {
         if (isWord is null || line.Length == 0) return line;
         line = SpaceAfterPunctuation(line);
@@ -69,6 +70,23 @@ public static class OcrConfusions
                 tokens[index] = "I";
                 changed = true;
                 continue;
+            }
+            // Windows'ta İngilizce okuma paketi yoksa Türkçe okuyucuya düşülüyor; o da İngilizce sözcüğü Türkçe harflerle
+            // bozuyor ("thİnk", "hinı", "guyş", "flyinç", "downı"). Türkçe harfli parça İngilizce sözcüğe çevrilir.
+            if (fromTurkishLetters && (token.AsSpan(start, end - start).IndexOfAny(TurkishLetters) >= 0 || (end < token.Length && token[end] == 'ı')))
+            {
+                var nextLower = index + 1 < tokens.Length && tokens[index + 1].Length > 0 && char.IsLower(tokens[index + 1][0]);
+                var repaired = FromTurkishLetters(token, isWord, nextLower);
+                if (repaired != token)
+                {
+                    tokens[index] = repaired;
+                    changed = true;
+                    token = repaired;
+                    start = 0;
+                    end = token.Length;
+                    while (start < end && !char.IsLetterOrDigit(token[start])) start++;
+                    while (end > start && !char.IsLetterOrDigit(token[end - 1])) end--;
+                }
             }
             if (end - start < 2) continue;
             var core = token[start..end];
@@ -99,6 +117,69 @@ public static class OcrConfusions
             changed = true;
         }
         return changed ? string.Join(' ', tokens) : line;
+    }
+
+    /// <summary>İngilizcede bulunmayan, Türkçe okuyucunun ürettiği harfler.</summary>
+    private static readonly System.Buffers.SearchValues<char> TurkishLetters = System.Buffers.SearchValues.Create("İıŞşĞğÇçÖöÜü");
+
+    /// <summary>Türkçe harfin İngilizce karşılıkları (Türkçe okuyucunun karıştırdıkları; ilk seçenek en olası).</summary>
+    private static readonly Dictionary<char, string[]> TurkishOptions = new()
+    {
+        ['İ'] = ["I"], ['ı'] = ["i", "l"], ['Ş'] = ["S"], ['ş'] = ["s"], ['Ğ'] = ["G"], ['ğ'] = ["g"],
+        ['Ç'] = ["C", "G"], ['ç'] = ["c", "g"], ['Ö'] = ["O"], ['ö'] = ["o"], ['Ü'] = ["U"], ['ü'] = ["u"],
+    };
+
+    /// <summary>
+    /// Türkçe harfli parça (noktalamasıyla birlikte) İngilizceye: önce harf seçenekleri ve "nı"/"rı" → "m" ile gerçek
+    /// sözcük aranır ("hinı" → "him", "flyinç" → "flying", "thİnk" → "think"); sondaki "ı" sözcükten sonraysa okunmamış
+    /// virgüldür ("downı" → "down,"). Gerçek sözcük çıkmazsa harfler ilk seçenekle düzleştirilir ("Vercettı" → "Vercetti").
+    /// </summary>
+    private static string FromTurkishLetters(string token, Func<string, bool> isWord, bool nextLower)
+    {
+        var start = 0;
+        var end = token.Length;
+        while (start < end && !char.IsLetterOrDigit(token[start])) start++;
+        while (end > start && !char.IsLetterOrDigit(token[end - 1]) && token[end - 1] != 'ı' && token[end - 1] != 'İ') end--;
+        var core = token[start..end];
+        var tail = token[end..];
+        bool Word(string w) => w.Length > 0 && (isWord(w) || isWord(w.ToLowerInvariant()));
+
+        // Sondaki "nı" / "rı" çoğunlukla "m"dir ("thenı" → "them", "hinı" → "him", "Sanı" → "Sam"); "m"li hâli sözcük
+        // değilken "n" ile biten sözcük çıkıyorsa okunmamış virgüldür ("lionı" → "lion,").
+        if (core.Length >= 3 && core[^1] == 'ı' && core[^2] is 'n' or 'r' && core.AsSpan(0, core.Length - 2).IndexOfAny(TurkishLetters) < 0)
+        {
+            var withM = core[..^2] + "m";
+            return token[..start] + (!Word(withM) && Word(core[..^1]) ? core[..^1] + "," : withM) + tail;
+        }
+        // Sondaki "ı": "downı helps" → "down, helps"; "brothersı Okay" → "brothers, Okay"
+        if (core.Length >= 3 && core[^1] == 'ı' && core.AsSpan(0, core.Length - 1).IndexOfAny(TurkishLetters) < 0 && Word(core[..^1]) && !Word(Plain(core)))
+            return token[..start] + core[..^1] + "," + tail;
+
+        var candidates = new List<string>();
+        void Expand(string done, int at)
+        {
+            if (candidates.Count >= 64) return;
+            if (at >= core.Length) { candidates.Add(done); return; }
+            var c = core[at];
+            // "nı" / "rı" → "m" (Türkçe okuyucu "m"yi böyle bölüyor: "thenı", "Sanı", "hinı")
+            if (c is 'n' or 'r' && at + 1 < core.Length && core[at + 1] == 'ı') Expand(done + "m", at + 2);
+            // Sözcük ortasındaki "İ" küçük "i"dir ("thİnk" → "think"); başta büyük "I" ("İt" → "It")
+            if (c == 'İ' && at > 0) { Expand(done + "i", at + 1); Expand(done + "I", at + 1); }
+            else if (TurkishOptions.TryGetValue(c, out var options))
+                foreach (var option in options) Expand(done + option, at + 1);
+            else Expand(done + c, at + 1);
+        }
+        Expand("", 0);
+        var found = candidates.FirstOrDefault(Word);
+        return token[..start] + (found ?? Plain(core)) + tail;
+    }
+
+    private static string Plain(string text)
+    {
+        var builder = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+            builder.Append(text[i] == 'İ' && i > 0 ? "i" : TurkishOptions.TryGetValue(text[i], out var options) ? options[0] : text[i].ToString());
+        return builder.ToString();
     }
 
     /// <summary>

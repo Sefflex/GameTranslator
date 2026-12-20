@@ -14,6 +14,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Arayüz dili ilk pencereden önce uygulanır (ayar: otomatik / Türkçe / English)
+        try { Localizer.Use(new GameTranslator.App.Services.FileSettingsStore().Load().UiLanguage); }
+        catch (Exception) { /* ayar okunamazsa sistem diliyle açılır */ }
         // İndirilen dosyalardaki Windows Smart App Control (0xc0e90002) ve Zone.Identifier engellerini otomatik kaldır
         StartupGuard.UnblockFiles(AppContext.BaseDirectory);
 
@@ -61,12 +64,14 @@ public partial class App : Application
     /// </summary>
     static void UseSpelling()
     {
-        if (WindowsSpelling.Create("en") is not { } spelling) return;
-        var misspelling = new Misspelling(spelling.IsWord);
+        // Windows'un İngilizce yazım denetimi yoksa uygulamanın kendi İngilizce sözcük listesi kullanılır
+        var isWord = WindowsSpelling.Create("en") is { } spelling ? spelling.IsWord : WindowsSpelling.EnglishListCheck();
+        if (isWord is null) return;
+        var misspelling = new Misspelling(isWord);
         SubtitlePipeline.ExtraMisreadCheck = misspelling.LooksMisread;
         SubtitlePipeline.ExtraReadingScore = misspelling.Score;
         SubtitlePipeline.ExtraGarbageCheck = misspelling.IsGarbage;
-        SubtitlePipeline.ExtraWordCheck = spelling.IsWord;
+        SubtitlePipeline.ExtraWordCheck = isWord;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -87,12 +92,18 @@ public partial class App : Application
         {
             // Samsung'un sertifika için giriş sayfası varsayılan tarayıcıda açılır.
             OpenInBrowser = url => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }),
+            // Altyazı fontu: kullanıcının kurduğu font dosyası TV'ye, OBS'e ve ikinci ekrana verilir
+            FontFinder = Services.InstalledFonts.File,
         };
         var window = new ShellWindow(controller);
         MainWindow = window;
         window.Show();
         // Güçlü okuyucunun modelleri kurulumda yok; ilk açılışta arka planda iner.
         LiveServices.DownloadReaderModelsInBackground();
-        LiveServices.RefreshPacksInBackground();
+        // Paketler çeviri dilinindir (Türkçe, Arapça): dil değişince o dilin paketlerine bakılır.
+        if (controller.PackLanguage is { } packLanguage) GameTranslator.Translation.CommunityPatchManager.Shared.SetPackLanguage(packLanguage);
+        GameTranslator.Translation.CommunityPatchManager.Shared.PackLanguageChanged += () => _ = Task.Run(Services.PackUpdates.CheckAsync);
+        // Yeni ya da güncellenen oyun paketi var mı: varsa ana ekranda sorulur, sormadan inmez
+        _ = Task.Run(Services.PackUpdates.CheckAsync);
     }
 }

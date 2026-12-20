@@ -47,6 +47,11 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// Okunan alandaki satırlardan altyazı olanları seçen süzgeç (okuma, alanın karedeki yeri); null ise hepsi kalır.
     /// </summary>
     public Func<Reading, TextBox, Reading>? LineFilter { get; set; }
+    /// <summary>
+    /// Yedek okuyucu (null: yok). Verilirse ana okuyucu hep hızlı okur; derin okuma gereken karede ana okuyucu yazı
+    /// bulamazsa kare bununla arka planda derin okunur (<see cref="ReadDeeper"/>).
+    /// </summary>
+    public ITextReader? SpareReader { get; set; }
     /// <summary>Okuma çevrilemeyecek kadar bozuk mu (uygulama yazım denetimiyle verir); null ise hiçbir okuma atılmaz.</summary>
     public Func<string, bool>? IsGarbage { get; set; }
     public int CleanWait { get; set; } = CleanWaitMs;
@@ -99,6 +104,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     private int? lineOnScreen;
     /// <summary>Son çevrilen satırlar (kaynak → çeviri; zaten hedef dildeyse null). Geri gelen satır bunlardan yeniden gösterilir.</summary>
     private readonly List<(int Number, string Source, string? Translation)> pairs = [];
+    /// <summary>Son paketten gösterilen satırlar (numara, kaynak, çeviri, an); bozuk yeniden okumaları tanımak için.</summary>
+    private readonly List<(int Number, string Source, string Translation, long At)> recentPacked = [];
+    /// <summary>Paketten gösterilen satırın bozuk yeniden okuması bu süre içinde motora gitmez (<see cref="PackedReread"/>).</summary>
+    internal const long PackedRereadMs = 6000;
     /// <summary>Son çevrilen satırların ne zaman çevrildiği (adsız yinelemeleri tanımak için).</summary>
     private readonly Dictionary<string, long> shownAt = [];
     /// <summary>Okuma durdurulunca artar; önceki oturumdan dönen çeviriler gösterilmez.</summary>
@@ -114,6 +123,14 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     private int? lastReadMs;
     /// <summary>Son işlenen karenin okuma bilgisi; o karede doğrulanan satırın isteğine eklenir (ölçümler için).</summary>
     private ReadInfo? currentRead;
+    /// <summary>Alınan karelerin sayacı (her kare sıra numarası alır).</summary>
+    private long framesTaken;
+    /// <summary>Yazı okunan en son karenin numarası; geç gelen derin okuma bundan eskiyse atılır.</summary>
+    private long lastTextFrame;
+    /// <summary>1: yedek okuyucu derin okuma yapıyor.</summary>
+    private int spareBusy;
+    /// <summary>Okumalar hattan sırayla geçsin (hızlı okuma ve arka plandaki derin okuma).</summary>
+    private readonly object digestGate = new();
 
     private static long DefaultClock() => Environment.TickCount64;
 
@@ -214,6 +231,15 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// motor hiç çağrılmaz ve çeviri beklemeden gösterilir. Uygulama paketler açıkken verir.
     /// </summary>
     public Func<string, PackMatch?>? PackLookup { get; set; }
+    /// <summary>
+    /// Satır oyunun paketinde var mı (dengeleyiciye verilir: <see cref="SubtitleStabilizer.Known"/>). Paketteki satır
+    /// ilk karede gönderilir.
+    /// </summary>
+    public Func<string, bool>? KnownLine
+    {
+        get => stabilizer.Known;
+        set => stabilizer.Known = value;
+    }
     /// <summary>Hiçbir pakette bulunmayan kararlı satır (ortak havuz için).</summary>
     public event Action<string>? PackMissed;
     /// <summary>Son gösterilen çevirinin nereden geldiği: "paket" ya da "motor" (günlük ve sayım için).</summary>
@@ -241,9 +267,11 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var captured = capturedAt ?? now();
         // Okuma sürerken hat sıfırlandıysa (çeviri durdu, hat yeniden kuruldu) bu karenin sonucu yeni oturuma karışmaz.
         int startedSession;
+        long number;
         lock (gate)
         {
             startedSession = session;
+            number = ++framesTaken;
             if (!sawFrame)
             {
                 sawFrame = true;
@@ -251,6 +279,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             }
         }
         // Yazı tanıma uzun sürebilir; çağıranı (arayüzü) bekletmemek için iş parçacığı havuzunda yapılır.
+        var spare = SpareReader;
         var (raw, ocrMs, signature) = await Task.Run(() =>
         {
             byte[]? signature = null;
@@ -265,7 +294,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                     if (plan.Reuse) return (lastReading, lastReadMs, signature);
                 }
                 var readStarted = now();
-                var read = reader.ReadLines(area, plan.Deep);
+                // Yedek okuyucu varsa derin okumayı o yapar (aşağıda); hızlı okuma beklemez.
+                var read = reader.ReadLines(area, plan.Deep && spare is null);
                 var readMs = (int)Math.Clamp(now() - readStarted, 0, int.MaxValue);
                 lock (gate)
                 {
@@ -273,16 +303,71 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                     lastReading = read;
                     lastReadMs = readMs;
                 }
+                if (spare is not null && plan.Deep && read.Lines.Count == 0)
+                    ReadDeeper(spare, frame, area, region, signature, captured, startedSession, number);
                 return (read, (int?)readMs, signature);
             }
             catch { return (Reading.Empty, (int?)null, signature); }
         });
+        Digest(frame, region, raw, ocrMs, signature, captured, startedSession, number, deeper: false);
+    }
+
+    /// <summary>
+    /// Hızlı okuyucunun boş okuduğu kare yedek okuyucuyla arka planda derin okunur (aynı anda en çok bir derin okuma);
+    /// bulduğu yazı hattan normal okuma gibi geçer. Okumayı bekletmez: sonraki kareler bu sürede okunmaya devam eder.
+    /// </summary>
+    private void ReadDeeper(ITextReader spare, Frame frame, Frame area, CropRegion region, byte[]? signature, long captured, int startedSession,
+        long number)
+    {
+        if (Interlocked.CompareExchange(ref spareBusy, 1, 0) != 0) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var started = now();
+                var deep = spare.ReadLines(area, true);
+                if (deep.Lines.Count != 0)
+                {
+                    var readMs = (int)Math.Clamp(now() - started, 0, int.MaxValue);
+                    Digest(frame, region, deep, readMs, signature, captured, startedSession, number, deeper: true);
+                }
+            }
+            catch
+            {
+                // Yedek okuyucu çalışamazsa hızlı okuma kalır.
+            }
+            finally
+            {
+                Volatile.Write(ref spareBusy, 0);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Okumayı hattan geçirir. Hızlı ve derin okumalar farklı iş parçacıklarından gelebilir; sırayla işlenir. Olaylar
+    /// kilidin dışında çağrılır.
+    /// </summary>
+    private void Digest(Frame frame, CropRegion region, Reading raw, int? ocrMs, byte[]? signature, long captured, int startedSession, long number,
+        bool deeper)
+    {
+        Action? flushed, after;
+        lock (digestGate) (flushed, after) = Interpret(frame, region, raw, ocrMs, signature, captured, startedSession, number, deeper);
+        flushed?.Invoke();
+        after?.Invoke();
+    }
+
+    /// <param name="number">Karenin sıra numarası; derin okuma, kendi karesinden sonraki bir karede yazı okunduysa atılır.</param>
+    /// <param name="deeper">Okuma yedek okuyucunun derin okumasıdır (<see cref="ReadDeeper"/>).</param>
+    /// <returns>Önce bırakılan bekleyen satırın, sonra yeni satırın işi (kilidin dışında çağrılır).</returns>
+    private (Action? Flushed, Action? After) Interpret(Frame frame, CropRegion region, Reading raw, int? ocrMs, byte[]? signature, long captured,
+        int startedSession, long number, bool deeper)
+    {
         lock (gate)
         {
             if (session != startedSession)
             {
-                Write("eski okuma bitti, hat sıfırlanmıştı; atıldı");
-                return;
+                Write(deeper ? "eski derin okuma bitti, hat sıfırlanmıştı; atıldı" : "eski okuma bitti, hat sıfırlanmıştı; atıldı");
+                return default;
             }
         }
         // Kumanda ipuçları ("R2 Swing") altyazı değildir; çevrilmez, yeri de altyazının yerine katılmaz.
@@ -292,7 +377,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var cleaned = raw.WithoutButtonPrompts().WithoutOcrNoise();
         // Karışan harfler ("nol" → "not", "Io" → "to") sözcük denetimi varsa onarılır.
         if (ExtraWordCheck is { } wordCheck)
-            cleaned = new Reading(cleaned.Lines.Select(line => line with { Text = OcrConfusions.Repair(line.Text, wordCheck) }));
+            cleaned = new Reading(cleaned.Lines.Select(line => line with { Text = OcrConfusions.Repair(line.Text, wordCheck, EnglishSource) }));
         // Uygulama altyazı satırlarını kendisi seçebilir (otomatik algılama): okunan alan geniştir, satırlar süzülür.
         if (LineFilter is { } filter) cleaned = filter(cleaned, area);
         var reading = cleaned.SubtitleBlock(area);
@@ -308,6 +393,19 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         Action? flushed = null;
         lock (gate)
         {
+            var hasText = reading.Text.Trim().Length >= 3;
+            if (deeper)
+            {
+                // Derin okuma geç gelir: sonraki bir karede yazı okunduysa eskimiştir.
+                if (!hasText || lastTextFrame > number) return default;
+                if (TextMatch.Normalize(raw.Text) != TextMatch.Normalize(lastReading.Text))
+                    Write($"derin okuma ({ocrMs} ms, yedek okuyucu): {SubtitleLog.Excerpt(reading.Text)}");
+                // Kare değişmezse yeniden okunmaz; derin okuma kullanılır.
+                schedule.Record(raw.Text);
+                lastReading = raw;
+                lastReadMs = ocrMs;
+            }
+            if (hasText) lastTextFrame = Math.Max(lastTextFrame, number);
             if (!sawText && reading.Text.Trim().Length > 0)
             {
                 sawText = true;
@@ -315,7 +413,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             }
             currentRead = new ReadInfo(captured, ocrMs, reading.Confidence);
             // Bölge izi ve satırın yeri: okuma boş dönse de satırın yeri değişmediyse satır silinmez (parlak zemin).
-            var action = stabilizer.Feed(reading.Text, signature, reading.Box);
+            // Kesin olmayan okuma (iki okuma birbirini tutmadı) daha çok kare doğrulanır.
+            var action = stabilizer.Feed(reading.Text, signature, reading.Box, raw.Unsure);
             // Ekranda duran kötü yeniden okuma her karede not edilir; günlüğe bir kez yazılır.
             if (stabilizer.Note is { } note && note != lastNote)
             {
@@ -326,7 +425,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             }
             var box = reading.Box?.PlacedIn(area).CenteredOnScreen();
             // Satır henüz doğrulanmadı: çevirisi şimdiden başlasın, doğrulanınca beklemeden gösterilsin.
-            if (action.Kind == StabilizerKind.None && translator.Prefetches && reading.Text.Trim() is { Length: >= 6 } early && early != lastPrefetched)
+            if (action.Kind == StabilizerKind.None && translator.Prefetches && reading.Text.Trim() is { Length: >= 6 } early && early != lastPrefetched
+                && !(SkipsTurkish && TurkishText.IsSure(early)))
             {
                 lastPrefetched = early;
                 translator.Prefetch(early);
@@ -343,6 +443,21 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                         // Pakette bulundu: bekleyen (bozuk/yarım) okuma çevrilmez, bu okuma her zamanki yoldan gider.
                         held = null;
                         Write($"bekleyen atıldı: {SubtitleLog.Excerpt(waiting.Source)} yerine paketteki satır geldi");
+                    }
+                    else if (TextMatch.AddsMeaning(source, waiting.Source)
+                        && TextMatch.IsSimilar(TextMatch.Normalize(source), TextMatch.Normalize(waiting.Source)))
+                    {
+                        // Olumsuzluk/sayı düzeltmesi eşit puanla da bekleyenin yerini alır; yanlış ilk okuma çevrilmez.
+                        // Bekleme süresi yeniden başlamaz, bağımsız eksik satırlar korunur.
+                        var merged = KeepMissingLines(source, waiting.Source);
+                        held = (merged, box ?? waiting.Box, waiting.Since, wait, ReadingScore(merged), waiting.Read);
+                        action = StabilizerAction.None;
+                        LineLeft();
+                        if (now() - waiting.Since >= wait)
+                        {
+                            held = null;
+                            after = Enqueue(merged, box ?? waiting.Box, waiting.Read);
+                        }
                     }
                     else if ((IsRereadOf(source, waiting.Source) || IsRereadOf(waiting.Source, source)) && now() - waiting.Since < wait)
                     {
@@ -430,9 +545,28 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                     break;
             }
         }
-        // Olaylar kilidin dışında çağrılır.
-        flushed?.Invoke();
-        after?.Invoke();
+        return (flushed, after);
+    }
+
+    /// <summary>Satırın süreleri günlüğe: kare alınınca başlayan toplam gecikme ve içindeki okuma ve çeviri payı.</summary>
+    private static string Timing(LineMetrics metrics) =>
+        $"süre: okuma {metrics.OcrMs?.ToString() ?? "-"} ms, çeviri {metrics.TranslationMs?.ToString() ?? "-"} ms, toplam {metrics.TotalMs} ms";
+
+    private void NoteHeldReading(string reading)
+    {
+        if (heldReadings.Count < 8 && !heldReadings.Contains(reading)) heldReadings.Add(reading);
+    }
+
+    /// <summary>
+    /// Bekleyen satırın çevrilecek hâli: bekleme süresince gelen okumalar sözcük sözcük birleştirilir
+    /// (<see cref="ReadingConsensus"/>); birleşen okuma günlüğe yazılır.
+    /// </summary>
+    private string Settle(string source)
+    {
+        var merged = ReadingConsensus.Merge(source, heldReadings, ExtraWordCheck);
+        heldReadings.Clear();
+        if (merged != source) Write($"birleşik okuma: {SubtitleLog.Excerpt(source)} → {SubtitleLog.Excerpt(merged)}");
+        return merged;
     }
 
     /// <summary>Satırın süreleri günlüğe: kare alınınca başlayan toplam gecikme ve içindeki okuma ve çeviri payı.</summary>
@@ -564,8 +698,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// </summary>
     private string KeepMissingLines(string better, string older)
     {
+        var correctedLines = better.Split('\n');
         var extra = older.Split('\n').Select(line => line.Trim())
             .Where(line => line.Length > 0 && !LooksMisread(line) && !Covered(line, better))
+            // Sayısı düzeltilen satır eksik değildir; eski sayıyla ikinci kez alta eklenmemeli.
+            .Where(line => !correctedLines.Any(corrected => TextMatch.AddsMeaning(corrected, line)
+                && TextMatch.IsSimilar(TextMatch.Normalize(corrected), TextMatch.Normalize(line))))
             .ToList();
         return extra.Count == 0 ? better : better.TrimEnd() + "\n" + string.Join('\n', extra);
     }
@@ -599,6 +737,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// </summary>
     private bool IsRereadOf(string newer, string older)
     {
+        // Eskide olmayan olumsuzluk ya da sayı taşıyan okuma ("at 5." / "at 6.") yeniden okuma değil, düzeltmedir.
+        if (TextMatch.AddsMeaning(newer, older)) return false;
         // Harf harf çok benzeyen, aynı sayıda sözcüklü okuma aynı satırın gürültülü hâlidir ("Yeah? Damme" /
         // "Yeäh? Damn." / "Yeah? Damn."): sözlük büyük harfli bozuk sözcüğü özel ad sanabiliyor.
         var normNewer = TextMatch.Normalize(newer);
@@ -612,7 +752,14 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             var differing = Enumerable.Range(0, x.Length).Where(i => x[i] != y[i]).ToList();
             if (differing.Count >= 1 && differing.Count * 2 <= x.Length && differing.All(i => LooksMisread(x[i]))) return true;
         }
-        if (LooksMisread(newer) || LooksMisread(older)) return Related(newer, older);
+        if (LooksMisread(newer) || LooksMisread(older))
+        {
+            // Düzgün okunan satırda eskisinde hiç olmayan birkaç gerçek sözcük varsa yeni satırdır: kesik okunan
+            // "t sweet heart, I got a little business to taki" ardından gelen "I got a little job for you pal." ortak
+            // "I got a little" yüzünden yeniden okuma sayılıp hiç çevrilmiyordu (GTA III).
+            if (!LooksMisread(newer) && x.Except(y).Count(word => word.Count(char.IsLetter) >= 2 && !LooksMisread(word)) >= 2) return false;
+            return Related(newer, older);
+        }
         if (x.Length == 0 || x.Length > y.Length) return false;
         // Aradan sözcük düşmüş okuma ("Go to Bluffs." / "Go to Pacific Bluffs."): sözcükler aynı sırada ama bitişik değil.
         if (x.Length >= 2 && x.Length < y.Length && IsGappedSubsequence(x, y)) return true;
@@ -630,6 +777,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// <see cref="DefaultHoldWithoutPacks"/>; Windows uygulaması yazım denetimi varken açar.
     /// </summary>
     public bool HoldWithoutPacks { get; set; } = DefaultHoldWithoutPacks;
+
+    /// <summary>Oyun dili İngilizce: Türkçe okuyucunun Türkçe harflerle bozduğu sözcükler onarılır ("thİnk" → "think").</summary>
+    public bool EnglishSource { get; set; }
+
+    /// <summary>Hedef dil Türkçe: yüksek güvenle Türkçe olan satır (<see cref="TurkishText.IsSure"/>) çevirmene gönderilmez.</summary>
+    public bool SkipsTurkish { get; set; }
     public static bool DefaultHoldWithoutPacks { get; set; }
 
     /// <summary>
@@ -675,6 +828,21 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         lineOnScreen = request.Number;
         lastSent = (source, ReadingScore(source), now());
         if (PackLookup?.Invoke(source) is { } packed) return ShowPacked(request, packed);
+        if (SkipsTurkish && TurkishText.IsSure(source))
+        {
+            Remember(request.Number, source, null);
+            Write(request, $"{SubtitleLog.Excerpt(source)} → zaten Türkçe, çevrilmedi");
+            return null;
+        }
+        // Az önce paketten gösterilen satırın bozuk okuması pakette bulunmaz; çevrilseydi doğru Türkçenin yerine yanlışı
+        // geçerdi. Ekrandaki satır o satır sayılır.
+        if (PackedReread(source) is { } shown)
+        {
+            Write(request, $"{SubtitleLog.Excerpt(source)} → paketten gösterilen #{shown.Number}'in bozuk okuması, motora gitmedi");
+            lineOnScreen = shown.Number;
+            lastSent = (shown.Source, ReadingScore(shown.Source), now());
+            return null;
+        }
         var missed = PackMissed;
         if (inFlight is not { } current)
         {
@@ -686,9 +854,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         {
             Write(request, $"{SubtitleLog.Excerpt(source)} → sırada (çeviri sürüyor: #{current.Number})");
             // Aynı cümlenin eski okuması sırada bekliyorsa çıkar; sıra dolduysa en eski bekleyen atlanır.
-            foreach (var old in waiting.Where(w => TextMatch.IsRevision(source, w.Source)))
+            foreach (var old in waiting.Where(w => ReplacesQueued(source, w.Source)))
                 Write(old, $"atıldı: yerine düzelmiş okuması geldi (#{request.Number})");
-            waiting.RemoveAll(w => TextMatch.IsRevision(source, w.Source));
+            waiting.RemoveAll(w => ReplacesQueued(source, w.Source));
             waiting.Add(request);
             if (waiting.Count > MaxWaiting)
             {
@@ -706,6 +874,13 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         }
         return missed is null ? null : () => missed(source);
     }
+
+    /// <summary>
+    /// Sıradaki okumanın yerine geçer mi: benzerlik simetrik, ama kısalan okuma daha tam olanı silemez. CouchSubs'tan
+    /// (#254): kısa OCR okuması sırada bekleyen tam repliği "düzelmiş okuması geldi" diye atıyordu.
+    /// </summary>
+    private static bool ReplacesQueued(string source, string previous) =>
+        TextMatch.IsRevision(source, previous) && !TextMatch.IsGrowth(previous, source);
 
     /// <summary>Satır az önce gösterilenin uzamış ya da düzelmiş okuması mı (TV yerine koyar, üstüne yığmaz).</summary>
     private bool RevisesShown(string source)
@@ -736,6 +911,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             return null;
         }
         Write(request, $"{SubtitleLog.Excerpt(source)} → {pack}");
+        recentPacked.Add((request.Number, source, translated, now()));
+        if (recentPacked.Count > RememberedPairs) recentPacked.RemoveAt(0);
         lastShown = request.Number;
         sender.SendSubtitle(translated, 15000, request.Box, replaces: RevisesShown(source));
         LastPair = (source, translated);
@@ -754,6 +931,34 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             shown?.Invoke(source, translated);
             speech?.Invoke(packed.Spoken);
         };
+    }
+
+    /// <summary>Testler için: satır az önce paketten gösterilmiş sayılır.</summary>
+    internal void RememberPackedForTest(string source) => recentPacked.Add((++lastRequested, source, "çeviri", now()));
+
+    /// <summary>
+    /// Okuma son <see cref="PackedRereadMs"/> içinde paketten gösterilen bir satırın (ya da çok satırlıysa bir satırının)
+    /// yeniden okuması mı (konuşmacı adı sayılmadan, %72 benzerlik): o satırın numarası ve kaynağı; değilse null.
+    /// </summary>
+    internal (int Number, string Source)? PackedReread(string source)
+    {
+        var time = now();
+        recentPacked.RemoveAll(p => time - p.At > PackedRereadMs);
+        if (recentPacked.Count == 0) return null;
+        var bare = TextMatch.Normalize(WithoutSpeaker(source) ?? source);
+        // Çok kısa okuma her satıra benzeyebilir.
+        if (bare.Count(char.IsLetter) < 4) return null;
+        for (var i = recentPacked.Count - 1; i >= 0; i--)
+        {
+            var packed = recentPacked[i];
+            var speech = WithoutSpeaker(packed.Source) ?? packed.Source;
+            List<string> forms = [TextMatch.Normalize(speech), .. packed.Source.Split(" / ").Select(row => TextMatch.Normalize(WithoutSpeaker(row) ?? row))];
+            foreach (var form in forms)
+            {
+                if (form.Length != 0 && TextMatch.IsSimilar(bare, form, 0.72)) return (packed.Number, packed.Source);
+            }
+        }
+        return null;
     }
 
     /// <summary>Az önce kalkıp geri gelen satır: çevirmene gitmeden eski çevirisi yeniden gösterilir.</summary>

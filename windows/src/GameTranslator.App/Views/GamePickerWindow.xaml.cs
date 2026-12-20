@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+using GameTranslator.Core;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,34 +31,54 @@ public partial class GamePickerWindow : Window
     /// <summary>Pencereyi açar; seçim değiştiyse true.</summary>
     public static bool Open(Window? owner)
     {
-        var before = CommunityPatchManager.Shared.SelectedGameId;
+        var pm = CommunityPatchManager.Shared;
+        var before = (pm.SelectedGameId, pm.CustomGameName);
         new GamePickerWindow { Owner = owner }.ShowDialog();
-        return CommunityPatchManager.Shared.SelectedGameId != before;
+        return (pm.SelectedGameId, pm.CustomGameName) != before;
     }
+
+    /// <summary>Paketi henüz olmayan yeni oyunlar: seçilince satırları oyun adıyla toplanır (capture kart ve Xbox'ta da).</summary>
+    internal static readonly string[] NewGames = ["Grand Theft Auto VI"];
 
     private void Fill()
     {
         var query = Search.Text.Trim();
         SearchHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var selected = CommunityPatchManager.Shared.SelectedGameId;
+        var pm = CommunityPatchManager.Shared;
+        var selected = pm.SelectedGameId;
+        var custom = pm.CustomGameName;
         List.Children.Clear();
         if (query.Length == 0)
-            Add(null, "Otomatik", "Oyun ilk birkaç cümleden anlaşılır (önerilen)", selected is null);
+            Add(Localizer.Current["Automatic"], Localizer.Current["The game is recognized from its first few lines (recommended)"],
+                selected is null && custom is null, () => { pm.SetCustomGame(null); pm.SelectedGameId = null; });
+        foreach (var name in NewGames)
+        {
+            if (query.Length > 0 && Turkish.CompareInfo.IndexOf(name, query, CompareOptions.IgnoreCase) < 0) continue;
+            if (games.Any(g => string.Equals(g.Title, name, StringComparison.OrdinalIgnoreCase))) continue;
+            Add(name, Localizer.Current["No pack yet: the translation model translates it; your lines help make its pack"],
+                string.Equals(custom, name, StringComparison.OrdinalIgnoreCase), () => pm.SetCustomGame(name));
+        }
         foreach (var (id, title, lines) in games)
         {
             if (query.Length > 0 && !Turkish.CompareInfo.IsPrefix(title, query, CompareOptions.IgnoreCase) &&
                 Turkish.CompareInfo.IndexOf(title, query, CompareOptions.IgnoreCase) < 0) continue;
-            Add(id, title, $"{lines.ToString("N0", Turkish)} hazır replik", id == selected);
+            Add(title, Localizer.Current.Format("%@ ready lines", lines.ToString("N0", Localizer.Current.Language == "tr" ? Turkish : CultureInfo.InvariantCulture)),
+                id == selected, () => pm.SelectedGameId = id);
         }
+        // Listede olmayan oyun: yazılan adla seçilir (paket yok, satırları o adla toplanır)
+        if (query.Length >= 2 && !games.Any(g => string.Equals(g.Title, query, StringComparison.OrdinalIgnoreCase))
+            && !NewGames.Any(n => string.Equals(n, query, StringComparison.OrdinalIgnoreCase)))
+            Add(Localizer.Current.Format("I'm playing \"%@\"", query), Localizer.Current["No pack yet: the translation model translates it; your lines help make its pack"],
+                string.Equals(custom, query, StringComparison.OrdinalIgnoreCase), () => pm.SetCustomGame(query));
         if (List.Children.Count == 0)
             List.Children.Add(new TextBlock
             {
-                Text = "Bu adla bir oyun paketi yok. Paketi olmayan oyunlarda Otomatik'te kal; çeviri modeli çevirir.",
+                Text = Localizer.Current["There is no game pack with this name. For games without a pack, stay on Automatic; the translation model translates them."],
                 Style = (Style)FindResource("HintText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12),
             });
     }
 
-    private void Add(string? id, string title, string detail, bool isSelected)
+    private void Add(string title, string detail, bool isSelected, Action choose)
     {
         if (List.Children.Count > 0)
             List.Children.Add(new Rectangle { Height = 1, Fill = (Brush)FindResource("hairlineBrush"), Margin = new Thickness(10, 0, 10, 0) });
@@ -81,7 +102,7 @@ public partial class GamePickerWindow : Window
         var row = new Button { Style = (Style)FindResource("RowButton"), Content = grid, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         row.Click += (_, _) =>
         {
-            CommunityPatchManager.Shared.SelectedGameId = id;
+            choose();
             Close();
         };
         List.Children.Add(row);

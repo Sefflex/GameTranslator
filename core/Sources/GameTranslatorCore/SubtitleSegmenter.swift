@@ -169,28 +169,4 @@ public enum SubtitleSegmenter {
     }
 }
 
-/// Konuşmacı etiketlerinden öğrenilen karakter adları. Adlar cümle içinde de büyük harfle kalır ve çevrilmez.
-public final class SpeakerNames: @unchecked Sendable {
-    private let lock = NSLock()
-    private var names: Set<String> = []
-
-    public init() {}
-
-    public var all: Set<String> { lock.withLock { names } }
-
-    /// Parçalardaki etiketlerden adları öğrenir ("OLD MAN: " → "Old", "Man" değil, "Old Man").
-    public func learn(from pieces: [SubtitleSegmenter.Piece]) {
-        let found = pieces.compactMap { piece -> String? in
-            guard !piece.translate, piece.text.hasSuffix(": ") else { return nil }
-            let name = SubtitleSegmenter.name(fromLabel: piece.text)
-            return name.isEmpty ? nil : name
-        }
-        guard !found.isEmpty else { return }
-        lock.withLock {
-            for name in found {
-                // Çok sözcüklü adın her sözcüğü ayrıca tanınır: "ATREUS" etiketi cümledeki "ATREUS"u korur.
-                for word in name.split(separator: " ") where word.count >= 2 { names.insert(String(word)) }
-            }
-        }
-    }
-}
+// SpeakerNames: SpeakerNames.swift

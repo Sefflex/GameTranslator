@@ -149,12 +149,28 @@ public class SubtitleStackTests
         Assert.True(stack.IsEmpty(0.5));
     }
 
+    [Theory]
+    [InlineData("No!", "Not now!")]
+    [InlineData("Go!", "Going home.")]
+    [InlineData("No!", "I know!")]
+    public void DistinctShortLinesStackEvenWhenOneIsInsideAnotherWord(string first, string next)
+    {
+        var stack = new SubtitleStack();
+        stack.Show(first, 4000, false, 0);
+        stack.Show(next, 4000, false, 0.5);
+        Assert.Equal([first, next], Texts(stack, 0.5));
+    }
+
     [Fact]
     public void SameLineIgnoresCaseAndPunctuation()
     {
         Assert.True(SubtitleStack.SameLine("Kapıyı aç!", "kapıyı aç."));
         Assert.True(SubtitleStack.SameLine("Kapı", "Kapı daha fazla…"));
         Assert.False(SubtitleStack.SameLine("Evet", "Hayır"));
+        // OCR'ın boşluk farkı ve yazılırken okunan satır (birden çok sözcük) yine aynı satırdır.
+        Assert.True(SubtitleStack.SameLine("Kapıyı aç!", "Kapıyıaç"));
+        Assert.True(SubtitleStack.SameLine("Kapıyı a", "Kapıyı aç!"));
+        Assert.False(SubtitleStack.SameLine("No!", "Not now!"));
     }
 }
 

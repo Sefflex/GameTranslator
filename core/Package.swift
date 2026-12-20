@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "GameTranslatorCore",
-    platforms: [.macOS(.v26), .iOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v16)],
     products: [
         .library(name: "GameTranslatorCore", targets: ["GameTranslatorCore"]),
         .executable(name: "tv-smoke", targets: ["tv-smoke"]),
@@ -13,7 +13,16 @@ let package = Package(
     targets: [
         .target(
             name: "GameTranslatorCore",
-            resources: [.copy("Resources/obs-overlay.html")],
+            resources: [
+                .copy("Resources/obs-overlay.html"),
+                // Gömülü altyazı fontu (SIL OFL, değiştirilmeden; lisansı fonts/Quicksand-OFL.txt).
+                .copy("Resources/fonts"),
+                // Ücretsiz çevirinin genel terim sözlüğü ve yazım denetiminin sözcük listesi (Windows'takilerin aynısı).
+                .copy("Resources/glossary-en-tr.json"),
+                .copy("Resources/english-words.txt.gz"),
+                // Oyun profilleri (GTA 6 alanları, zamanlama, tanıma ve konuşmacı adları; Windows'takinin aynısı).
+                .copy("Resources/profiles"),
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
@@ -24,6 +33,8 @@ let package = Package(
         .testTarget(
             name: "GameTranslatorCoreTests",
             dependencies: ["GameTranslatorCore"],
+            // Windows ve Android'le ortak deneme dosyaları; denemeler onları kaynak klasöründen (#filePath) okur.
+            exclude: ["Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

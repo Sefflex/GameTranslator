@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GTA 6 menü okumasının Swift eşdeğerlik vektörlerini üretir (core/Tests/.../Fixtures/menu-vectors.json). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Çekirdeğin iç (internal) yardımcılarına erişmek için deneme derlemesinin adı (InternalsVisibleTo). -->
+    <AssemblyName>GameTranslator.Core.Tests</AssemblyName>
+    <RootNamespace>MenuVectors</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(CoreProject)" />
+  </ItemGroup>
+  <PropertyGroup>
+    <CoreProject Condition="'$(CoreProject)' == ''">../../src/GameTranslator.Core/GameTranslator.Core.csproj</CoreProject>
+  </PropertyGroup>
+</Project>

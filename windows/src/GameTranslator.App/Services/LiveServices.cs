@@ -19,11 +19,15 @@ public sealed class LiveServices : IAppServices
     public ITranslationModel Translation { get; } = new MarianModel();
 
     public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback) => new DeepLTranslator(key, fallback);
+    public ITextTranslator? MakeOnlineTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        DeepLTranslator.Supports(target) ? new DeepLTranslator(key, fallback, source: source, target: target) : null;
 
     public Task<OnlineKeyCheck> CheckOnlineKeyAsync(string key) => DeepLTranslator.CheckAsync(key);
 
     public ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback) =>
         new AiTranslator(AiProvider.Gemini, key, model: null, fallback, game: () => CommunityPatchManager.Shared.PlayedGameTitle);
+    public ITextTranslator? MakeGeminiTranslator(string key, ITextTranslator? fallback, string source, string target) =>
+        new AiTranslator(AiProvider.Gemini, key, model: null, fallback, game: () => CommunityPatchManager.Shared.PlayedGameTitle, source: source, target: target);
 
     public async Task<OnlineKeyCheck> CheckGeminiKeyAsync(string key)
     {
@@ -35,9 +39,28 @@ public sealed class LiveServices : IAppServices
     public IAudioOutput? Audio { get; } = new WindowsAudioOutput();
     public IUpdater? Updater { get; } = new Updater();
     public IFirewall? Firewall { get; } = new WindowsFirewall();
+    /// <summary>Xbox ev yayını (Beta): yardımcı program kurulumda varsa.</summary>
+    public IXboxService? Xbox { get; } = XboxBridge.Installed ? new XboxService() : null;
+
     public string? HistoryFile { get; } = Path.Combine(AppPaths.Data, "history.json");
-    public LinePool? Pool { get; } = new(Path.Combine(AppPaths.Data, "pool.json"),
-        "GameTranslator " + AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(LiveServices).Assembly));
+    /// <summary>Satırlar yalnız GameTranslator'ın kendi havuzuna gider (kuyruk: pool-gametranslator.json).</summary>
+    public LinePool? Pool { get; } = OwnPool();
+
+    private static LinePool OwnPool()
+    {
+        // Eski sürümlerin CouchSubs havuzu kuyruğu: içindekiler hiçbir yere gönderilmez, dosya silinir.
+        try { File.Delete(Path.Combine(AppPaths.Data, "pool.json")); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return new LinePool(Path.Combine(AppPaths.Data, "pool-gametranslator.json"), PoolAppName, LinePool.OwnEndpointOrOverride)
+        {
+            // Capture kart, ekran ve Xbox'ta oyun PS5'e sorulamaz: elle seçilen ad yine gider
+            AcceptsNameOnlyGames = true,
+        };
+    }
+
+    private static string PoolAppName =>
+        "GameTranslator " + AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(LiveServices).Assembly);
 
     public Task<IReadOnlyList<ConsoleInfo>> DiscoverConsolesAsync() => ConsoleDiscovery.DiscoverAsync();
 
@@ -125,9 +148,52 @@ public sealed class LiveServices : IAppServices
     {
         if (ReplayStream is { } replay) return replay();
 
+        if (settings?.VideoSource == VideoSourceType.Xbox)
+        {
+            // Oyunun adı pencere başlığından okunur (PS5'teki "çalışan oyun" sorusunun karşılığı): paketi varsa kullanılır
+            void OnTitle(string? title)
+            {
+                var name = XboxWindow.GameName(title);
+                var pm = CommunityPatchManager.Shared;
+                pm.SetWindowGame(name);
+                SubtitleLog.Write(title is null
+                    ? "Xbox: akış yok (pencere açık değil, giriş ya da konsol seçimi bekleniyor)"
+                    : $"Xbox penceresi: \"{title}\"" + (name is null ? ", oyun adı başlıkta yok"
+                        : $", oyun: {name}" + (pm.DetectedGameId is { } id ? $", paket: {id}" : ", paketi yok")));
+            }
+
+            // Buraya yalnız "kendi açtığım pencereyi kullan" yolu gelir: kullanıcının açtığı pencere (Xbox uygulaması ya
+            // da tarayıcı) bulunup yakalanır. Varsayılan yolda (Xbox ev yayını) oturumu AppController doğrudan
+            // <see cref="Xbox"/> servisinden açar.
+            var external = new DesktopCaptureStreamSession(XboxWindow.Target);
+            external.SourceTitleChanged += OnTitle;
+            return external;
+        }
+
         if (settings?.VideoSource == VideoSourceType.DesktopScreen || settings?.VideoSource == VideoSourceType.CaptureCard)
         {
-            return new DesktopCaptureStreamSession(settings?.DesktopWindowName, settings?.ScreenIndex ?? 0);
+            // Yakalama kartı kamera gibi doğrudan okunur: listeden seçilmişse o aygıt; kaynak "yakalama kartı" olup
+            // hiçbir şey seçilmemişse bağlı ilk kart. Pencere ya da ekran seçildiyse eskisi gibi o yakalanır.
+            var target = settings.DesktopWindowName;
+            if (target?.StartsWith(ObsStreamSession.Prefix, StringComparison.Ordinal) == true)
+                return new ObsStreamSession(target[ObsStreamSession.Prefix.Length..]);
+            // Kart OBS'te açıksa (yayıncılar) kart doğrudan açılamaz: görüntü OBS'ten alınır, yayın etkilenmez
+            if (target?.StartsWith(CaptureDeviceStreamSession.Prefix, StringComparison.Ordinal) == true)
+            {
+                var device = target[CaptureDeviceStreamSession.Prefix.Length..];
+                if (ObsStreamSession.HoldsDevice(device))
+                {
+                    SubtitleLog.Write($"görüntü kaynağı: \"{device}\" OBS'te açık, görüntü OBS'ten alınacak");
+                    return new ObsStreamSession(null, device);
+                }
+                return new CaptureDeviceStreamSession(device);
+            }
+            if (settings.VideoSource == VideoSourceType.CaptureCard && string.IsNullOrEmpty(target))
+            {
+                if (ObsStreamSession.HoldsDevice(null)) return new ObsStreamSession(null);
+                if (CaptureDeviceStreamSession.List().Count > 0) return new CaptureDeviceStreamSession(null);
+            }
+            return new DesktopCaptureStreamSession(target, settings.ScreenIndex);
         }
 
         if (StreamSession.IsNativeAvailable && console != null && accountId != null)
@@ -191,7 +257,7 @@ public sealed class LiveServices : IAppServices
         get
         {
             var folder = Path.Combine(AppContext.BaseDirectory, "tv-app");
-            return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.ipk").FirstOrDefault() : null;
+            return Directory.Exists(folder) ? Newest(Directory.EnumerateFiles(folder, "*.ipk")) : null;
         }
     }
 
@@ -213,7 +279,7 @@ public sealed class LiveServices : IAppServices
             await WithKeyFileAsync<object?>(devKey, async file =>
             {
                 if (BundledTvPackage is not { } package || BundledTvAppVersion is not { } version)
-                    throw new DevModeException(DevModeError.InstallFailed, "uygulamanın yanında LG paketi (tv-app/*.ipk) yok");
+                    throw new DevModeException(DevModeError.InstallFailed, Localizer.Current["the LG package (tv-app/*.ipk) is missing next to the app"]);
                 await Installer(host, file).InstallAsync(package, version);
                 return null;
             });
@@ -244,6 +310,17 @@ public sealed class LiveServices : IAppServices
     private static string DataDirectory(string name) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", name);
 
+    /// <summary>
+    /// Paketlerden adındaki sürümü en yüksek olanı. Klasörde sihirbazın sabit adla aradığı "_1.0.0" kopyası da durur;
+    /// ilk bulunan alınınca uygulama TV paketini 1.0.0 sanıyor, TV'deki eski uygulamayı güncellemeyi hiç önermiyordu.
+    /// </summary>
+    private static string? Newest(IEnumerable<string> files) =>
+        files.OrderByDescending(file => Version.TryParse(
+                (file.EndsWith(".ipk", StringComparison.OrdinalIgnoreCase) ? DevModeInstaller.VersionOfPackage(Path.GetFileName(file)) : TvInstall.Versions.OfBundledFile(file)) ?? "",
+                out var version) ? version : new Version(0, 0))
+             .ThenBy(file => file, StringComparer.Ordinal)
+             .FirstOrDefault();
+
     public BundledTvApp? BundledApp(TvBrand brand)
     {
         var pattern = brand switch { TvBrand.Samsung => "*.wgt", TvBrand.AndroidTv => "*.apk", _ => null };
@@ -252,14 +329,14 @@ public sealed class LiveServices : IAppServices
         string? file = null;
         if (Directory.Exists(folder))
         {
-            file = Directory.EnumerateFiles(folder, pattern).FirstOrDefault();
+            file = Newest(Directory.EnumerateFiles(folder, pattern));
         }
         if (file is null)
         {
             var fallback = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tv", "packages");
             if (Directory.Exists(fallback))
             {
-                file = Directory.EnumerateFiles(fallback, pattern).FirstOrDefault();
+                file = Newest(Directory.EnumerateFiles(fallback, pattern));
             }
         }
         return file is not null && (TvInstall.Versions.OfBundledFile(file) ?? "1.0.0") is { } version ? new BundledTvApp(file, version) : null;
@@ -370,7 +447,7 @@ public sealed class LiveServices : IAppServices
         {
             LooksMisread = text => SubtitlePipeline.ExtraMisreadCheck?.Invoke(text) ?? false,
             Score = text => (SubtitlePipeline.ExtraReadingScore ?? OcrNoise.Score)(text),
-            Repair = text => OcrConfusions.Repair(text, SubtitlePipeline.ExtraWordCheck),
+            Repair = text => OcrConfusions.Repair(text, SubtitlePipeline.ExtraWordCheck, language.StartsWith("en", StringComparison.OrdinalIgnoreCase)),
             Log = SubtitleLog.Write,
         };
     }
@@ -380,35 +457,6 @@ public sealed class LiveServices : IAppServices
     /// SHA-256 ile doğrulanır (<see cref="ModelStore"/>). İndirme bitince sonraki "Çeviriyi Başlat"ta kullanılır. İnternet
     /// yoksa ya da indirme başarısız olursa uygulama yalnız Windows'un okuyucusuyla çalışır; sonraki açılışta yeniden denenir.
     /// </summary>
-    /// <summary>
-    /// Oyun paketlerinin yeni ve düzeltilmiş sürümleri paket sunucusundan (CouchSubs'ınki, izinle) iner: haftada bir
-    /// bakılır, SHA-256 ile doğrulanır, kullanıcının paket klasörüne konur ve paketler yeniden okunur. Adres yoksa kapalı.
-    /// </summary>
-    public static void RefreshPacksInBackground()
-    {
-        if (PackUpdater.ConfiguredBaseUrl() is not { } url) return;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var bundled = GamePackLibrary.EmbeddedPacks().ToDictionary(pack => GamePackLibrary.BaseName(pack.Name),
-                    pack => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pack.Data)));
-                using var updater = new PackUpdater(url, GamePackLibrary.UserDirectory, Path.Combine(AppPaths.Data, "packs-remote.json"))
-                {
-                    BundledSha256 = id => bundled.GetValueOrDefault(id),
-                };
-                var result = await updater.RefreshAsync().ConfigureAwait(false);
-                if (!result.Changed) return;
-                CommunityPatchManager.Shared.Reload();
-                SubtitleLog.Write("paketler güncellendi: " + string.Join(", ", result.Downloaded.Concat(result.Removed)));
-            }
-            catch (Exception error)
-            {
-                SubtitleLog.Write($"paketler güncellenemedi ({error.GetType().Name}); sonraki açılışta yeniden denenir");
-            }
-        });
-    }
-
     public static void DownloadReaderModelsInBackground()
     {
         var store = new ModelStore(PpOcrDirectory, [.. PpOcrReader.Files, PpOcrReader.EnglishFile]);
@@ -568,32 +616,72 @@ public sealed class LiveServices : IAppServices
         public void Reconnect() => keeper.Reconnect();
     }
 
-    /// <summary>OPUS-MT modelleri ve Google GTX çeviri motoru hibriti.</summary>
+    /// <summary>
+    /// OPUS-MT modelleri ve Google GTX çeviri motoru hibriti. Yerel model CTranslate2 ile çalışır (aynı model, yaklaşık
+    /// 4 kat hızlı); uygulamayla çalışma zamanı gelmediyse ya da yeni model henüz inmediyse eski ONNX motoru kullanılır.
+    /// </summary>
     private sealed class MarianModel : ITranslationModel
     {
         private readonly ModelStore englishTurkish = new(Path.Combine(AppPaths.Models, "en-tr"));
+        private static Ct2ModelStore fastModel => LocalTranslation.FastModel;
         private MarianTranslator? translator;
+        private int fastDownloadStarted;
+        private bool useGpu;
+
+        /// <summary>Ekran kartı seçimi değişince çevirmen yeniden kurulur (eski Python süreci biraz sonra kapatılır).</summary>
+        public bool UseGpu
+        {
+            get => useGpu;
+            set
+            {
+                if (useGpu == value) return;
+                useGpu = value;
+                if (translator is { } old)
+                {
+                    translator = null;
+                    _ = Task.Delay(3000).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
+                }
+                if (value) { LocalTranslation.StartCudaDownload(); LocalTranslation.StartModelDownload(); }
+            }
+        }
 
         public bool IsSupported(string source, string target) => true;
 
         // Yerel Marian modeli indirilmemiş olsa bile dahili Google GTX motoru sıfır kurulumla hazırdır.
         public bool IsInstalled(string source, string target) => true;
 
+        /// <summary>Yeni kurulumda doğrudan CTranslate2 modeli iner (çalışma zamanı uygulamayla geldiyse); yoksa ONNX modeli.</summary>
         public Task DownloadAsync(string source, string target, IProgress<double> progress, CancellationToken cancellationToken) =>
-            englishTurkish.DownloadAsync(progress, cancellationToken);
+            MarianTranslator.FastRuntimeAvailable
+                ? fastModel.DownloadAsync(progress, cancellationToken)
+                : englishTurkish.DownloadAsync(progress, cancellationToken);
 
-        // Yerel model indirilmişse Marian motorunu kullan; indirilmemişse anında Google GTX motoruna dön.
+        /// <summary>Yerel model yalnız İngilizce→Türkçe çevirir.</summary>
+        private static bool IsEnglishTurkish(string source, string target) =>
+            source.StartsWith("en", StringComparison.OrdinalIgnoreCase) && Languages.IsTurkish(target);
+
+        private bool FastReady => MarianTranslator.FastRuntimeAvailable && fastModel.IsInstalled;
+
+        // İngilizce→Türkçede yerel model indirilmişse Marian kullanılır; indirilmemişse ya da başka bir dil çiftinde
+        // Google GTX (kurulumsuz, internet ister). Yerel model kuruluyken başka dile çeviri Türkçe çıkıyordu.
         public ITextTranslator Create(string source, string target)
         {
-            if (englishTurkish.IsInstalled)
+            if ((FastReady || englishTurkish.IsInstalled) && IsEnglishTurkish(source, target))
             {
                 if (translator is not null) return translator;
-                translator = new MarianTranslator(englishTurkish.InstallDirectory);
+                translator = MarianTranslator.CreateLocal(FastReady ? fastModel.InstallDirectory : null, englishTurkish.InstallDirectory, SubtitleLog.Write,
+                    useGpu ? LocalTranslation.CudaDirectoryIfReady : null);
+                if (useGpu && LocalTranslation.CudaDirectoryIfReady is null) LocalTranslation.StartCudaDownload();
                 _ = translator.WarmUpAsync();
+                // Eski ONNX modeliyle çalışan kullanıcıya hızlı model arka planda bir kez iner; sonraki açılışta kullanılır
+                if (!FastReady) LocalTranslation.StartModelDownload();
                 return translator;
             }
-            return new GoogleGtxTranslator(source, target);
+            // İngilizce→Türkçede yerel model hiç yoksa: şimdilik çevrimiçi çeviri, hızlı model arka planda iner
+            if (IsEnglishTurkish(source, target)) LocalTranslation.StartModelDownload();
+            return new GoogleGtxTranslator(source, Languages.Find(target)?.GoogleCode ?? target);
         }
+
     }
 }
 
@@ -605,22 +693,18 @@ public sealed class DpapiAppStore : IAppStore
     public void Remove(string key) => SecureStore.Default.Remove(key);
 }
 
-/// <summary>Sıradan ayarlar: %LOCALAPPDATA%\GameTranslator\settings.json.</summary>
+/// <summary>Sıradan ayarlar: %LOCALAPPDATA%\GameTranslator\settings.json (okuma ve yazma <see cref="SettingsFile"/>'da).</summary>
 public sealed class FileSettingsStore : ISettingsStore
 {
-    private static readonly string FilePath = Path.Combine(AppPaths.Data, "settings.json");
+    private readonly SettingsFile file = new(Path.Combine(AppPaths.Data, "settings.json"), SubtitleLog.Write);
 
-    public UserSettings Load()
-    {
-        try { return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(FilePath)) ?? new UserSettings(); }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { return new UserSettings(); }
-    }
+    public UserSettings Load() => file.Load() ?? FirstRun();
 
-    public void Save(UserSettings settings)
-    {
-        Directory.CreateDirectory(AppPaths.Data);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings));
-    }
+    /// <summary>İlk açılışın ayarları (sistem diline göre çeviri dili).</summary>
+    public static UserSettings FirstRun(System.Globalization.CultureInfo? culture = null) =>
+        new() { TargetLanguage = Languages.DefaultTarget(culture ?? System.Globalization.CultureInfo.CurrentUICulture) };
+
+    public void Save(UserSettings settings) => file.Save(settings);
 }
 
 public sealed class WindowsSleepGuard : ISleepGuard

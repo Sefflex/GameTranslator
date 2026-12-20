@@ -1,0 +1,159 @@
+{
+  "id": "gta6",
+  "name": "Grand Theft Auto VI",
+  "detect": {
+    "names": [
+      "grand theft auto vi",
+      "gta vi",
+      "gta 6"
+    ],
+    "windowTitles": [
+      "grand theft auto vi",
+      "gta vi",
+      "gta 6"
+    ],
+    "packs": [
+      "gta-6"
+    ]
+  },
+  "areas": [
+    {
+      "id": "objective",
+      "kind": "objective",
+      "region": {
+        "top": 0.925,
+        "bottom": 0.99,
+        "left": 0.28,
+        "right": 0.72
+      }
+    },
+    {
+      "id": "help",
+      "kind": "help",
+      "region": {
+        "top": 0.22,
+        "bottom": 0.53,
+        "left": 0.01,
+        "right": 0.27
+      }
+    },
+    {
+      "id": "phone_message",
+      "kind": "phone_message",
+      "region": {
+        "top": 0.78,
+        "bottom": 0.99,
+        "left": 0.7,
+        "right": 0.995
+      }
+    }
+  ],
+  "subtitle": {
+    "auto": false,
+    "region": {
+      "top": 0.75,
+      "bottom": 0.94,
+      "left": 0.19,
+      "right": 0.83
+    }
+  },
+  "timing": {
+    "stableMs": 80,
+    "clearMs": 350
+  },
+  "speakerRoles": {
+    "Local": "Yerli",
+    "Locals": "Yerliler",
+    "Pedestrian": "Yaya",
+    "Passerby": "Yoldan geçen",
+    "Bystander": "Bir yabancı",
+    "Stranger": "Yabancı",
+    "Man": "Adam",
+    "Woman": "Kadın",
+    "Guy": "Adam",
+    "Girl": "Kız",
+    "Kid": "Çocuk",
+    "Old Man": "Yaşlı adam",
+    "Old Woman": "Yaşlı kadın",
+    "Homeless Man": "Evsiz adam",
+    "Homeless Woman": "Evsiz kadın",
+    "Driver": "Şoför",
+    "Passenger": "Yolcu",
+    "Biker": "Motorcu",
+    "Cop": "Polis",
+    "Cops": "Polisler",
+    "Police": "Polis",
+    "Police Officer": "Polis memuru",
+    "Officer": "Memur",
+    "Trooper": "Eyalet polisi",
+    "Deputy": "Şerif yardımcısı",
+    "Sheriff": "Şerif",
+    "Dispatch": "Telsiz",
+    "Dispatcher": "Telsiz",
+    "SWAT": "Özel tim",
+    "Food Vendor": "Seyyar satıcı",
+    "Vendor": "Satıcı",
+    "Street Vendor": "Sokak satıcısı",
+    "Clerk": "Tezgâhtar",
+    "Store Clerk": "Tezgâhtar",
+    "Cashier": "Kasiyer",
+    "Customer": "Müşteri",
+    "Shopkeeper": "Dükkân sahibi",
+    "Bartender": "Barmen",
+    "Waiter": "Garson",
+    "Waitress": "Garson",
+    "Mechanic": "Tamirci",
+    "Security": "Güvenlik",
+    "Security Guard": "Güvenlik görevlisi",
+    "Guard": "Muhafız",
+    "Bouncer": "Kapı görevlisi",
+    "Bank Teller": "Banka memuru",
+    "Teller": "Gişe memuru",
+    "Manager": "Müdür",
+    "Doctor": "Doktor",
+    "Nurse": "Hemşire",
+    "Paramedic": "Sağlık görevlisi",
+    "Thug": "Serseri",
+    "Gang Member": "Çete üyesi",
+    "Gangster": "Gangster",
+    "Dealer": "Torbacı",
+    "Hitman": "Tetikçi",
+    "Inmate": "Mahkûm",
+    "Prisoner": "Mahkûm",
+    "Hostage": "Rehine",
+    "Witness": "Tanık",
+    "Reporter": "Muhabir",
+    "News Anchor": "Haber spikeri",
+    "Anchor": "Spiker",
+    "Announcer": "Spiker",
+    "Radio": "Radyo",
+    "Radio Host": "Radyo sunucusu",
+    "Caller": "Arayan",
+    "Voice": "Ses",
+    "Crowd": "Kalabalık",
+    "Everyone": "Herkes",
+    "Both": "İkisi",
+    "Group": "Grup",
+    "Fan": "Hayran",
+    "Tourist": "Turist",
+    "Fisherman": "Balıkçı",
+    "Hunter": "Avcı",
+    "Ranger": "Korucu",
+    "Pilot": "Pilot",
+    "Captain": "Kaptan",
+    "Soldier": "Asker",
+    "In Spanish": "İspanyolca",
+    "In Creole": "Kreolce",
+    "In Haitian Creole": "Haiti Kreolcesi",
+    "In Portuguese": "Portekizce",
+    "In French": "Fransızca",
+    "In Russian": "Rusça",
+    "In Chinese": "Çince",
+    "In Vietnamese": "Vietnamca",
+    "In Korean": "Korece",
+    "In Japanese": "Japonca",
+    "In Arabic": "Arapça",
+    "In Italian": "İtalyanca",
+    "In German": "Almanca"
+  }
+}

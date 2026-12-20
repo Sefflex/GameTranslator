@@ -10,7 +10,7 @@ using GameTranslator.Shell;
 namespace GameTranslator.App.Services;
 
 /// <summary>
-/// Geliştirme aracı: <c>GameTranslator.exe --replay video.mp4 --ffmpeg ffmpeg.exe --log günlük.log [--ss 60] [--t 300]</c>
+/// Geliştirme aracı: <c>GameTranslator.exe --replay video.mp4 --ffmpeg ffmpeg.exe --log günlük.log [--ss 60] [--t 300] [--profile gta6]</c>
 /// bir oynanış videosunu PS5 akışı yerine kaynak olarak oynatır. Uygulamanın gerçek okuma hattı (otomatik altyazı
 /// şeridi, okuyucular, temizlik, çeviri) pencere açılmadan çalışır; olanlar verilen altyazı günlüğüne yazılır. Okuma
 /// hattı gerçek saatle çalıştığı için video gerçek hızında oynatılır. Kullanıcının ayarlarına, eşleştirme anahtarlarına
@@ -18,7 +18,7 @@ namespace GameTranslator.App.Services;
 /// </summary>
 public static class Replay
 {
-    public sealed record Options(string Video, string Ffmpeg, string Log, double Start, double Length)
+    public sealed record Options(string Video, string Ffmpeg, string Log, double Start, double Length, string? Profile = null)
     {
         public static Options? Parse(string[] args)
         {
@@ -29,8 +29,10 @@ public static class Replay
                 return at >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
             }
             var number = System.Globalization.CultureInfo.InvariantCulture;
+            // --profile gta6: video o oyun profili açıkken oynatılır.
             return new Options(args[1], Value("--ffmpeg", "ffmpeg"), Value("--log", Path.ChangeExtension(args[1], ".log")),
-                double.Parse(Value("--ss", "0"), number), double.Parse(Value("--t", "0"), number));
+                double.Parse(Value("--ss", "0"), number), double.Parse(Value("--t", "0"), number),
+                Value("--profile", "") is { Length: > 0 } profile ? profile : null);
         }
     }
 
@@ -41,7 +43,9 @@ public static class Replay
         SubtitleLog.Write($"replay: {Path.GetFileName(options.Video)} başlangıç={options.Start:0} sn süre={options.Length:0} sn");
         var session = new VideoStreamSession(options);
         LiveServices.ReplayStream = () => session;
-        var controller = new AppController(new LiveServices(), new MemoryStore(), new MemorySettings(), new NoSleepGuard(),
+        var settings = new MemorySettings();
+        if (options.Profile is { } profile) settings.Save(settings.Load().WithGameProfile(profile));
+        var controller = new AppController(new LiveServices(), new MemoryStore(), settings, new NoSleepGuard(),
             Localizer.Current, action => app.Dispatcher.BeginInvoke(action));
         session.Ended += () => app.Dispatcher.BeginInvoke(async () =>
         {

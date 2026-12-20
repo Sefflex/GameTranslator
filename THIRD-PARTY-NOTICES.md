@@ -45,9 +45,29 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | FFmpeg 7.1.2 (`libavcodec` H.264 decoder, `libswscale`; statically linked) | LGPL-2.1-or-later | https://ffmpeg.org |
 | .NET runtime and WPF | MIT | https://github.com/dotnet |
 | ONNX Runtime | MIT | https://github.com/microsoft/onnxruntime |
+| CTranslate2 (bundled in `ct2\`, local translation engine) | MIT | OpenNMT — https://github.com/OpenNMT/CTranslate2 |
+| Python 3.12 embeddable package (bundled in `ct2\`) | PSF License | Python Software Foundation — https://www.python.org |
+| NumPy (bundled in `ct2\`) | BSD-3-Clause | https://numpy.org |
+| PyYAML (bundled in `ct2\`) | MIT | https://pyyaml.org |
+| NVIDIA CUDA 12 runtime (cuBLAS 12.8.4.1, cudart 12.8.90) — not bundled; downloaded from NVIDIA only when the user turns on "Run on the graphics card", licence saved next to it as `CUDA-LICENSE.txt` | NVIDIA CUDA EULA (redistributable components) | NVIDIA — https://developer.download.nvidia.com/compute/cuda/redist/ |
 | Microsoft.ML.Tokenizers | MIT | https://github.com/dotnet/machinelearning |
 | System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet/runtime |
 | Microsoft WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+| QRCoder (QR code for the second-screen address) | MIT | https://github.com/Shane32/QRCoder |
+| Greenlight protocol reference (Xbox home streaming, Beta) | MIT | https://github.com/unknownskl/greenlight |
+| Node.js 22.14.0 runtime (Xbox helper) | MIT and bundled third-party licenses | https://github.com/nodejs/node |
+| xal-node (Xbox Microsoft device-code authentication) | MIT | https://github.com/unknownskl/xal-node |
+| xbox-webapi (home console discovery) | MIT | https://github.com/unknownskl/xbox-webapi |
+| xbox-xcloud-player (WebRTC video reception) | MIT | https://github.com/unknownskl/xbox-xcloud-player |
+| ip-address (ICE/Teredo address handling) | MIT | https://github.com/beaugunderson/ip-address |
+| jose (Xbox token handling, bundled dependency) | MIT | https://github.com/panva/jose |
+| uuid (bundled dependency) | MIT | https://github.com/uuidjs/uuid |
+| uuid4 (bundled dependency) | ISC | https://www.npmjs.com/package/uuid4 |
+| events (bundled browser EventEmitter) | MIT | https://github.com/browserify/events |
+
+The Xbox helper (`windows/xbox-bridge/`, shipped as `xbox-bridge/` next to the app) and its Windows integration come
+from the CouchSubs Windows app (AGPL-3.0, see `NOTICE`). The full license texts of the bundled components are in
+`windows/xbox-bridge/licenses/` and are installed with the app.
 | SSH.NET (LG TV connection) | MIT | https://github.com/sshnet/SSH.NET |
 | BouncyCastle.Cryptography (used by SSH.NET) | MIT | https://github.com/bcgit/bc-csharp |
 | Microsoft.Extensions.Logging.Abstractions (used by SSH.NET) | MIT | https://github.com/dotnet/runtime |
@@ -74,7 +94,20 @@ FFmpeg is built from the unmodified upstream release with the configuration in
 |---|---|---|
 | OPUS-MT English→Turkish translation model (`opus-mt-tc-big-en-tr`, ONNX export) | CC BY 4.0 | Language Technology Research Group, University of Helsinki — https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr, ONNX conversion https://huggingface.co/onnx-community/opus-mt-tc-big-en-tr |
 
-The model is used unmodified (int8 quantised ONNX files as published by onnx-community).
+The model is used unmodified (int8 quantised ONNX files as published by onnx-community). The same model is also used in CTranslate2 format (float16 conversion by Live Translator, weights otherwise unchanged:
+https://huggingface.co/Unbakedcookie/live-translator-models, the archive CouchSubs uses), loaded as int8 on the CPU.
+
+## Optional text recognition model (Windows)
+
+| Component | License | Source |
+|---|---|---|
+| PP-OCRv4 text detection and recognition models (`ch_PP-OCRv4_det_infer.onnx`, `ch_PP-OCRv4_rec_infer.onnx`) and PP-OCRv3 English recognition model (`en_PP-OCRv3_rec_infer.onnx`) | Apache-2.0 | PaddleOCR, PaddlePaddle Authors — https://github.com/PaddlePaddle/PaddleOCR; ONNX conversion by RapidOCR — https://github.com/RapidAI/RapidOCR, files from https://huggingface.co/SWHL/RapidOCR |
+
+The models are not part of the installer; the Windows app downloads them in the background on first start. When the first two files are present in
+`%LOCALAPPDATA%\GameTranslator\models\ppocr`, the Windows app re-reads subtitle lines that Windows' own text recognition
+got wrong with them; when the English recognition model is also present and the game language is English, each line is
+read with both recognition models and the better reading is kept. They are used unmodified; the app checks their size
+and SHA-256 (`windows/src/GameTranslator.Translation/PpOcrReader.cs`).
 
 ## Optional text recognition model (Windows)
 
@@ -97,11 +130,35 @@ and SHA-256 (`windows/src/GameTranslator.Translation/PpOcrReader.cs`).
 The model and voices are used unmodified. GameTranslator shortens long pauses in the generated audio. The voices are
 synthetic and are not recordings of real people.
 
+## Subtitle font (Windows app)
+
+| Component | License | Source |
+|---|---|---|
+| Quicksand Bold (`Quicksand-Bold.ttf`, unmodified) | SIL Open Font License 1.1, Copyright 2011 The Quicksand Project Authors, Reserved Font Name "Quicksand" | https://github.com/andrew-paglinawan/QuicksandFamily |
+
+The full license is in `windows/src/GameTranslator.Core/Resources/fonts/Quicksand-OFL.txt`. Other subtitle fonts
+(such as Pricedown) are not bundled: the user installs them on their own PC and the app uses the installed copy.
+
 ## Mac app
 
 Text recognition (Vision) and translation (Translation framework) are provided by macOS.
+
+## Phone app (Android): Xbox home streaming (Beta)
+
+| Component | License | Source |
+|---|---|---|
+| WebRTC for Android (`io.github.webrtc-sdk:android`, Google libwebrtc build) | BSD-3-Clause with WebRTC patent grant | https://github.com/webrtc-sdk/webrtc |
+| Protocol constants and sequence from xal-node, xbox-webapi, xbox-xcloud-player and Greenlight (ported to Kotlin) | MIT, Copyright (c) UnknownSKL (Jim Kroon) | https://github.com/unknownskl |
+
+The Android app does not bundle a Node.js helper or the JavaScript player. It sends the same requests itself
+(`mobile/android/app/src/main/kotlin/com/gametranslator/gametranslator_mobile/xbox/`) and opens WebRTC with the
+platform library; H.264 is decoded by the phone's hardware decoder. The Kotlin port comes from the CouchSubs Android
+app (AGPL-3.0, see `NOTICE`). The full MIT notices for the ported projects are in `windows/xbox-bridge/licenses/`.
 
 ## Trademarks
 
 GameTranslator is not affiliated with or endorsed by Sony Interactive Entertainment. "PlayStation" and "PS5"
 are trademarks of Sony Interactive Entertainment Inc. LG and webOS are trademarks of LG Electronics Inc.
+GameTranslator is not affiliated with or endorsed by Microsoft. "Xbox" is a trademark of the Microsoft group of companies.
+GameTranslator is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. "GTA" and "Grand Theft
+Auto" are trademarks of Take-Two Interactive Software, Inc.; the font menu uses the name only to describe a look.
