@@ -1,11 +1,13 @@
-# 🎮 GameTranslator v1.6 Pro
+# 🎮 GameTranslator v1.9.5
 ### Konsol ve PC Oyunları İçin Gerçek Zamanlı, Sıfır Gecikmeli Türkçe Altyazı ve Hazır Yama Sistemi
 
-[![Platform: macOS](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-blue?style=flat-square&logo=apple)](https://gitlab.com/sefflex/GameTranslator)
-[![Target: Smart TV & Second Screen](https://img.shields.io/badge/Hedef-Smart%20TV%20%7C%20İkinci%20Ekran-green?style=flat-square&logo=android)](https://gitlab.com/sefflex/GameTranslator)
-[![Console: PS5 & Xbox](https://img.shields.io/badge/Konsol-PS5%20%7C%20Xbox-purple?style=flat-square&logo=xbox)](https://gitlab.com/sefflex/GameTranslator)
-[![Zero-Lag](https://img.shields.io/badge/Gecikme-0%20ms%20(Doğrudan%20HDMI)-brightgreen?style=flat-square)](#-temel-mantık-3-cümlede-nasıl-çalışıyor)
-[![Version](https://img.shields.io/badge/Sürüm-v1.6.6-brightgreen?style=flat-square)](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.6.6)
+[![Website](https://img.shields.io/badge/Web-gametranslator.com.tr-0ea5e9?style=flat-square&logo=googlechrome&logoColor=white)](https://gametranslator.com.tr)
+[![App Store](https://img.shields.io/badge/App%20Store-iOS-000000?style=flat-square&logo=apple&logoColor=white)](https://apps.apple.com/us/app/gametranslator-live-subtitles/id6837259288)
+[![Google Play](https://img.shields.io/badge/Google%20Play-Android-34a853?style=flat-square&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.sefflex.gametranslator)
+[![Platform: macOS & Windows](https://img.shields.io/badge/Masaüstü-macOS%20%7C%20Windows-blue?style=flat-square&logo=windows)](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5)
+[![Target: Smart TV & Second Screen](https://img.shields.io/badge/Hedef-Smart%20TV%20%7C%20İkinci%20Ekran-green?style=flat-square&logo=android)](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5)
+[![Console: PS5 & Xbox](https://img.shields.io/badge/Konsol-PS5%20%7C%20Xbox-purple?style=flat-square&logo=xbox)](https://github.com/Sefflex/GameTranslator)
+[![Version](https://img.shields.io/badge/Sürüm-v1.9.5-brightgreen?style=flat-square)](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5)
 [![License: AGPL-3.0](https://img.shields.io/badge/Lisans-AGPL--3.0-red?style=flat-square)](LICENSE)
 
 ![GameTranslator Native UI](docs/screenshots/gametranslator-ui.jpg)
@@ -14,24 +16,30 @@
 
 ---
 
-## ⚡ v1.6.6 — Son Güncellemeler ve Yenilikler
+## ⚡ v1.9.5 — Son Güncellemeler ve Yenilikler
+
+* 📱 **Resmi App Store & Google Play Yayını:**  
+  GameTranslator mobil uygulaması artık **[App Store (iOS)](https://apps.apple.com/us/app/gametranslator-live-subtitles/id6837259288)** ve **[Google Play (Android)](https://play.google.com/store/apps/details?id=com.sefflex.gametranslator)** üzerinden tek tıkla indirilebilir! Tüm platform bağlantıları **[gametranslator.com.tr](https://gametranslator.com.tr)** adresinde de yer almaktadır.
+* 🎮 **GTA 6 Telefon & Menü Çevirisi ve Oyun Profilleri:**  
+  Oyun içi telefon ekranları, menüler ve özel alanlar için gelişmiş profil ve çeviri desteği.
+* 🤖 **Google Play 16 KB Uyumu & Akıllı TV Paket Güncellemeleri:**  
+  Android 15+ 16 KB sayfa boyutu uyumu, LG webOS `.ipk` (`1.0.34`), Samsung Tizen (`1.0.34`) ve Android TV (`1.0.33`) paket iyileştirmeleri.
+* 🔄 **GitHub Güncelleme Kanalı (`updates`) & Windows Akıcı Ekran İyileştirmeleri:**  
+  Windows ve macOS uygulamaları için GitHub tabanlı otomatik güncelleme kanalı ve Windows akıcı ekran kitaplığı paketleme düzeltmeleri.
+
+<details>
+<summary><b>📜 Önceki v1.6.6 ve v1.5.0 Yeniliklerini Görüntüle</b></summary>
 
 * 📱 **QR Kodlu İkinci Ekran (Second Screen Companion):**  
   Monitörde oyun oynayanlar veya Smart TV'sine uygulama kuramayanlar için! Bilgisayarınızdaki yerel sunucu üzerinden (`/ekran`) çalışan, internet gerektirmeyen canlı altyazı sayfası. **Ayarlar > Bağlantı** altındaki QR kodu telefonunuz veya tabletinizle taratıp ekranın önüne koyarak altyazıları büyük puntolarla canlı takip edebilirsiniz.
 * 💚 **Doğrudan Xbox Ev Yayını (Beta) Desteği:**  
-  Harici pencereye gerek kalmadan, Microsoft cihaz koduyla oturum açarak evinizdeki Xbox konsoluna doğrudan bağlanma (PC & Android Telefon). Şifre uygulamaya gelmez, resmi Microsoft protokolü kullanılır.
+  Harici pencereye gerek kalmadan, Microsoft cihaz koduyla oturum açarak evinizdeki Xbox konsoluna doğrudan bağlanma (PC & Mobil). Şifre uygulamaya gelmez, resmi Microsoft protokolü kullanılır.
 * 🖱️ **Fareyle Altyazı Barı Konumlandırma & Boyutlandırma:**  
   **Ayarlar > TV Görünümü > "Altyazıyı Konumlandır"** menüsüyle ekrandaki altyazı kutusunu fareyle köşelerinden tutup boyutlandırabilir, istenen yere taşıyıp çift tıklayarak kalıcı olarak kaydedebilirsiniz (çoklu monitör uyumlu). Uzun satırlarda kutu dinamik genişler.
 * 🎨 **Tamamen Yenilenen Modern Arayüz:**  
   Daha sade, akıcı ve tek ekrandan tüm ayarları yönetmeye imkan veren modern tasarım dili.
-* 📱 **Android Mobil Uygulaması (Flutter & Kotlin):**  
-  Bilgisayara gerek kalmadan telefon üzerinden çeviri yapabilme, 0ms hazır yama kütüphanesi, Xbox WebRTC desteği ve Smart TV'ye tek tıkla kablosuz APK kurma sihirbazı.
 * 📺 **Eşzamanlı TV & OBS Desteği:**  
   TV uygulaması ile OBS Browser Source katmanının aynı anda senkronize altyazı alabilmesi.
-
-<details>
-<summary><b>📜 Önceki v1.5.0 Yeniliklerini Görüntüle</b></summary>
-
 * 🚀 **Tam Gizli (Headless) PS5 Remote Play:** Chiaki penceresini ekranda açmaya gerek kalmadan, doğrudan arka planda ultra düşük gecikmeli (38ms) yerel akış ve otomatik eşleştirme.
 * 🧩 **0 ms Hazır Türkçe Oyun Yamaları:** Final Fantasy VII Remake, Final Fantasy VII Rebirth, GTA V, Red Dead Redemption 2, Elden Ring, Mafia: The Old Country ve Assassin's Creed Shadows için hazır Türkçe oyun yamaları! Oyunu açtığınızda yama kendiliğinden tanınır ve çeviriyi beklemeden anında TV'ye yansıtılır.
 * 🎥 **Genişletilmiş Görüntü Kaynağı (Capture Card & OBS):** PS5 Remote Play'in yanı sıra Elgato / USB Capture Card ve doğrudan Masaüstü / OBS canlı akışını seçebilme.
@@ -82,11 +90,11 @@ Aşağıdaki adımları takip ederek 2 dakika içinde oyunu Türkçe altyazıyla
 
 ### 1. 🍏 Mac (macOS Kurulumu - Apple Silicon M1 / M2 / M3 / M4)
 > Apple Silicon Neural Engine NPU çipini ve Vision OCR donanımını kullanarak **0 ms gecikmeyle** çevrimdışı çalışır.  
-> 💡 **Hızlı İndirme:** [GitLab Sürümler (Releases)](https://gitlab.com/sefflex/GameTranslator/-/releases) sayfasından hazır imzalı **`GameTranslator-macOS-v1.0.0.zip`** dosyasını doğrudan indirebilirsiniz.
+> 💡 **Hızlı İndirme:** [GitHub Sürümler (Releases)](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) veya [gametranslator.com.tr](https://gametranslator.com.tr) üzerinden hazır **`GameTranslator-macos.dmg`** dosyasını doğrudan indirebilirsiniz.
 
 #### 🟢 Yöntem A: Hazır Paketi İndirin ve Uygulamalar'a Taşıyın (En Hızlı & Önerilen)
-1. **Releases'ten İndirin:** [GitLab Releases](https://gitlab.com/sefflex/GameTranslator/-/releases) sayfasından **`GameTranslator-macOS-v1.0.0.zip`** dosyasını indirin.
-2. **Uygulamalar Klasörüne Taşıyın:** İnen ZIP dosyasına çift tıklayarak açın. Çıkan **`GameTranslator.app`** dosyasını Mac'inizin **Uygulamalar (`/Applications`)** klasörüne sürükleyin.
+1. **Releases'ten İndirin:** [GitHub Releases](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) sayfasından **`GameTranslator-macos.dmg`** dosyasını indirin.
+2. **Uygulamalar Klasörüne Taşıyın:** İnen DMG dosyasına çift tıklayarak açın. Çıkan **`GameTranslator.app`** dosyasını Mac'inizin **Uygulamalar (`/Applications`)** klasörüne sürükleyin.
 3. **Çift Tıklayıp Başlatın:** Uygulama doğrudan açılır; 5 adımlı yerel kurulum sihirbazı sizi karşılar ve her şeyi otomatik ayarlar!
 4. **⚠️ Mac Güvenlik İpuçları (İlk Kez Açarken):**
    * **"Geliştirici doğrulanamadı" uyarısı çıkarsa:**  
@@ -103,10 +111,10 @@ Eğer kaynak kodları ZIP veya `git clone` ile indirdiyseniz:
 
 ### 2. 🪟 PC (Windows Yerel Masaüstü Kurulumu - Windows 10 / 11)
 > C# / .NET 10, WPF ve DirectML / Windows Media OCR altyapısıyla çalışan yerel, donanım hızlandırmalı Windows masaüstü uygulamasıdır.  
-> 💡 **Hızlı İndirme:** [GitLab Sürümler (Releases)](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.6.6) sayfasından güncel kurulum sihirbazını (**`GameTranslator-win-Setup.exe`**) indirebilirsiniz.
+> 💡 **Hızlı İndirme:** [GitHub Sürümler (Releases)](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) veya [gametranslator.com.tr](https://gametranslator.com.tr) üzerinden güncel kurulum sihirbazını (**`GameTranslator-win-Setup.exe`**) indirebilirsiniz.
 
 #### 🟢 Yöntem A: Hazır Kurulum Sihirbazı ile Tek Tıkla Kurulum (Önerilen)
-1. **Releases'ten İndirin:** [GitLab Releases](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.6.6) bölümünden **`GameTranslator-win-Setup.exe`** dosyasını indirin.
+1. **Releases'ten İndirin:** [GitHub Releases](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) bölümünden **`GameTranslator-win-Setup.exe`** dosyasını indirin.
 2. **Kurulum Sihirbazını Çalıştırın:** **`GameTranslator-win-Setup.exe`** dosyasına çift tıklayın; kurulum otomatik olarak tamamlanır. Kurulu sürümün üstüne kurulabilir; ayarlarınız ve eşleştirmeleriniz korunur.
    * *Neler Yapar:* Gerekli tüm bileşenleri, yerel çeviri ve OCR kütüphanelerini, Xbox köprüsünü kurar, Windows güvenlik izinlerini otomatik ayarlar.
    * *Kısayollar:* Masaüstünüze ve Başlat Menünüze şık `GameTranslator` ikonunu bırakır.
@@ -130,43 +138,46 @@ Eğer kaynak kodları (`ZIP` veya `git clone`) ile indirdiyseniz:
 ---
 
 ### 3. 📺 Akıllı TV (Smart TV Companion Uygulamaları)
-> TV'niz HDMI'daki oyun görüntüsünü oynatırken, üzerine şeffaf bir OSD penceresi açarak Türkçe altyazıyı basar. Hazır paketler [Releases](https://gitlab.com/sefflex/GameTranslator/-/releases/v1.6.6) sayfasında yer almaktadır.
+> TV'niz HDMI'daki oyun görüntüsünü oynatırken, üzerine şeffaf bir OSD penceresi açarak Türkçe altyazıyı basar. Hazır paketler [GitHub Releases](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) sayfasında yer almaktadır.
 
 * **TCL / Google TV / Android TV (Sony, Philips, Xiaomi vb.):**
-  * **Hazır Paket Dosyası:** `gametranslator-androidtv_1.0.6.apk`
+  * **Hazır Paket Dosyası:** `gametranslator-androidtv_1.0.33.apk`
   * **Kurulum Yöntemi 1 (Telefondan Otomatik - En Pratiği):**  
-    GameTranslator Android mobil uygulamasını açın; TV Kurulum Sihirbazı evinizdeki Android TV'yi Wi-Fi üzerinden otomatik bulur ve tek tıkla kurar.
+    GameTranslator mobil uygulamasını açın; TV Kurulum Sihirbazı evinizdeki Android TV'yi Wi-Fi üzerinden otomatik bulur ve tek tıkla kurar.
   * **Kurulum Yöntemi 2 (USB ile):**  
     APK dosyasını USB flash belleğe kopyalayıp TV'nize takın ve TV'deki dosya yöneticisiyle kurun.
   * **Kurulum Yöntemi 3 (Wi-Fi / ADB ile):**  
     ```bash
     adb connect <TV-IP-ADRESI>
-    adb install gametranslator-androidtv_1.0.6.apk
+    adb install gametranslator-androidtv_1.0.33.apk
     ```
 * **LG TV (webOS):**
-  * **Hazır Paket Dosyası:** `com.gametranslator.tv_1.0.6_all.ipk`
+  * **Hazır Paket Dosyası:** `com.gametranslator.tv_1.0.34_all.ipk`
   * **Yöntem 1 (Kalıcı Uygulama - Önerilen):**  
     1. LG TV'nizden LG Content Store'u açıp ücretsiz **"Developer Mode"** uygulamasını kurun ve oturum açın.
     2. Bilgisayarınıza ücretsiz **[webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases)** indirin ve TV'nizin IP adresini girip bağlanın.
-    3. `com.gametranslator.tv_1.0.6_all.ipk` paketini webOS Dev Manager'a sürükleyip TV'ye kurun. TV'de uygulamayı açın.
+    3. `com.gametranslator.tv_1.0.34_all.ipk` paketini webOS Dev Manager'a sürükleyip TV'ye kurun. TV'de uygulamayı açın.
   * **Yöntem 2 (Sıfır Kurulum - En Hızlı Yol - TV Web Tarayıcısı):**  
     1. LG TV kumandasından **Web Tarayıcısı** uygulamasını açın.
     2. Adres çubuğuna: `http://<BILGISAYAR-IP-ADRESI>:8787` yazın ve tam ekran yapın.
 * **Samsung TV (Tizen):**
-  * **Hazır Paket Dosyası:** `gametranslator-samsung_1.0.6.wgt`
+  * **Hazır Paket Dosyası:** `gametranslator-samsung_1.0.34.wgt`
   * **Yöntem 1 (Apps2Samsung ile Kurulum):**  
     1. TV'de Geliştirici Modunu açın (Uygulamalar menüsünde kumandadan `1-2-3-4-5` tuşlayarak).
     2. Bilgisayarınızda **Apps2Samsung** programını açıp TV IP'nizi girin.
-    3. `gametranslator-samsung_1.0.6.wgt` dosyasını seçip **Install** butonuna basın ve TV'de uygulamayı açın.
+    3. `gametranslator-samsung_1.0.34.wgt` dosyasını seçip **Install** butonuna basın ve TV'de uygulamayı açın.
   * **Yöntem 2 (TV Web Tarayıcısı):**  
     1. Samsung TV'nin web tarayıcısından `http://<BILGISAYAR-IP-ADRESI>:8787` adresini girin ve tam ekran yapın.
 
 ---
 
-### 4. 📱 İkinci Ekran & Mobil Uygulama (Android / iOS Companion)
+### 4. 📱 Mobil Uygulama (App Store & Google Play) & İkinci Ekran
 
-* 📲 **GameTranslator Android Uygulaması (`GameTranslator-mobil-arm64.apk`):**
-  * Telefonunuzu bağımsız bir konsol çeviriciye dönüştürür.
+* 📲 **GameTranslator Mobil Uygulaması (iOS & Android):**
+  * **App Store (iPhone & iPad):** 👉 [GameTranslator - Live Subtitles](https://apps.apple.com/us/app/gametranslator-live-subtitles/id6837259288)
+  * **Google Play (Android):** 👉 [GameTranslator](https://play.google.com/store/apps/details?id=com.sefflex.gametranslator)
+  * **Doğrudan APK (Opsiyonel):** [GitHub Releases](https://github.com/Sefflex/GameTranslator/releases/tag/v1.9.5) sayfasından `GameTranslator-mobil-arm64.apk`
+  * Bilgisayara gerek kalmadan telefonunuzu bağımsız bir konsol çeviriciye dönüştürür.
   * PS5 ve Xbox konsollarını doğrudan destekler.
   * Dahili 0ms Türkçe yama kütüphanesi içerir.
   * Telefondan Android TV'ye tek tıkla TV uygulaması kurabilir.
@@ -319,7 +330,7 @@ swift build --package-path core
 
 ## ☕ Projeye Destek Olun
 
-GameTranslator tamamen ücretsiz ve açık kaynaklı kalmaya devam edecektir. Projeyi daha ileriye taşımak, App Store geliştirici hesabı açabilmek ve altyapı/geliştirme süreçlerini desteklemek isterseniz bize bir kahve ısmarlayabilirsiniz:
+GameTranslator tamamen ücretsiz ve açık kaynaklı kalmaya devam edecektir. Projeyi daha ileriye taşımak ve altyapı/geliştirme süreçlerini desteklemek isterseniz bize bir kahve ısmarlayabilirsiniz:
 
 👉 **[buymeacoffee.com/gametranslator](https://buymeacoffee.com/gametranslator)**
 
