@@ -226,6 +226,46 @@ final class GtaMenuParityTests: XCTestCase {
         }
     }
 
+    func testHubRespectsTargetLanguage() {
+        let scenario = (root["scenarios"] as! [[String: Any]]).first { $0["name"] as? String == "hub" }!
+        for language in ["ar", "az", "tr_TR"] {
+            let replay = ReplayReader(scenario["reader"] as! [[String: Any]])
+            var output: [String] = []
+            let watcher = GtaMenuWatcher(
+                reader: { replay }, translator: { nil }, pack: { _ in "اختبار" },
+                send: { output = $0.list?.map { $0.text } ?? [] }, clear: {},
+                clock: { 0 }, executor: { $0() }, translationExecutor: { _ in })
+            watcher.culture = { Locale(identifier: language) }
+            watcher.feed(frames[8])
+            XCTAssertEqual(output.count, 6)
+            XCTAssertTrue(output.allSatisfy { ($0 == "اختبار") == (language != "tr_TR") }, language)
+        }
+    }
+
+    func testHubUsesEngineOnceWithoutPack() {
+        let scenario = (root["scenarios"] as! [[String: Any]]).first { $0["name"] as? String == "hub" }!
+        let replay = ReplayReader(scenario["reader"] as! [[String: Any]])
+        var output: [String] = []
+        var requests: [String] = []
+        var time: Int64 = 0
+        let engine = MenuTranslator(batchSize: 6) { lines in
+            requests += lines
+            return lines.map { _ in "ترجمة" }
+        }
+        let watcher = GtaMenuWatcher(
+            reader: { replay }, translator: { engine }, pack: { _ in nil },
+            send: { output = $0.list?.map { $0.text } ?? [] }, clear: {},
+            clock: { time }, executor: { $0() }, translationExecutor: { $0() })
+        watcher.culture = { Locale(identifier: "ar") }
+        watcher.feed(frames[8])
+        time = 500
+        watcher.feed(frames[8])
+        XCTAssertEqual(output, Array(repeating: "ترجمة", count: 6))
+        XCTAssertEqual(Set(requests).count, 6)
+        XCTAssertEqual(requests.count, 6)
+        XCTAssertEqual(replay.index, 1)
+    }
+
     /// `feed`: aralık dolmadan gelen kare atlanır; ilk kare izleyiciyi başlatır; okuyucu menüyü 2,5 sn doğrulamazsa
     /// örtü kalkar.
     func testFeedThrottlesAndDropsStaleOverlay() {
