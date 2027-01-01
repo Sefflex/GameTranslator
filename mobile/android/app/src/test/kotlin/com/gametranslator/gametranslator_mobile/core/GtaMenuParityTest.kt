@@ -191,6 +191,50 @@ class GtaMenuParityTest {
         }
     }
 
+    @Test
+    fun hubRespectsTargetLanguage() {
+        val scenario = objects(root.getJSONArray("scenarios")).first { it.getString("name") == "hub" }
+        for (language in listOf("ar", "az", "tr-TR")) {
+            val replay = ReplayReader(scenario.getJSONArray("reader"))
+            var output = emptyList<String>()
+            val watcher = GtaMenuWatcher(
+                reader = { replay }, translator = { null }, pack = { "اختبار" },
+                send = { menu -> output = menu.list.orEmpty().map { it.text } }, clear = {},
+                clock = { 0L }, executor = Executor { it.run() }, translationExecutor = Executor { },
+            )
+            watcher.culture = { Locale.forLanguageTag(language) }
+            watcher.feed(frames[8])
+            assertEquals(6, output.size)
+            assertTrue(language, output.all { (it == "اختبار") == (language != "tr-TR") })
+        }
+    }
+
+    @Test
+    fun hubUsesEngineOnceWithoutPack() {
+        val scenario = objects(root.getJSONArray("scenarios")).first { it.getString("name") == "hub" }
+        val replay = ReplayReader(scenario.getJSONArray("reader"))
+        var output = emptyList<String>()
+        val requests = ArrayList<String>()
+        var time = 0L
+        val engine = MenuTranslator(6) { lines ->
+            requests.addAll(lines)
+            lines.map { "ترجمة" }
+        }
+        val watcher = GtaMenuWatcher(
+            reader = { replay }, translator = { engine }, pack = { null },
+            send = { menu -> output = menu.list.orEmpty().map { it.text } }, clear = {},
+            clock = { time }, executor = Executor { it.run() }, translationExecutor = Executor { it.run() },
+        )
+        watcher.culture = { Locale.forLanguageTag("ar") }
+        watcher.feed(frames[8])
+        time = 500
+        watcher.feed(frames[8])
+        assertEquals(List(6) { "ترجمة" }, output)
+        assertEquals(6, requests.toSet().size)
+        assertEquals(6, requests.size)
+        assertEquals(1, replay.index)
+    }
+
     /** `feed`: aralık dolmadan gelen kare atlanır; ilk kare izleyiciyi başlatır; okuyucu menüyü 2,5 sn doğrulamazsa örtü kalkar. */
     @Test
     fun feedThrottlesAndDropsStaleOverlay() {

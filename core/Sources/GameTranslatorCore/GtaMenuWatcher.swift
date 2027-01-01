@@ -606,7 +606,28 @@ public final class GtaMenuWatcher: @unchecked Sendable {
         return language == "tr" || language == "az"
     }
 
+    // Türkçe ve Azerice aynı büyük harf kurallarını kullanır. Hazır etiketler yalnız Türkçe içindir.
+    private var useTurkishLabels: Bool { culture().language.languageCode?.identifier == "tr" }
+
     // MARK: Ana liste
+
+    /// OCR sonucunu sakla, bekleyen çevirileri her yayında yeniden denetle.
+    private func localizedHub(_ rows: [MenuOverlayItem]) -> [MenuOverlayItem] {
+        if useTurkishLabels { return rows }
+        var missing: [String] = []
+        let result = rows.map { row in
+            var item = row
+            let title = Self.titleCase(row.text)
+            if let value = translation(title) {
+                item.text = MenuText.upper(value, turkish: turkish)
+            } else {
+                missing.append(title)
+            }
+            return item
+        }
+        want(missing)
+        return result
+    }
 
     /// Sol üstteki ana liste (oyun duraklatılınca açılan ilk menü). Panel gibi görünmüyorsa ya da üçten az satır
     /// tanınırsa liste yok sayılır. `covers` çevirinin örttüğü yerlerdir.
@@ -620,7 +641,7 @@ public final class GtaMenuWatcher: @unchecked Sendable {
         var items: [MenuOverlayItem] = []
         var boxes: [TextBox] = []
         for line in phoneReader.readLines(frame, area: area) {
-            if let item = Self.hubItem(frame, area, line) {
+            if let item = Self.hubItem(frame, area, line, useTurkishLabels) {
                 items.append(item.payload)
                 boxes.append(item.box)
             }
@@ -635,7 +656,7 @@ public final class GtaMenuWatcher: @unchecked Sendable {
 
     /// Ana listenin bir satırı: yazı bilinen bir adla bitiyorsa çevirisi, önündeki simge dışarıda kalacak şekilde
     /// daraltılmış kutusu ve renkleri. Açık renk zemin seçili satırdır (yazısı koyu).
-    private static func hubItem(_ frame: PixelImage, _ area: PixelRect, _ line: PhoneOcrLine) -> (payload: MenuOverlayItem, box: TextBox)? {
+    private static func hubItem(_ frame: PixelImage, _ area: PixelRect, _ line: PhoneOcrLine, _ useTurkishLabels: Bool) -> (payload: MenuOverlayItem, box: TextBox)? {
         let text = Array(line.text.netTrim().unicodeScalars)
         var lettersView = String.UnicodeScalarView()
         for s in text where MenuText.isLetter(s) { lettersView.append(s) }
@@ -667,7 +688,8 @@ public final class GtaMenuWatcher: @unchecked Sendable {
             let payload = MenuOverlayItem(
                 rect: [NetMath.round(Double(rect.x) / w, 4), NetMath.round(Double(rect.y) / h, 4),
                        NetMath.round(Double(rect.w) / w, 4), NetMath.round(Double(rect.h) / h, 4)],
-                bg: bg.hex, fg: selected ? "#1c1c26" : "#ffffff", text: turkish, sel: selected,
+                bg: bg.hex, fg: selected ? "#1c1c26" : "#ffffff",
+                text: useTurkishLabels ? turkish : String(String.UnicodeScalarView(text[start...])), sel: selected,
                 cap: NetMath.round(Double(rect.h) / h, 4))
             return (payload, rect.textBox(width: frame.width, height: frame.height))
         }
@@ -708,7 +730,7 @@ public final class GtaMenuWatcher: @unchecked Sendable {
                     cursorCard.clear()
                     if !menuShown { note?("menü: ana liste, \(list.count) satır") }
                     menuShown = true
-                    publish(MenuOverlay(tabs: [], cards: [], list: list, full: false), hubCovers)
+                    publish(MenuOverlay(tabs: [], cards: [], list: localizedHub(list), full: false), hubCovers)
                     return true
                 }
                 menuHits = 0
@@ -998,8 +1020,8 @@ public final class GtaMenuWatcher: @unchecked Sendable {
     private func tabTranslation(_ en: String, _ missing: inout [String]) -> String? {
         let key = Self.letters(en)
         if Self.tabKeepNames.contains(key) { return nil }
-        if let known = Self.tabNames.first(where: { $0.key == key }) { return known.turkish }
-        if let near = Self.tabNames.first(where: { MenuText.length($0.key) >= 4 && TextMatch.isSimilar($0.key, key, threshold: 0.8) }) {
+        if useTurkishLabels, let known = Self.tabNames.first(where: { $0.key == key }) { return known.turkish }
+        if useTurkishLabels, let near = Self.tabNames.first(where: { MenuText.length($0.key) >= 4 && TextMatch.isSimilar($0.key, key, threshold: 0.8) }) {
             return near.turkish
         }
         let title = Self.titleCase(en)
@@ -1066,7 +1088,8 @@ public final class GtaMenuWatcher: @unchecked Sendable {
 
     /// Düğme ipucunun çevirisi: önce bilinen arayüz komutları, sonra paket ya da motor.
     private func promptTranslation(_ en: String, _ missing: inout [String]) -> String? {
-        if let translated = UiPrompts.translate(en) ?? translation(Self.titleCase(en)) {
+        let known = useTurkishLabels ? UiPrompts.translate(en) : nil
+        if let translated = known ?? translation(Self.titleCase(en)) {
             return upper(Self.trimEnd(translated.netTrim(), "!.").netTrim(), en)
         }
         missing.append(Self.titleCase(en))

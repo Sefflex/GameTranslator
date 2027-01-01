@@ -167,6 +167,29 @@ public sealed partial class GtaMenuWatcher : IDisposable
     /// <summary>Çevirinin büyük harfe çevrileceği kültür (Türkçe "i" → "İ").</summary>
     public Func<CultureInfo> Culture { get; set; } = () => CultureInfo.InvariantCulture;
 
+    private bool UseTurkishLabels => Culture().TwoLetterISOLanguageName == "tr";
+
+    /// <summary>OCR sonucunu sakla, bekleyen çevirileri her yayında yeniden denetle.</summary>
+    private List<object> LocalizedHub(List<object> rows)
+    {
+        if (UseTurkishLabels) return rows;
+        var missing = new List<string>();
+        var result = new List<object>(rows.Count);
+        foreach (SortedDictionary<string, object> row in rows)
+        {
+            var title = TitleCase((string)row["text"]);
+            if (Translation(title) is { } translated)
+                result.Add(new SortedDictionary<string, object>(row) { ["text"] = translated.ToUpper(Culture()) });
+            else
+            {
+                missing.Add(title);
+                result.Add(row);
+            }
+        }
+        Want(missing);
+        return result;
+    }
+
     /// <summary>
     /// Sol üstteki ana liste (oyun duraklatılınca açılan ilk menü). Panel gibi görünmüyorsa ya da üçten az satır
     /// tanınırsa liste yok sayılır. <paramref name="covers"/> çevirinin örttüğü yerlerdir.
@@ -186,7 +209,7 @@ public sealed partial class GtaMenuWatcher : IDisposable
         var boxes = new List<TextBox>();
         foreach (var line in phoneReader.ReadLines(frame, area))
         {
-            if (HubItem(frame, area, line) is { } item)
+            if (HubItem(frame, area, line, UseTurkishLabels) is { } item)
             {
                 items.Add(item.Payload);
                 boxes.Add(item.Box);
@@ -206,7 +229,7 @@ public sealed partial class GtaMenuWatcher : IDisposable
     /// Ana listenin bir satırı: yazı bilinen bir adla bitiyorsa çevirisi, önündeki simge dışarıda kalacak şekilde
     /// daraltılmış kutusu ve renkleri. Açık renk zemin seçili satırdır (yazısı koyu).
     /// </summary>
-    private static (SortedDictionary<string, object> Payload, TextBox Box)? HubItem(Frame frame, PixelRect area, PhoneOcrLine line)
+    private static (SortedDictionary<string, object> Payload, TextBox Box)? HubItem(Frame frame, PixelRect area, PhoneOcrLine line, bool useTurkishLabels)
     {
         var text = line.Text.Trim();
         var letters = new string(text.Where(char.IsLetter).ToArray()).ToUpperInvariant();
@@ -235,7 +258,7 @@ public sealed partial class GtaMenuWatcher : IDisposable
             };
             payload["bg"] = bg.Hex;
             payload["fg"] = selected ? "#1c1c26" : "#ffffff";
-            payload["text"] = turkish;
+            payload["text"] = useTurkishLabels ? turkish : text[start..];
             payload["sel"] = selected;
             payload["cap"] = Round4((double)rect.H / frame.Height);
             return (payload, rect.ToTextBox(frame.Width, frame.Height));
@@ -388,9 +411,11 @@ public sealed partial class GtaMenuWatcher : IDisposable
         {
             reader = null;
             translator = null;
+            translations.Clear();
             wanted.Clear();
             failed.Clear();
         }
+        hubMemo = null;
         CloseMenu();
         tabNamesRead.Clear();
         knownCards.Clear();
@@ -570,6 +595,8 @@ public sealed partial class GtaMenuWatcher : IDisposable
                             : await engine.TranslateAllAsync(batch).ConfigureAwait(false);
                         lock (gate)
                         {
+                            // Dil değiştirilirken tamamlanan eski isteği kaydetme.
+                            if (!ReferenceEquals(engine, translator)) continue;
                             for (var i = 0; i < batch.Count && i < results.Count; i++)
                             {
                                 if (!string.IsNullOrWhiteSpace(results[i])) translations[batch[i]] = results[i].Trim();
@@ -581,6 +608,7 @@ public sealed partial class GtaMenuWatcher : IDisposable
                     {
                         lock (gate)
                         {
+                            if (!ReferenceEquals(engine, translator)) continue;
                             foreach (var text in batch) failed[text] = now();
                         }
                         Log?.Invoke("menü çevrilemedi: " + ex.Message);
@@ -654,7 +682,7 @@ public sealed partial class GtaMenuWatcher : IDisposable
                         ["kind"] = "menu",
                         ["tabs"] = new List<object>(),
                         ["cards"] = new List<object>(),
-                        ["list"] = list,
+                        ["list"] = LocalizedHub(list),
                         ["full"] = false,
                     }, hubCovers);
                     return true;
@@ -965,9 +993,12 @@ public sealed partial class GtaMenuWatcher : IDisposable
     {
         var key = Letters(en);
         if (TabKeepNames.Contains(key)) return null;
-        if (TabNames.TryGetValue(key, out var known)) return known;
-        var near = TabNames.Keys.FirstOrDefault(name => name.Length >= 4 && TextMatch.IsSimilar(name, key, 0.8));
-        if (near is not null) return TabNames[near];
+        if (UseTurkishLabels)
+        {
+            if (TabNames.TryGetValue(key, out var known)) return known;
+            var near = TabNames.Keys.FirstOrDefault(name => name.Length >= 4 && TextMatch.IsSimilar(name, key, 0.8));
+            if (near is not null) return TabNames[near];
+        }
         var title = TitleCase(en);
         if (Translation(title) is { } translated) return translated.ToUpper(Culture());
         missing.Add(title);
@@ -1023,7 +1054,8 @@ public sealed partial class GtaMenuWatcher : IDisposable
     /// <summary>Düğme ipucunun çevirisi: önce bilinen arayüz komutları, sonra paket ya da motor.</summary>
     private string? PromptTranslation(string en, List<string> missing)
     {
-        var translated = UiPrompts.Translate(en) ?? Translation(TitleCase(en));
+        var known = UseTurkishLabels ? UiPrompts.Translate(en) : null;
+        var translated = known ?? Translation(TitleCase(en));
         if (translated is not null) return Upper(translated.Trim().TrimEnd('!', '.').Trim(), en);
         missing.Add(TitleCase(en));
         return null;

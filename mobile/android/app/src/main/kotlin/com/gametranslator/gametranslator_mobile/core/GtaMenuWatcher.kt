@@ -636,6 +636,25 @@ class GtaMenuWatcher(
 
     // Ana liste
 
+    // Türkçe ve Azerice aynı büyük harf kurallarını kullanır. Hazır etiketler yalnız Türkçe içindir.
+    private val useTurkishLabels: Boolean get() = culture().language == "tr"
+
+    /** OCR sonucunu sakla, bekleyen çevirileri her yayında yeniden denetle. */
+    private fun localizedHub(rows: List<MenuOverlayItem>): List<MenuOverlayItem> {
+        if (useTurkishLabels) return rows
+        val missing = ArrayList<String>()
+        val result = rows.map { row ->
+            val title = titleCase(row.text)
+            val value = translation(title)
+            if (value != null) row.copy(text = MenuText.upper(value, turkish)) else {
+                missing.add(title)
+                row
+            }
+        }
+        want(missing)
+        return result
+    }
+
     /**
      * Sol üstteki ana liste (oyun duraklatılınca açılan ilk menü). Panel gibi görünmüyorsa ya da üçten az satır tanınırsa
      * liste yok sayılır. İkinci değer çevirinin örttüğü yerlerdir.
@@ -648,7 +667,7 @@ class GtaMenuWatcher(
         val items = ArrayList<MenuOverlayItem>()
         val boxes = ArrayList<TextBox>()
         for (line in phoneReader.readLines(frame, area)) {
-            val item = hubItem(frame, area, line) ?: continue
+            val item = hubItem(frame, area, line, useTurkishLabels) ?: continue
             items.add(item.first)
             boxes.add(item.second)
         }
@@ -682,7 +701,7 @@ class GtaMenuWatcher(
                     cursorCard.clear()
                     if (!menuShown) note?.invoke("menü: ana liste, ${hub.first.size} satır")
                     menuShown = true
-                    publish(MenuOverlay(emptyList(), emptyList(), hub.first, full = false), hub.second)
+                    publish(MenuOverlay(emptyList(), emptyList(), localizedHub(hub.first), full = false), hub.second)
                     return true
                 }
                 menuHits = 0
@@ -892,8 +911,10 @@ class GtaMenuWatcher(
     private fun tabTranslation(en: String, missing: MutableList<String>): String? {
         val key = letters(en)
         if (key in TAB_KEEP_NAMES) return null
-        TAB_NAMES.firstOrNull { it.first == key }?.let { return it.second }
-        TAB_NAMES.firstOrNull { it.first.length >= 4 && TextMatch.isSimilar(it.first, key, 0.8) }?.let { return it.second }
+        if (useTurkishLabels) {
+            TAB_NAMES.firstOrNull { it.first == key }?.let { return it.second }
+            TAB_NAMES.firstOrNull { it.first.length >= 4 && TextMatch.isSimilar(it.first, key, 0.8) }?.let { return it.second }
+        }
         val title = titleCase(en)
         translation(title)?.let { return MenuText.upper(it, turkish) }
         missing.add(title)
@@ -938,7 +959,8 @@ class GtaMenuWatcher(
 
     /** Düğme ipucunun çevirisi: önce bilinen arayüz komutları, sonra paket ya da motor. */
     private fun promptTranslation(en: String, missing: MutableList<String>): String? {
-        val translated = UiPrompts.translate(en) ?: translation(titleCase(en))
+        val known = if (useTurkishLabels) UiPrompts.translate(en) else null
+        val translated = known ?: translation(titleCase(en))
         if (translated != null) return upper(MenuText.trim(MenuText.trimEnd(MenuText.trim(translated), "!.")), en)
         missing.add(titleCase(en))
         return null
@@ -1138,7 +1160,7 @@ class GtaMenuWatcher(
          * Ana listenin bir satırı: yazı bilinen bir adla bitiyorsa çevirisi, önündeki simge dışarıda kalacak şekilde
          * daraltılmış kutusu ve renkleri. Açık renk zemin seçili satırdır (yazısı koyu).
          */
-        private fun hubItem(frame: PixelImage, area: PixelRect, line: PhoneOcrLine): Pair<MenuOverlayItem, TextBox>? {
+        private fun hubItem(frame: PixelImage, area: PixelRect, line: PhoneOcrLine, useTurkishLabels: Boolean): Pair<MenuOverlayItem, TextBox>? {
             val text = MenuText.trim(line.text)
             val letters = MenuText.upperInvariant(text.filter { MenuText.isLetter(it) })
             for ((key, turkish) in HUB_NAMES) {
@@ -1164,7 +1186,8 @@ class GtaMenuWatcher(
                 val h = frame.height.toDouble()
                 val payload = MenuOverlayItem(
                     listOf(NetMath.round(rect.x / w, 4), NetMath.round(rect.y / h, 4), NetMath.round(rect.w / w, 4), NetMath.round(rect.h / h, 4)),
-                    bg.hex, if (selected) "#1c1c26" else "#ffffff", turkish, selected, NetMath.round(rect.h / h, 4),
+                    bg.hex, if (selected) "#1c1c26" else "#ffffff",
+                    if (useTurkishLabels) turkish else text.substring(start), selected, NetMath.round(rect.h / h, 4),
                 )
                 return payload to rect.textBox(frame.width, frame.height)
             }
